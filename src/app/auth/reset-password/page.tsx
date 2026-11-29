@@ -101,8 +101,8 @@ export default function ResetPasswordPage() {
       <div className="min-h-screen bg-[#FAF7F0] flex items-center justify-center p-4">
         <div className="max-w-md w-full neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 sm:p-8 text-center text-[#1C2028]">
           <div className="text-emerald-500 mb-3 text-2xl">✓</div>
-          <h1 className="text-xl font-mono font-extrabold text-[#1C2028] mb-2">PASSWORD UPDATED</h1>
-          <p className="text-gray-700 font-mono text-xs">Redirecting to console...</p>
+          <h1 className="text-xl font-extrabold text-[#1C2028] mb-2">Password Updated</h1>
+          <p className="text-gray-700 text-xs">Redirecting to your account...</p>
         </div>
       </div>
     );
@@ -112,13 +112,13 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen bg-[#FAF7F0] flex items-center justify-center p-4">
       <div className="max-w-md w-full neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 sm:p-8 text-[#1C2028]">
         <div className="text-center mb-4">
-          <div className="inline-flex items-center gap-1.5 neo-tag bg-[#FF5722] text-white text-[10px] px-2 py-0.5 font-mono font-bold uppercase mb-2">
+          <div className="inline-flex items-center gap-1.5 neo-tag bg-[#FF5722] text-white text-[10px] px-2.5 py-0.5 font-bold uppercase mb-2">
             <span>🔐</span>
-            <span>CREDENTIAL REKEY</span>
+            <span>PASSWORD RESET</span>
           </div>
-          <h1 className="text-2xl font-mono font-extrabold text-[#1C2028]">SET NEW PASSWORD</h1>
-          <p className="text-gray-700 text-xs font-mono mt-1">
-            Enter your new password below to secure your operator profile.
+          <h1 className="text-2xl font-extrabold text-[#1C2028]">Set New Password</h1>
+          <p className="text-gray-700 text-xs mt-1">
+            Enter your new password below to secure your account.
           </p>
         </div>
 

@@ -217,28 +217,28 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="container mx-auto px-4 py-12 max-w-xl">
-        <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-8 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 neo-tag bg-[#FF5722] text-white text-xs px-3 py-1 font-mono font-bold uppercase tracking-wider">
-            SYSTEM PROFILE
+        <div className="neo-box bg-[var(--design-surface)] p-8 text-center space-y-6">
+          <div className="inline-flex items-center gap-2 neo-tag bg-[#FF5722] text-white text-xs px-3 py-1 font-bold uppercase tracking-wider">
+            ACCOUNT
           </div>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-[#1C2028] font-mono tracking-tight">
-            OPERATOR PROFILE
+          <h1 className="text-3xl md:text-4xl font-extrabold text-[var(--design-ink)] tracking-tight">
+            My Account
           </h1>
-          <p className="text-gray-700 text-sm md:text-base font-sans max-w-md mx-auto leading-relaxed">
-            Sign in to view your tailored resume history, add new job versions, and export formatted resumes.
+          <p className="text-[var(--design-ink-muted)] text-sm md:text-base max-w-md mx-auto leading-relaxed">
+            Sign in to view your tailored resume history, manage your All-Access Pass, view receipts, and export formatted resumes.
           </p>
           <div className="pt-2">
             <button
               onClick={() => setShowAuthModal(true)}
-              className="neo-btn w-full sm:w-auto px-8 py-3.5 font-mono font-bold text-sm uppercase bg-[#FF5722] text-white hover:bg-[#E64A19] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] transition-all transform hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#1C2028]"
+              className="neo-btn w-full sm:w-auto px-8 py-3.5 font-bold text-sm uppercase bg-[#FF5722] text-white hover:bg-[#E64A19] transition-all"
             >
-              ⚡ Sign In / Create Account
+              Sign In / Create Account
             </button>
           </div>
-          <p className="mt-4 text-xs font-mono text-gray-600">
+          <p className="mt-4 text-xs text-[var(--design-ink-muted)]">
             <Link
               href="/auth/forgot-password"
-              className="text-[#FF5722] hover:underline font-bold"
+              className="text-[var(--design-accent)] hover:underline font-bold"
             >
               Forgot password?
             </Link>
@@ -272,14 +272,14 @@ export default function ProfilePage() {
     <div className="container mx-auto px-4 py-8 max-w-7xl">
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-8">
         <div className="text-center md:text-left">
-          <div className="inline-flex items-center gap-2 neo-tag bg-[#10B981] text-white text-[10px] px-2 py-0.5 font-mono font-bold uppercase tracking-wider mb-1.5">
-            ● OPERATOR ONLINE
+          <div className="inline-flex items-center gap-2 neo-tag bg-[#10B981] text-white text-[10px] px-2.5 py-0.5 font-bold uppercase tracking-wider mb-1.5">
+            ● SIGNED IN
           </div>
-          <h1 className="text-2xl md:text-4xl font-extrabold text-[#1C2028] font-mono tracking-tight mb-2">
-            OPERATOR PROFILE
+          <h1 className="text-2xl md:text-4xl font-extrabold text-[var(--design-ink)] tracking-tight mb-2">
+            My Account
           </h1>
-          <p className="text-gray-600 text-xs md:text-sm font-mono break-all">
-            Signed in as <span className="font-bold text-[#1C2028] bg-white px-2 py-0.5 border border-[#1C2028] rounded neo-box-sm shadow-none">{user.email}</span>
+          <p className="text-[var(--design-ink-muted)] text-xs md:text-sm break-all">
+            Account email: <span className="font-bold text-[var(--design-ink)] bg-[var(--design-surface)] px-2 py-0.5 border border-[var(--design-border-soft)] rounded">{user.email}</span>
           </p>
         </div>
         <div className="flex flex-col sm:flex-row items-stretch md:items-center gap-2 md:gap-3">
