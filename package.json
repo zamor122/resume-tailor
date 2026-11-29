@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "eval:futureproof": "npx tsx evals/run-futureproof-eval.ts"
+    "eval:futureproof": "npx tsx evals/run-futureproof-eval.ts",
+    "eval:linkedin-sync": "npx tsx evals/run-linkedin-sync-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.74.0",

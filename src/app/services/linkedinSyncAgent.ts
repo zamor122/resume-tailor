@@ -121,8 +121,8 @@ GROUNDING RULES (MANDATORY):
    - headline: Crisp, keyword-rich, strictly under 220 characters.
    - aboutParagraph: 2-3 short scannable paragraphs in natural first-person ("I lead...", "Over the past...") that mirror ACTIVE RESUME's real scope, outcomes, and skills — zero buzzword fluff ("results-driven visionary", "synergy").
    - experienceDescriptions: Up to 4 most recent roles from ACTIVE RESUME, preserving exact roleTitle, company, and dateRange, written as crisp LinkedIn role descriptions (2-4 concise sentences or scannable bullets per role) using ONLY real achievements from ACTIVE RESUME.
-   - missingResumeWins: List 0 to 4 concrete, verifiable accomplishments present on LINKEDIN PROFILE that are genuinely missing from ACTIVE RESUME (empty array [] if none).
-5. Also score resumeStrengthScore (0-100) reflecting the clarity, quantification, and impact of ACTIVE RESUME on its own.${targetContext}
+5. REVERSE-SYNC DETECTION (IMPORTANT): Carefully scan LINKEDIN PROFILE for concrete awards, recognitions, migrations, or quantified achievements that appear on LINKEDIN PROFILE but are NOT mentioned anywhere in ACTIVE RESUME. Put each distinct LinkedIn-only achievement into "missingResumeWins" as a crisp resume-ready bullet (up to 4 items; return [] ONLY if LinkedIn has zero notable achievements missing from ACTIVE RESUME).
+6. Also score resumeStrengthScore (0-100) reflecting the clarity, quantification, and impact of ACTIVE RESUME on its own.${targetContext}
 
 ACTIVE RESUME:
 """
