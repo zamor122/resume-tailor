@@ -232,7 +232,7 @@ export default function Navigation() {
           </span>
         </Link>
 
-        {/* Center: Primary Services (Tailor & Futureproof) + Secondary Links (Desktop) */}
+        {/* Center: Primary Services (Tailor, Futureproof, My Resume) + Secondary Links (Desktop) */}
         <div
           className={`hidden md:flex items-center gap-1 ${
             isPom
@@ -240,13 +240,18 @@ export default function Navigation() {
               : ""
           }`}
         >
-          {/* Core Services Pair */}
+          {/* Core Services Trio */}
           {[
             { href: "/", label: "Tailor", active: pathname === "/" },
             {
               href: "/futureproof",
               label: "Futureproof",
               active: Boolean(pathname?.startsWith("/futureproof")),
+            },
+            {
+              href: "/resume",
+              label: "My Resume",
+              active: pathname === "/resume",
             },
           ].map(({ href, label, active }) => (
             <Link
@@ -450,8 +455,15 @@ export default function Navigation() {
                   href: "/futureproof",
                   name: "Futureproof",
                   tagline: "Add AI skills",
-                  badge: "NEW" as string | null,
+                  badge: null as string | null,
                   active: Boolean(pathname?.startsWith("/futureproof")),
+                },
+                {
+                  href: "/resume",
+                  name: "My Resume",
+                  tagline: "Default & LinkedIn",
+                  badge: "NEW" as string | null,
+                  active: pathname === "/resume",
                 },
               ].map((service) => (
                 <Link

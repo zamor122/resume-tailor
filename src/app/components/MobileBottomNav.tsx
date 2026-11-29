@@ -31,14 +31,16 @@ const MOBILE_TABS = [
     ),
   },
   {
-    href: "/pricing",
-    label: "Passes",
-    short: "PASSES",
-    match: (p: string) => p.startsWith("/pricing"),
+    href: "/resume",
+    label: "My Resume",
+    short: "MY RESUME",
+    match: (p: string) => p === "/resume",
     icon: (color: string) => (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="6" width="18" height="12" rx="3" />
-        <path d="M3 10.5h18" />
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="8" y1="13" x2="16" y2="13" />
+        <line x1="8" y1="17" x2="13" y2="17" />
       </svg>
     ),
   },
