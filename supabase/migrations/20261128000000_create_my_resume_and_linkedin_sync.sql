@@ -1,10 +1,8 @@
 -- My Resume Service: Main Resumes, Immutable Versions, and LinkedIn Sync Profiles
 -- Strict owner-only RLS; all server API routes authorize via requireAuth(req) + user_id scoping.
 
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
 CREATE TABLE IF NOT EXISTS public.master_resumes (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   is_default BOOLEAN NOT NULL DEFAULT false,
@@ -21,7 +19,7 @@ CREATE INDEX IF NOT EXISTS idx_master_resumes_user_updated
   ON public.master_resumes (user_id, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.master_resume_versions (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   master_resume_id UUID NOT NULL REFERENCES public.master_resumes(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   version_number INT NOT NULL CHECK (version_number >= 1),
@@ -64,7 +62,7 @@ CREATE INDEX IF NOT EXISTS idx_master_resume_versions_user
   ON public.master_resume_versions (user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.linkedin_sync_profiles (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
   import_source TEXT NOT NULL DEFAULT 'paste' CHECK (import_source IN ('pdf', 'paste')),
   headline TEXT NULL,
