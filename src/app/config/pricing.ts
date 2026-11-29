@@ -117,15 +117,15 @@ export const NON_SUBSCRIPTION_MESSAGE = 'Every pass is an All-Access Pass — un
 /**
  * Short all-access summary copy
  */
-export const ALL_ACCESS_SERVICES_SUMMARY = 'One All-Access Pass unlocks every service we offer: unlimited Resume Tailor, Futureproof AI Experience Builder + 30-sec interview scripts, ATS scoring, and PDF/Markdown exports.';
+export const ALL_ACCESS_SERVICES_SUMMARY = 'One All-Access Pass unlocks all 3 services: unlimited Resume Tailor, Futureproof AI Experience Builder + 30-sec interview scripts, and My Resume Default Vault + LinkedIn Sync rewrites.';
 
 /**
  * Value bullets for time-based access
  */
 export const TIME_BASED_VALUE_BULLETS = [
-  '✓ All-Access to every service we offer during your pass window',
+  '✓ All-Access to all 3 services (Tailor, Futureproof & My Resume) during your pass window',
   '✓ Unlimited AI Resume Tailoring + real-time ATS score diffs',
   '✓ Full Futureproof AI Experience Builder + 30-second interview scripts',
-  '✓ Unlimited ATS-ready PDF & Markdown exports',
-  '✓ Strictly one-time payment — zero subscriptions or auto-renewals',
+  '✓ Full My Resume LinkedIn Sync (About paragraph, role descriptions & reverse-sync)',
+  '✓ Unlimited ATS-ready PDF & Markdown exports — strictly one-time payment',
 ];

@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { supabase } from "@/app/lib/supabase/client";
 import TierSelectionModal from "@/app/components/TierSelectionModal";
+import SaveToMyResumeModal from "@/app/components/SaveToMyResumeModal";
 import { extractTextFromPDF, isPDFFile } from "@/app/utils/pdfExtractor";
+import type { DefaultResumePayload } from "@/app/utils/myResumeSanitizer";
 import {
   DEFAULT_FUTUREPROOF_VARIANT,
   getFutureproofVariant,
@@ -90,6 +93,9 @@ export default function FutureproofClient({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [openTalkingPointId, setOpenTalkingPointId] = useState<string | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
+  const [showSaveMyResume, setShowSaveMyResume] = useState(false);
+  const [loadedDefaultMeta, setLoadedDefaultMeta] = useState<DefaultResumePayload | null>(null);
+  const defaultAutoLoadedRef = useRef(false);
 
   // Lightweight email lead capture (registers lead in Supabase Auth -> feeds daily drip cron)
   const [leadEmail, setLeadEmail] = useState("");
@@ -103,6 +109,40 @@ export default function FutureproofClient({
       setHeroVariant(getFutureproofVariant(roleParam));
     }
   }, []);
+
+  // Auto-load user's pinned Default Resume (or explicit ?versionId= from My Resume)
+  useEffect(() => {
+    if (!user || !session?.access_token) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const useDefault = params.get("useDefault") === "1";
+    const versionId = params.get("versionId");
+    if (!useDefault && (defaultAutoLoadedRef.current || resumeText.trim().length > 0)) return;
+
+    let cancelled = false;
+    const url = versionId
+      ? `/api/my-resume/default?versionId=${encodeURIComponent(versionId)}`
+      : "/api/my-resume/default";
+
+    fetch(url, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.defaultResume?.content) return;
+        const def = data.defaultResume as DefaultResumePayload;
+        defaultAutoLoadedRef.current = true;
+        setResumeText(def.content);
+        setLoadedDefaultMeta(def);
+      })
+      .catch(() => {
+        // Non-blocking
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, session?.access_token, resumeText]);
 
   const handleLeadCapture = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -365,6 +405,32 @@ export default function FutureproofClient({
                 </button>
               </div>
             </div>
+
+            {loadedDefaultMeta && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--design-border-soft)] bg-[var(--design-surface-tint)]/70 px-3.5 py-2 text-xs">
+                <span className="font-semibold text-[var(--design-ink)]">
+                  ★ Using {loadedDefaultMeta.isDefault ? "Default" : "My Resume"}:{" "}
+                  <strong>
+                    {loadedDefaultMeta.title} · v{loadedDefaultMeta.versionNumber}
+                  </strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <Link href="/resume" className="font-bold underline text-[var(--design-accent)]">
+                    Change
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoadedDefaultMeta(null);
+                      setResumeText("");
+                    }}
+                    className="font-semibold text-[var(--design-ink-muted)] hover:text-[var(--design-ink)]"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+            )}
 
             <textarea
               id="futureproof-resume-input"
@@ -824,7 +890,16 @@ export default function FutureproofClient({
                       <h2 className="text-sm font-mono font-extrabold">
                         Complete Updated Resume
                       </h2>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {user && (
+                          <button
+                            type="button"
+                            onClick={() => setShowSaveMyResume(true)}
+                            className="px-3 py-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white font-sans text-xs font-extrabold"
+                          >
+                            ★ Save to My Resume
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => copyToClipboard(result.mergedResume!, "merged-resume")}
@@ -944,6 +1019,16 @@ export default function FutureproofClient({
           handleGenerate(usedAutoStandard);
         }}
       />
+
+      {result?.mergedResume && (
+        <SaveToMyResumeModal
+          isOpen={showSaveMyResume}
+          onClose={() => setShowSaveMyResume(false)}
+          content={result.mergedResume}
+          sourceType="futureproof"
+          defaultLabel={`Futureproof AI (${result.industryDisplayName})`}
+        />
+      )}
     </div>
   );
 }

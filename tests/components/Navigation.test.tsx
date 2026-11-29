@@ -16,6 +16,8 @@ describe('Navigation', () => {
     render(<Navigation />);
     expect(screen.getByText(/AI RESUME TAILOR/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Tailor$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Futureproof$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^My Resume$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Pricing$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Blog$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^FAQ$/i })).toBeInTheDocument();
@@ -23,6 +25,7 @@ describe('Navigation', () => {
     const menuButton = screen.getByRole('button', { name: /Open menu/i });
     fireEvent.click(menuButton);
 
+    expect(screen.getByText(/Default & LinkedIn/i)).toBeInTheDocument();
     expect(screen.getByText(/Streak/i)).toBeInTheDocument();
     expect(screen.getByText(/XP/i)).toBeInTheDocument();
     expect(screen.getByText(/Sound Effects/i)).toBeInTheDocument();

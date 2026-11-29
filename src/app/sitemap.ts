@@ -55,6 +55,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/resume`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    ...(['doctor', 'nurse', 'admin', 'finance', 'legal', 'teacher', 'sales', 'trades'] as const).map(
+      (role) => ({
+        url: `${baseUrl}/futureproof/${role}`,
+        lastModified: now,
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+      })
+    ),
+    {
       url: `${baseUrl}/agents`,
       lastModified: now,
       changeFrequency: 'weekly',

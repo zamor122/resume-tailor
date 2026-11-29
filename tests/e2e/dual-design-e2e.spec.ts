@@ -149,7 +149,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
       page.getByRole("button", { name: /Hide details/i })
     ).toHaveAttribute("aria-expanded", "true");
 
-    // 4. Verify ?design=modern and ?design=classic URL aliases
+    // 4. Verify ?design=modern and ?design=classic URL aliases + /resume (My Resume 3rd Service)
     await page.goto("/pricing?design=modern", { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute(
       "data-design",
@@ -159,6 +159,15 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
       path: path.join(SCREENSHOT_DIR, "desktop-pricing-modern.png"),
       fullPage: false,
     });
+
+    await page.goto("/resume?design=modern", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: /My Resume/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Desktop /resume (Modern)");
+
+    await page.goto("/resume?design=classic", { waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveAttribute("data-design", "risograph");
+    await expect(page.getByRole("heading", { name: /My Resume/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Desktop /resume (Classic)");
 
     expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toEqual([]);
     expect(serverErrors, `5xx server errors: ${serverErrors.join("; ")}`).toEqual([]);
