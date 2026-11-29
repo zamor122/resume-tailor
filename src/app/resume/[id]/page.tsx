@@ -11,6 +11,7 @@ import AtsMatchGauge from "@/app/components/AtsMatchGauge";
 import PaymentGate from "@/app/components/PaymentGate";
 import FreeReveal from "@/app/components/FreeReveal";
 import TierSelectionModal from "@/app/components/TierSelectionModal";
+import SaveToMyResumeModal from "@/app/components/SaveToMyResumeModal";
 import ShareResumeCard from "@/app/components/ShareResumeCard";
 import ResumeFeedbackCard from "@/app/components/ResumeFeedbackCard";
 import ResumeDiffView from "@/app/components/ResumeDiffView";
@@ -69,6 +70,7 @@ export default function ResumeDetailPage() {
   const id = params?.id as string | undefined;
 
   const [showTierModal, setShowTierModal] = useState(false);
+  const [showSaveMyResume, setShowSaveMyResume] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"changes" | "resume" | "diff" | "compare">("changes");
   const [compareWithVersionId, setCompareWithVersionId] = useState<string | null>(null);
@@ -287,6 +289,15 @@ export default function ResumeDetailPage() {
           >
             ⚡ Re-tailor this resume
           </Link>
+          {user && data.isUnlocked && data.tailoredResume && (
+            <button
+              type="button"
+              onClick={() => setShowSaveMyResume(true)}
+              className="neo-btn text-xs font-sans font-extrabold px-3.5 py-1.5 rounded-lg bg-[#1C2028] hover:bg-[#374151] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-all"
+            >
+              ★ Save to My Resume
+            </button>
+          )}
         </div>
       </div>
 
@@ -684,6 +695,20 @@ export default function ResumeDetailPage() {
         onClose={() => setShowTierModal(false)}
         resumeId={data.resumeId}
       />
+
+      {user && data.isUnlocked && data.tailoredResume && (
+        <SaveToMyResumeModal
+          isOpen={showSaveMyResume}
+          onClose={() => setShowSaveMyResume(false)}
+          content={data.tailoredResume}
+          sourceType="tailor"
+          attachedResumeId={data.resumeId}
+          attachedJobTitle={data.jobTitle ?? null}
+          attachedMatchScore={
+            typeof data.matchScore === "number" ? data.matchScore : null
+          }
+        />
+      )}
     </div>
   );
 }

@@ -43,6 +43,7 @@ import { saveResumeData, loadResumeData, clearResumeData } from "@/app/utils/dat
 import { TAILORING_PRESET_LABELS } from "@/app/prompts/tailoringPresets";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
 import LaunchOfferBanner from "@/app/components/LaunchOfferBanner";
+import type { DefaultResumePayload } from "@/app/utils/myResumeSanitizer";
 import type { HumanizeResponse } from "@/app/types/humanize";
 
 export { type HumanizeResponse } from "@/app/types/humanize";
@@ -276,10 +277,14 @@ export default function SplitScreenTailorView() {
   const searchParams = useClientSearchParams();
   const prefillResumeId = searchParams?.get("prefillResumeId") ?? null;
   const prefillVersion = searchParams?.get("prefillVersion") ?? null;
+  const useDefaultParam = searchParams?.get("useDefault") === "1";
+  const defaultVersionIdParam = searchParams?.get("versionId") ?? null;
   const { user, session } = useAuth();
   const { design } = useTheme();
   const isPom = design === "pomegranate";
   const [resume, setResume] = useState("");
+  const [loadedDefaultMeta, setLoadedDefaultMeta] = useState<DefaultResumePayload | null>(null);
+  const defaultAutoLoadedRef = useRef(false);
   const [jobDescription, setJobDescription] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -460,6 +465,37 @@ export default function SplitScreenTailorView() {
   useEffect(() => {
     if (jobDescription.trim().length < 50) setDetectedJobTitle(null);
   }, [jobDescription]);
+
+  // Auto-load user's pinned Default Resume (or explicit ?versionId= from My Resume)
+  useEffect(() => {
+    if (!user || !session?.access_token) return;
+    if (prefillResumeId || prefillVersion) return;
+    if (!useDefaultParam && (defaultAutoLoadedRef.current || resume.trim().length > 0)) return;
+
+    let cancelled = false;
+    const url = defaultVersionIdParam
+      ? `/api/my-resume/default?versionId=${encodeURIComponent(defaultVersionIdParam)}`
+      : "/api/my-resume/default";
+
+    fetch(url, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.defaultResume?.content) return;
+        const def = data.defaultResume as DefaultResumePayload;
+        defaultAutoLoadedRef.current = true;
+        setResume(def.content);
+        setLoadedDefaultMeta(def);
+      })
+      .catch(() => {
+        // Non-blocking: user can still paste or upload manually
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, session?.access_token, prefillResumeId, prefillVersion, useDefaultParam, defaultVersionIdParam, resume]);
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
@@ -907,6 +943,41 @@ export default function SplitScreenTailorView() {
         <div id="tailorResume" className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10 md:items-stretch mb-8">
           {/* Resume Column */}
           <div className={`flex flex-col min-h-[460px] md:min-h-[520px] md:h-full ${activeMobileTab === "resume" || "hidden md:flex"}`}>
+            {loadedDefaultMeta && (
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--design-border-soft)] bg-[var(--design-surface-tint)]/70 px-3 py-2 text-xs">
+                <span className="font-semibold text-[var(--design-ink)]">
+                  ★ Using {loadedDefaultMeta.isDefault ? "Default" : "My Resume"}:{" "}
+                  <strong>
+                    {loadedDefaultMeta.title} · v{loadedDefaultMeta.versionNumber}
+                  </strong>
+                  {loadedDefaultMeta.attachedJobTitle
+                    ? ` (${loadedDefaultMeta.attachedJobTitle}${
+                        loadedDefaultMeta.attachedMatchScore !== null
+                          ? ` · ${loadedDefaultMeta.attachedMatchScore}%`
+                          : ""
+                      })`
+                    : ""}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/resume"
+                    className="font-bold underline text-[var(--design-accent)]"
+                  >
+                    Change
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoadedDefaultMeta(null);
+                      setResume("");
+                    }}
+                    className="font-semibold text-[var(--design-ink-muted)] hover:text-[var(--design-ink)]"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+            )}
             <ResumeInput
               label="Your Resume"
               placeholder="Paste your current resume bullet points, experience, and skills here..."
