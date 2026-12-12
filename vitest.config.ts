@@ -12,6 +12,12 @@ export default defineConfig({
     },
     globals: true,
     environment: 'happy-dom',
+    // The default 5000ms per-test budget is too tight for a 122-file suite that
+    // runs in parallel threads: fully mocked, deterministic tests (e.g.
+    // tests/api/tools/*) pass in ~1.5s alone but their wall-clock can exceed 5s
+    // under full-suite contention, producing intermittent false failures. 15s
+    // is still tight enough to catch a genuine hang.
+    testTimeout: 15000,
     setupFiles: ['./tests/setup.tsx'],
     include: ['tests/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     exclude: ['node_modules', '.next', 'dist', 'scip-snapshot', 'scripts', 'tests/e2e/**', 'tests/integration/**'],
