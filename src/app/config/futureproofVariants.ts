@@ -6,79 +6,82 @@ export interface FutureproofHeroVariant {
   proofPill: string;
 }
 
+export const SHARED_HONESTY_STATEMENT =
+  "We never invent experience; every claim is grounded in what you confirm.";
+
 export const DEFAULT_FUTUREPROOF_VARIANT: FutureproofHeroVariant = {
   key: "default",
-  badge: "FUTUREPROOF · ADD AI TO YOUR RESUME",
-  headline: "Add Real AI Experience to Your Resume — Without Sounding Fake",
+  badge: "FUTUREPROOF · GROUNDED AI POSITIONING",
+  headline: "Describe the AI Work You Already Do — Honestly",
   subheadline:
-    "No AI background? We match real tools used in your exact field and weave them naturally into your existing work history.",
-  proofPill: "Real industry tools · Timeline safe · 30-sec interview scripts",
+    "Turn real experience into clear resume language — or map tools you're actively learning into an honest Learning Goals section.",
+  proofPill: "Per-tool attestation · Preserves named tools & titles · Timeline safe",
 };
 
 export const FUTUREPROOF_VARIANTS: Record<string, FutureproofHeroVariant> = {
   doctor: {
     key: "doctor",
     badge: "FUTUREPROOF FOR PHYSICIANS & CLINICIANS",
-    headline: "Add HIPAA-Compliant AI Experience to Your Medical Resume",
+    headline: "Highlight Your Verified HIPAA-Compliant Clinical AI Workflows",
     subheadline:
-      "Never put generic 'ChatGPT' on a clinical CV. We match real ambient AI scribes (Nuance DAX Copilot, Abridge, Epic In-Basket AI) to your actual patient-care duties.",
-    proofPill: "HIPAA-compliant tools · Preserves your real patient volume",
+      "Turn real experience with ambient AI scribes (Nuance DAX Copilot, Abridge, Epic In-Basket AI) into clear, auditable resume bullets — or track tools you're learning honestly.",
+    proofPill: "Verified clinical workflows · Preserves your real patient volume",
   },
   nurse: {
     key: "nurse",
     badge: "FUTUREPROOF FOR NURSES & CARE TEAMS",
-    headline: "Add Real Clinical AI Skills to Your Nursing Resume",
+    headline: "Highlight Real Clinical AI Workflows on Your Nursing Resume",
     subheadline:
-      "Show hospital recruiters you're ready for modern EHR workflows using HIPAA-safe chart summarization and Epic In-Basket AI — tied directly to your real bedside experience.",
-    proofPill: "HIPAA-safe EHR tools · 30-sec interview talking points",
+      "Describe the HIPAA-safe chart summarization and Epic In-Basket AI work you actually perform — tied strictly to your confirmed bedside experience.",
+    proofPill: "HIPAA-safe EHR workflows · Honest interview talking points",
   },
   admin: {
     key: "admin",
     badge: "FUTUREPROOF FOR ADMIN & EXECUTIVE ASSISTANTS",
-    headline: "Add Claude Enterprise & Copilot Workflows to Your Admin Resume",
+    headline: "Highlight Claude Enterprise & Copilot Workflows Honestly",
     subheadline:
-      "Stand out from hundreds of applicants by weaving real AI tools (Claude Enterprise, Microsoft 365 Copilot, Zapier AI) into your actual calendar, inbox, and board-prep duties.",
-    proofPill: "Real enterprise tools · Zero tech jargon · Ready in 30 sec",
+      "Turn the real tools you confirm using (ChatGPT, Claude, Microsoft 365 Copilot, Zapier AI) into clear calendar, inbox, and executive-prep resume bullets.",
+    proofPill: "Preserves tools you already use · Zero inflated claims",
   },
   finance: {
     key: "finance",
     badge: "FUTUREPROOF FOR FINANCE & ACCOUNTING",
-    headline: "Add Real Finance AI Tools to Your Resume — Credibly",
+    headline: "Describe Verified Finance AI Workflows on Your Resume",
     subheadline:
-      "Weave Microsoft Copilot for Finance, AlphaSense, and automated AP/reconciliation workflows into your real close, variance, and reporting experience.",
+      "Translate confirmed work with Microsoft Copilot for Finance, AlphaSense, and spreadsheet automation into audit-ready variance and close bullets.",
     proofPill: "Audit-ready phrasing · Preserves your real metrics",
   },
   legal: {
     key: "legal",
     badge: "FUTUREPROOF FOR ATTORNEYS & PARALEGALS",
-    headline: "Add Verified Legal AI Experience to Your Resume",
+    headline: "Present Verified Legal AI Workflows Clearly & Honestly",
     subheadline:
-      "Match real confidentiality-first legal AI platforms (Harvey AI, Thomson Reuters CoCounsel, Spellbook) directly to your contract, research, and diligence history.",
-    proofPill: "Enterprise-privacy legal tools · Interview-ready scripts",
+      "Turn real experience with confidentiality-first platforms (Harvey AI, CoCounsel, Spellbook) or general research tools you confirm into precise resume bullets.",
+    proofPill: "Verified tools only · Preserves bar & privilege accuracy",
   },
   teacher: {
     key: "teacher",
     badge: "FUTUREPROOF FOR EDUCATORS & TEACHERS",
-    headline: "Add FERPA-Safe AI Experience to Your Teaching Resume",
+    headline: "Describe Your Real Classroom AI Workflows — Honestly",
     subheadline:
-      "Show districts how you use real educator AI tools (MagicSchool AI, Google Gemini for Education) for lesson differentiation and rubrics — without compromising student privacy.",
-    proofPill: "FERPA-aligned tools · Built for real classrooms",
+      "Show districts how you actually use confirmed educator tools (MagicSchool AI, Gemini for Education, ChatGPT) for differentiation and rubrics — or list tools you're learning.",
+    proofPill: "FERPA-aligned · Built around real classroom work",
   },
   sales: {
     key: "sales",
     badge: "FUTUREPROOF FOR SALES & MARKETING",
-    headline: "Add Real Revenue AI Workflows to Your Resume",
+    headline: "Turn Verified GTM & Revenue AI Workflows Into Clear Bullets",
     subheadline:
-      "Weave Gong AI, HubSpot Breeze / Salesforce Einstein, and Clay enrichment directly into your real pipeline, discovery, and campaign bullets.",
-    proofPill: "Real GTM tools · Keeps your real quota & metrics",
+      "Connect tools you confirm using (Gong AI, HubSpot Breeze, Clay, ChatGPT) to your actual pipeline, discovery, and campaign outcomes.",
+    proofPill: "Real GTM workflows · Keeps your real quota & metrics",
   },
   trades: {
     key: "trades",
     badge: "FUTUREPROOF FOR TRADES & FIELD OPERATIONS",
-    headline: "Add Modern Field-Service AI Tools to Your Resume",
+    headline: "Highlight Modern Field-Service Tech & AI Tools You Use",
     subheadline:
-      "Show employers you know modern dispatch, estimating, and safety tech (ServiceTitan AI, Procore Copilot, SafetyCulture AI) — grounded in your real job-site work.",
-    proofPill: "Real field-service tools · Timeline safe for career breaks",
+      "Turn confirmed use of dispatch, estimating, and safety platforms (ServiceTitan AI, Procore Copilot, SafetyCulture AI) into clear, grounded resume language.",
+    proofPill: "Confirmed tools only · Timeline safe for career breaks",
   },
 };
 

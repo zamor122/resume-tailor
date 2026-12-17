@@ -13,6 +13,7 @@ interface ElicitationPanelProps {
   isOpen: boolean;
   questions: ElicitationQuestion[];
   jobTitle?: string | null;
+  fallbackReason?: string | null;
   /** Called with the facts the user actually supplied. Skipped questions are omitted. */
   onComplete: (facts: ElicitationFact[]) => void;
   /** Called when the user skips everything — the resume is tailored as it is today. */
@@ -30,6 +31,7 @@ export default function ElicitationPanel({
   isOpen,
   questions,
   jobTitle,
+  fallbackReason,
   onComplete,
   onSkipAll,
 }: ElicitationPanelProps) {
@@ -89,9 +91,9 @@ export default function ElicitationPanel({
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 backdrop-blur-xs p-4 sm:p-6">
-      <div className="w-full max-w-2xl my-8 neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl text-[#1C2028]">
-        <div className="p-6 sm:p-8">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-start justify-center overflow-y-auto bg-black/60 backdrop-blur-xs p-0 sm:p-6">
+      <div className="w-full max-w-2xl sm:my-8 min-h-[100dvh] sm:min-h-0 neo-box bg-[#FAF7F0] border-0 sm:border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-none sm:rounded-xl text-[#1C2028]">
+        <div className="p-5 sm:p-8 pb-24 sm:pb-8">
           <div className="flex items-center gap-2 mb-2">
             <span className="neo-tag bg-[#FF5722] text-white text-[9px] px-2 py-0.5 font-mono font-bold uppercase tracking-wider">
               GOOGLE X-Y-Z CALIBRATION
@@ -109,6 +111,11 @@ export default function ElicitationPanel({
               Target role: <span className="font-bold text-[#1C2028]">{jobTitle}</span>
             </p>
           ) : null}
+          {fallbackReason && (
+            <p className="mt-2 p-2.5 rounded-lg bg-[#FFFBEB] border border-[#F59E0B] text-xs font-sans text-[#92400E]">
+              Notice: Using general metric prompts ({fallbackReason}). Every question remains optional.
+            </p>
+          )}
           <p className="mt-3 text-xs sm:text-sm text-gray-700 leading-relaxed font-sans">
             Recruiters look for concrete outcomes (revenue, speed, latency, users). Answer only what you know—we will weave your real metrics into the bullets with zero fabrication.
           </p>
@@ -137,7 +144,7 @@ export default function ElicitationPanel({
                     <button
                       type="button"
                       onClick={() => handleSkipQuestion(q.id)}
-                      className="shrink-0 px-2 py-0.5 rounded text-[11px] font-mono font-bold text-gray-500 hover:text-[#1C2028] hover:bg-white border border-transparent hover:border-[#1C2028] transition-all"
+                      className="shrink-0 min-h-[36px] px-3 py-1.5 rounded text-[11px] font-mono font-bold text-gray-600 hover:text-[#1C2028] hover:bg-white border border-transparent hover:border-[#1C2028] transition-all"
                     >
                       Skip
                     </button>

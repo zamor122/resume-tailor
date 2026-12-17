@@ -1,136 +1,262 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, Session, AuthError } from "@supabase/supabase-js";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  ReactNode,
+} from "react";
 import { supabase } from "@/app/lib/supabase/client";
 import { getURL } from "@/app/utils/siteUrl";
+import { clearAllUserDraftStorage } from "@/app/utils/dataPersistence";
+
+export interface AuthUser {
+  id: string;
+  email?: string;
+  emailConfirmed?: boolean;
+  email_confirmed_at?: string | null;
+  createdAt?: string;
+  user_metadata?: {
+    full_name?: string;
+    name?: string;
+  };
+}
+
+export interface AuthAccessSummary {
+  hasAccess: boolean;
+  tier: string | null;
+  tierLabel: string | null;
+  expiresAt: string | null;
+  remainingTime: number | null;
+  isExpired: boolean;
+}
+
+export interface AuthErrorLike {
+  message: string;
+  code?: string;
+}
+
+/**
+ * Legacy-compatible session metadata placeholder. Never holds raw JWTs or refresh tokens (ART-024):
+ * tokens remain strictly inside HttpOnly cookies managed by the server BFF.
+ */
+export interface SafeSessionMetadata {
+  user: AuthUser;
+  access_token?: never;
+}
 
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
+  user: AuthUser | null;
+  session: SafeSessionMetadata | null;
+  accessInfo: AuthAccessSummary | null;
+  remainingAudits: number | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
-  signUp: (email: string, password: string) => Promise<{ error: AuthError | null }>;
+  refreshSession: () => Promise<void>;
+  signIn: (
+    email: string,
+    password: string,
+    captchaToken?: string
+  ) => Promise<{ error: AuthErrorLike | null }>;
+  signUp: (
+    email: string,
+    password: string,
+    captchaToken?: string
+  ) => Promise<{ error: AuthErrorLike | null; message?: string }>;
   signOut: () => Promise<void>;
   signInWithOAuth: (provider: "google") => Promise<void>;
-  resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
+  resetPassword: (email: string) => Promise<{ error: AuthErrorLike | null }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function purgeLegacyLocalTokens() {
+  if (typeof window === "undefined") return;
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // ignore storage access issues
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [accessInfo, setAccessInfo] = useState<AuthAccessSummary | null>(null);
+  const [remainingAudits, setRemainingAudits] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const lastUserIdRef = useRef<string | null>(null);
+  const inflightSessionRef = useRef<Promise<void> | null>(null);
 
-  useEffect(() => {
-    let subscription: { unsubscribe: () => void } | null = null;
+  const refreshSession = useCallback(async () => {
+    if (inflightSessionRef.current) {
+      return inflightSessionRef.current;
+    }
 
-    // Get initial session
-    try {
-      supabase.auth
-        .getSession()
-        .then(({ data: { session } }) => {
-          setSession(session);
-          setUser(session?.user ?? null);
-          setLoading(false);
-        })
-        .catch((err) => {
-          console.warn("[AuthContext] getSession error:", err);
-          setLoading(false);
+    const run = (async () => {
+      try {
+        const res = await fetch("/api/auth/session", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
         });
-    } catch (err) {
-      console.warn("[AuthContext] getSession sync error:", err);
-      setLoading(false);
-    }
-
-    // Listen for auth changes
-    try {
-      const {
-        data: { subscription: sub },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
+        if (!res.ok) {
+          setUser(null);
+          setAccessInfo(null);
+          setRemainingAudits(null);
+          return;
+        }
+        const data = await res.json();
+        if (data?.authenticated && data?.user?.id) {
+          const nextUser: AuthUser = {
+            id: data.user.id,
+            email: data.user.email,
+            emailConfirmed: data.user.emailConfirmed ?? true,
+            email_confirmed_at: data.user.emailConfirmed ? "confirmed" : null,
+            createdAt: data.user.createdAt,
+            user_metadata: data.user.user_metadata,
+          };
+          if (lastUserIdRef.current && lastUserIdRef.current !== nextUser.id) {
+            clearAllUserDraftStorage();
+          }
+          lastUserIdRef.current = nextUser.id;
+          setUser(nextUser);
+          setAccessInfo(data.accessInfo ?? null);
+          setRemainingAudits(
+            typeof data.remainingAudits === "number" ? data.remainingAudits : null
+          );
+        } else {
+          setUser(null);
+          setAccessInfo(null);
+          setRemainingAudits(null);
+        }
+      } catch (err) {
+        console.warn("[AuthContext] session check failed:", err);
+      } finally {
         setLoading(false);
-      });
-      subscription = sub;
-    } catch (err) {
-      console.warn("[AuthContext] onAuthStateChange error:", err);
-      setLoading(false);
-    }
+        inflightSessionRef.current = null;
+      }
+    })();
 
-    return () => {
-      subscription?.unsubscribe();
-    };
+    inflightSessionRef.current = run;
+    return run;
   }, []);
 
-  // Link resumes created before/during login to the user (session-only resumes get user_id)
   useEffect(() => {
-    if (!user?.id || !session?.access_token || typeof window === "undefined") return;
-    let sessionId: string | null = null;
+    purgeLegacyLocalTokens();
+    refreshSession();
+  }, [refreshSession]);
+
+  const signIn = async (email: string, password: string, captchaToken?: string) => {
     try {
-      sessionId = localStorage.getItem("resume-tailor-session-id");
+      const res = await fetch("/api/auth/signin", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, captchaToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { error: { message: data?.error || "Sign in failed.", code: data?.code } };
+      }
+      purgeLegacyLocalTokens();
+      await refreshSession();
+      return { error: null };
     } catch {
-      return;
+      return { error: { message: "Network error while signing in." } };
     }
-    if (!sessionId) return;
-
-    fetch("/api/resume/link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sessionId,
-        userId: user.id,
-        accessToken: session.access_token,
-      }),
-    }).catch(() => {});
-  }, [user?.id, session?.access_token]);
-
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
   };
 
-  const signUp = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${getURL()}auth/callback`,
-      },
-    });
-    return { error };
+  const signUp = async (email: string, password: string, captchaToken?: string) => {
+    try {
+      const baseUrl = getURL().replace(/\/$/, "");
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password,
+          captchaToken,
+          redirectTo: `${baseUrl}/auth/callback`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { error: { message: data?.error || "Sign up failed.", code: data?.code } };
+      }
+      purgeLegacyLocalTokens();
+      await refreshSession();
+      return { error: null, message: data?.message };
+    } catch {
+      return { error: { message: "Network error while creating account." } };
+    }
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      await fetch("/api/auth/signout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {
+      // ignore network failure on signout
+    } finally {
+      clearAllUserDraftStorage();
+      lastUserIdRef.current = null;
+      setUser(null);
+      setAccessInfo(null);
+      setRemainingAudits(null);
+    }
   };
 
   const signInWithOAuth = async (provider: "google") => {
+    const baseUrl = getURL().replace(/\/$/, "");
     await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${getURL()}auth/callback`,
+        redirectTo: `${baseUrl}/auth/callback`,
       },
     });
   };
 
   const resetPassword = async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${getURL()}auth/reset-password`,
-    });
-    return { error };
+    try {
+      const baseUrl = getURL().replace(/\/$/, "");
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          redirectTo: `${baseUrl}/auth/reset-password`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { error: { message: data?.error || "Could not send reset email." } };
+      }
+      return { error: null };
+    } catch {
+      return { error: { message: "Network error sending reset email." } };
+    }
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        session,
+        session: user ? { user } : null,
+        accessInfo,
+        remainingAudits,
         loading,
+        refreshSession,
         signIn,
         signUp,
         signOut,
@@ -150,4 +276,3 @@ export function useAuth() {
   }
   return context;
 }
-

@@ -652,8 +652,8 @@ TypeScript, React, Node.js, Go
       />
     );
 
-    // Download PDF button present
-    expect(screen.getByRole("button", { name: /PDF/i })).toBeInTheDocument();
+    // Download PDF button present (desktop + mobile sticky)
+    expect(screen.getAllByRole("button", { name: /PDF/i })[0]).toBeInTheDocument();
     // Copy button present
     expect(container.querySelector('[aria-label="Copy resume to clipboard"]') || screen.getByText(/Copy/i)).toBeInTheDocument();
   });

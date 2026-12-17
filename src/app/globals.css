@@ -170,10 +170,11 @@
     max-width: 65ch;
   }
 
-  /* High-contrast keyboard focus ring (WCAG 2.4.7 & 1.4.11) */
+  /* High-contrast keyboard focus ring (WCAG 2.4.7 & 1.4.11 — dual halo ensures >=4.5:1 on light & accent surfaces) */
   :where(a:any-link, button, input, textarea, select, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
-    outline: 3px solid var(--design-accent);
-    outline-offset: 3px;
+    outline: 3px solid #1C2028;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #FFFFFF;
   }
 
   /* Visually hidden utility (screen-reader accessible) */

@@ -186,6 +186,7 @@ async function runContractChecks(): Promise<ContractCheckResult[]> {
       upgradedBullet: `SECRET_BULLET_${i}_CONTENT`,
       addedHighlight: `SECRET_HIGHLIGHT_${i}`,
       rationale: `SECRET_RATIONALE_${i}`,
+      isLocked: false,
     })),
     skillsBlock: ["Nuance DAX Copilot"],
     interviewTalkingPoints: [
@@ -195,6 +196,7 @@ async function runContractChecks(): Promise<ContractCheckResult[]> {
         complianceBadges: ["HIPAA-Compliant"],
         plainEnglishSummary: "Ambient charting",
         thirtySecondAnswer: "SECRET_INTERVIEW_SCRIPT_ANSWER",
+        isLocked: false,
       },
     ],
     mergedResume: "SECRET_MERGED_RESUME_BODY",

@@ -19,7 +19,7 @@ const navLinks = [
 
 export default function Navigation() {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, remainingAudits } = useAuth();
   const { streak, xp, level, sfxEnabled, toggleSfx, playSfx } = useGamification();
   const { design } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -195,7 +195,7 @@ export default function Navigation() {
 
       <nav
         aria-label="Main Navigation"
-        className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3 relative z-10"
+        className="max-w-6xl mx-auto px-4 h-14 md:h-16 flex items-center justify-between gap-3 relative z-10"
       >
         {/* Left: Brand + TailorBot Medallion */}
         <Link
@@ -339,24 +339,31 @@ export default function Navigation() {
           <DesignSwitcher variant="compact" className="hidden md:inline-flex" />
 
           {user ? (
-            <Link
-              href="/profile"
-              aria-current={pathname?.startsWith("/profile") ? "page" : undefined}
-              onClick={() => playSfx("click")}
-              className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
-                isPom
-                  ? "bg-white text-[#3A0C22] border-[1.75px] border-[#3A0C22] shadow-[0_2px_0_#3A0C22] hover:bg-[#F6F1E4]"
-                  : "bg-[#FFFDF8] text-[#241F1A] border border-[#241F1A]/15 hover:bg-[#E5EFEA]"
-              }`}
-            >
-              {hasActivePass && (
-                <span
-                  className="w-2 h-2 rounded-full bg-[#128C66] shrink-0"
-                  aria-hidden="true"
-                />
+            <div className="hidden md:flex items-center gap-2">
+              {!hasActivePass && typeof remainingAudits === "number" && (
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[#FAF7F0] text-[#1C2028] border border-[#1C2028]/30">
+                  {remainingAudits} free left
+                </span>
               )}
-              <span>Profile</span>
-            </Link>
+              <Link
+                href="/profile"
+                aria-current={pathname?.startsWith("/profile") ? "page" : undefined}
+                onClick={() => playSfx("click")}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  isPom
+                    ? "bg-white text-[#3A0C22] border-[1.75px] border-[#3A0C22] shadow-[0_2px_0_#3A0C22] hover:bg-[#F6F1E4]"
+                    : "bg-[#FFFDF8] text-[#241F1A] border border-[#241F1A]/15 hover:bg-[#E5EFEA]"
+                }`}
+              >
+                {hasActivePass && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-[#128C66] shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>Profile</span>
+              </Link>
+            </div>
           ) : (
             <div className="hidden md:flex items-center gap-2">
               <Link
@@ -464,6 +471,20 @@ export default function Navigation() {
                   tagline: "Default & LinkedIn",
                   badge: "NEW" as string | null,
                   active: pathname === "/resume",
+                },
+                {
+                  href: "/cover-letter",
+                  name: "Cover Letter",
+                  tagline: "Zero-fabrication draft",
+                  badge: null as string | null,
+                  active: pathname === "/cover-letter",
+                },
+                {
+                  href: "/sample-result",
+                  name: "Sample Result",
+                  tagline: "Before & after audit",
+                  badge: null as string | null,
+                  active: pathname === "/sample-result",
                 },
               ].map((service) => (
                 <Link

@@ -141,12 +141,13 @@ describe("Futureproof API Routes", () => {
       expect(data.detectedRoles[0].isRecentForAi).toBe(true);
       expect(data.detectedRoles[1].isRecentForAi).toBe(false);
       expect(data.recommendedTools.some((t: any) => t.id === "nuance-dax-copilot")).toBe(true);
-      expect(data.recommendedTools.some((t: any) => t.preselected)).toBe(true);
+      // ART-013: Zero tools pre-selected by default
+      expect(data.recommendedTools.some((t: any) => t.preselected)).toBe(false);
     });
   });
 
   describe("POST /api/futureproof/generate", () => {
-    it("strips locked bullets, mergedResume, and interview scripts for free/unauthenticated users", async () => {
+    it("strips locked bullets, mergedResume, locked scripts, and restricts free Skills to unlocked attested tools (ART-016 / ART-021)", async () => {
       mockGenerateContent.mockResolvedValueOnce({ text: SAMPLE_LLM_GENERATE_JSON });
 
       const req = new NextRequest("http://localhost:3000/api/futureproof/generate", {
@@ -172,7 +173,15 @@ describe("Futureproof API Routes", () => {
       expect(data.bulletUpgrades[1].isLocked).toBe(false);
       expect(data.bulletUpgrades[2].isLocked).toBe(true);
       expect(data.mergedResume).toBeNull();
-      expect(data.interviewTalkingPoints[0].isLocked).toBe(true);
+
+      // ART-021: 1 free sample script tied to unlocked attested bullet, rest locked
+      expect(data.interviewTalkingPoints[0].isLocked).toBe(false);
+      if (data.interviewTalkingPoints.length > 1) {
+        expect(data.interviewTalkingPoints[1].isLocked).toBe(true);
+      }
+
+      // ART-016: Free skillsBlock never includes locked bullet tools
+      expect(data.skillsBlock.some((s: string) => /In-Basket/i.test(s))).toBe(false);
 
       // Zero leakage of locked strings anywhere in the HTTP payload
       expect(rawBody).not.toContain("SECRET_LOCKED_UPGRADE_BULLET_3");
@@ -222,11 +231,11 @@ describe("Futureproof API Routes", () => {
               company: "Midwest Industrial Supply",
               dateRange: "May 2018 - August 2021",
               placementType: "role_experience",
-              toolId: "microsoft-365-copilot",
-              toolName: "Microsoft 365 Copilot",
+              toolId: "copilot-for-finance",
+              toolName: "Microsoft Copilot for Finance",
               originalBullet: "Led monthly general ledger close in Excel.",
               upgradedBullet:
-                "Streamlined monthly GL close using Microsoft 365 Copilot in Excel to summarize variance explanations.",
+                "Streamlined monthly GL close using Microsoft Copilot for Finance in Excel to summarize variance explanations.",
               addedHighlight: "non-existent highlight phrase",
               rationale: "Shows practical Excel Copilot usage.",
             },

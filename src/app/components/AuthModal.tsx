@@ -81,12 +81,18 @@ export default function AuthModal({
 
     try {
       if (mode === "signup") {
-        const { error } = await signUp(email, password);
+        if (password.length < 12) {
+          setError("Password must be at least 12 characters long.");
+          playSfx("alert");
+          setLoading(false);
+          return;
+        }
+        const { error, message: serverMsg } = await signUp(email, password);
         if (error) {
           setError(error.message);
           playSfx("alert");
         } else {
-          setMessage("Check your email to confirm your account!");
+          setMessage(serverMsg || "Check your email to confirm your account and continue.");
           playSfx("success");
         }
       } else {
@@ -303,10 +309,16 @@ export default function AuthModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={mode === "signup" ? 12 : 6}
+                    aria-describedby={mode === "signup" ? "password-policy-hint" : undefined}
                     className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
-                    placeholder="••••••••"
+                    placeholder="••••••••••••"
                   />
+                  {mode === "signup" && (
+                    <p id="password-policy-hint" className="mt-1 text-[11px] font-mono text-gray-600">
+                      Minimum 12 characters. Avoid common or breached passwords.
+                    </p>
+                  )}
                 </div>
 
                 {error && (

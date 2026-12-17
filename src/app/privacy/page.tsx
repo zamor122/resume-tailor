@@ -40,13 +40,17 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-xl font-mono font-bold text-[#1C2028] mb-3">Deleting your data</h2>
+              <h2 className="text-xl font-mono font-bold text-[#1C2028] mb-3">Deleting your data &amp; Self-Serve Deletion</h2>
               <p className="text-gray-700 leading-relaxed">
-                Users can delete data by emailing{" "}
-                <a href="mailto:hello@airesumetailor.com" className="text-blue-400 hover:text-blue-300 underline">
+                Signed-in users can permanently delete their account, tailored resumes, and Futureproof history immediately using the{" "}
+                <Link href="/profile" className="font-bold underline text-[#1C2028]">
+                  Delete My Account control on your Profile page
+                </Link>
+                , or by emailing{" "}
+                <a href="mailto:hello@airesumetailor.com" className="text-[#1D4ED8] hover:underline font-semibold">
                   hello@airesumetailor.com
-                </a>{" "}
-                and asking for data to be deleted.
+                </a>
+                .
               </p>
             </section>
 
@@ -112,7 +116,7 @@ export default function PrivacyPolicyPage() {
               </p>
               <ul className="list-disc list-inside text-gray-700 space-y-2 ml-4">
                 <li><strong>Employees, and Independent Contractors:</strong> We may disclose information about you to our employees and individuals who are our independent contractors that need to know the information in order to help us provide our Services or to process the information on our behalf. We require our employees and independent contractors to follow this Privacy Policy for personal information that we share with them.</li>
-                <li><strong>Third Party Vendors:</strong> We may share information about you with third party vendors who need to know information about you in order to provide their services to us. This group includes vendors that help us provide our Services to you (like payment providers that process your credit and debit card information (Stripe), email delivery services that help us stay in touch with you, customer chat and email support services that help us communicate with you, those that assist us with our marketing efforts (e.g. by providing tools for identifying a specific marketing target group or improving our marketing campaigns), those that help us understand and enhance our Services (like analytics providers, including Umami for privacy-friendly analytics tracking).</li>
+                <li><strong>Subprocessors &amp; Infrastructure Vendors:</strong> To deliver our Services reliably, we process data through trusted subprocessors bound by confidentiality agreements: <strong>Cerebras Systems</strong> (low-latency AI inference for resume rewriting and cover letters), <strong>Supabase</strong> (encrypted PostgreSQL storage &amp; authentication), <strong>Stripe</strong> (payment processing &amp; tax receipts), <strong>Umami</strong> (privacy-focused aggregate analytics without cross-site ad tracking cookies), and <strong>Vercel / Cloudflare</strong> (edge routing &amp; DDoS protection).</li>
                 <li><strong>Legal Requests:</strong> We may disclose information about you in response to a subpoena, court order, or other governmental request.</li>
                 <li><strong>Business Transfers:</strong> In connection with any merger, sale of company assets, or acquisition of all or a portion of our business by another company, or in the unlikely event that AI Resume Tailor goes out of business or enters bankruptcy, user information would likely be one of the assets that is transferred or acquired by a third party. If any of these events were to happen, this Privacy Policy would continue to apply to your information and the party receiving your information may continue to use your information, but only consistent with this Privacy Policy.</li>
                 <li><strong>With Your Consent:</strong> We may share and disclose information with your consent or at your direction.</li>
@@ -125,14 +129,17 @@ export default function PrivacyPolicyPage() {
                 You have several choices available when it comes to information about you:
               </p>
               <ul className="list-disc list-inside text-gray-700 space-y-2 ml-4">
-                <li><strong>Limit the Information that You Provide:</strong> You are free to use AI Resume Tailor without an account. If you don't have an account, nothing you create or use (other than the automatic data collecting mentioned above) is saved. For example, If you create a resume without an account, no content from that resume is ever stored on any servers. If you do create an account, however, it's up to you what to include on your profile and content (which is stored by AI Resume Tailor). We only require an email address to create an account — nothing more. The rest is up to you.</li>
-                <li><strong>Opt-Out of Electronic Communications:</strong> You may opt out of receiving promotional messages from us. Just follow the instructions in those messages, or toggle the setting on your account dashboard. If you opt out of promotional messages, we may still send you other messages, like those about your account and legal notices.</li>
-                <li><strong>Set Your Browser to Reject Cookies:</strong> At this time, AI Resume Tailor adheres to "do not track" signals across all of our Services. You can also usually choose to set your browser to remove or reject browser cookies before using AI Resume Tailor's websites, with the drawback that certain features of AI Resume Tailor's websites may not function properly without the aid of cookies.</li>
-                <li><strong>Close Your Account:</strong> While we hate to say goodbye, if you no longer want to use our Services, you can close your AI Resume Tailor account. You can close your account by emailing us at{" "}
-                <a href="mailto:hello@airesumetailor.com" className="text-blue-400 hover:text-blue-300 underline">
+                <li><strong>Guest Runs &amp; 24-Hour Auto-Cleanup:</strong> You can audit and preview tailored resumes without creating an account. To render your interactive preview URL across reloads, your guest result is stored temporarily in encrypted storage paired to an HttpOnly session token cookie and is <strong>automatically purged after 24 hours</strong> unless you explicitly click &ldquo;Save to My Account.&rdquo;</li>
+                <li><strong>Session Security:</strong> Authentication tokens are stored strictly in HttpOnly, SameSite cookies—never exposed to browser JavaScript or localStorage. Browser draft backups expire automatically after 7 days.</li>
+                <li><strong>Close Your Account:</strong> You can delete your account and all saved resumes immediately inside{" "}
+                <Link href="/profile" className="text-[#1D4ED8] font-bold underline">
+                  My Account
+                </Link>{" "}
+                or by emailing{" "}
+                <a href="mailto:hello@airesumetailor.com" className="text-[#1D4ED8] hover:underline font-semibold">
                   hello@airesumetailor.com
-                </a>{" "}
-                and all of your data will be permanently deleted.</li>
+                </a>
+                .</li>
               </ul>
             </section>
 

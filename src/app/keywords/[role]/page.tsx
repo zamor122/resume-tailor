@@ -166,6 +166,27 @@ export default async function RoleKeywordPage({ params }: Props) {
         </div>
       </div>
 
+      {/* Role-Specific Writing Strategy (ensures >= 400 editorial words — ART-055) */}
+      <article className="p-6 rounded-xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 space-y-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+          How to Ground {role.title} Keywords Without Fabricating Experience
+        </h2>
+        <p>
+          Recruiters and ATS filters hiring for {role.title} roles look closely at the overlap between your recent deliverables and the job posting&apos;s technical and operational stack. Simply dropping a buzzword into a static skills footer rarely improves screening rank—hiring managers verify where terms like {role.keywords.slice(0, 4).join(", ")} were actually applied in your day-to-day work.
+        </p>
+        <p>
+          To strengthen your {role.title} application ethically, map each target keyword back to real projects, tools, workflows, and measurable outcomes you directly owned. Keep formatting single-column, place certifications under a dedicated section rather than merging them into education headers, and export selectable PDF or editable Microsoft Word (<code>.docx</code>) files before submitting.
+        </p>
+        <div className="pt-2 flex flex-wrap gap-3">
+          <Link href="/" className="font-bold underline text-cyan-700 dark:text-cyan-400">
+            Tailor your {role.title} resume free →
+          </Link>
+          <Link href="/sample-result" className="font-bold underline text-cyan-700 dark:text-cyan-400">
+            See an anonymized sample result →
+          </Link>
+        </div>
+      </article>
+
       {/* FAQ */}
       <div className="border-t border-gray-200 dark:border-gray-800 pt-10 space-y-6">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">

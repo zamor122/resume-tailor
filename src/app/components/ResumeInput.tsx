@@ -60,11 +60,11 @@ const ResumeInput: React.FC<ResumeInputProps> = ({
             Step 1
           </span>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-[var(--design-ink)] leading-snug mb-0">
+            <label htmlFor="resume" className="block text-base sm:text-lg font-bold text-[var(--design-ink)] leading-snug mb-0 cursor-pointer">
               Your Current Resume
-            </h2>
-            <p className="text-xs text-[var(--design-ink-muted)] mb-0">
-              Upload PDF/TXT or paste below
+            </label>
+            <p id="resume-help" className="text-xs text-[var(--design-ink-muted)] mb-0">
+              Upload PDF/TXT or paste below (minimum {MIN_CHARS} characters)
             </p>
           </div>
         </div>
@@ -103,8 +103,13 @@ const ResumeInput: React.FC<ResumeInputProps> = ({
         placeholder={placeholder}
         value={value}
         onChange={handleChange}
-        className={`form-textarea ${fontSizeClass} flex-1 min-h-[200px] md:min-h-[260px]`}
-        aria-label={label}
+        onInput={(e) => {
+          const el = e.currentTarget;
+          el.style.height = "auto";
+          el.style.height = `${Math.min(520, Math.max(220, el.scrollHeight))}px`;
+        }}
+        className={`form-textarea ${fontSizeClass} flex-1 min-h-[220px] md:min-h-[260px]`}
+        aria-describedby="resume-help"
       />
     </div>
   );

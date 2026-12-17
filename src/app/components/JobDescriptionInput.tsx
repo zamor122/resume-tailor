@@ -70,6 +70,7 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
     try {
       const res = await fetch("/api/fetch-job-url", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
         signal: AbortSignal.timeout(25_000),
@@ -77,14 +78,18 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
       const data = await res.json();
       if (!res.ok || !data.jobDescription) {
         setUrlFetchState("error");
-        setFetchError(data.error || "Couldn't retrieve job description from that URL.");
+        setFetchError(
+          res.status === 401
+            ? "Sign in for free to import job postings by URL, or paste the job description text directly."
+            : data.error || "Couldn't retrieve job description from that URL. Please paste the job text directly."
+        );
         return;
       }
       setUrlFetchState("success");
-      setFetchSource(data.source ?? null);
+      setFetchSource(data.method === "llm" ? "llm" : "scraped");
       onValueChange?.(data.jobDescription);
       analytics.trackEvent("job_url_fetched", {
-        source: data.source,
+        source: data.method ?? "safe-direct",
         chars: data.jobDescription.length,
       });
     } catch {
@@ -176,11 +181,11 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
             Step 2
           </span>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-[var(--design-ink)] leading-snug mb-0">
+            <label htmlFor="jobDescription" className="block text-base sm:text-lg font-bold text-[var(--design-ink)] leading-snug mb-0 cursor-pointer">
               Target Job Description
-            </h2>
-            <p className="text-xs text-[var(--design-ink-muted)] mb-0">
-              Paste job posting or enter a job URL
+            </label>
+            <p id="jd-help" className="text-xs text-[var(--design-ink-muted)] mb-0">
+              Paste job posting or enter a job URL (minimum {MIN_CHARS} characters)
             </p>
           </div>
         </div>
@@ -277,11 +282,16 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
         value={value}
         onChange={handleChange}
         onBlur={handleBlur}
+        onInput={(e) => {
+          const el = e.currentTarget;
+          el.style.height = "auto";
+          el.style.height = `${Math.min(520, Math.max(220, el.scrollHeight))}px`;
+        }}
         disabled={urlFetchState === "fetching"}
-        className={`form-textarea ${fontSizeClass} ${fillHeight ? "flex-1 min-h-0" : ""} ${
+        className={`form-textarea ${fontSizeClass} ${fillHeight ? "flex-1 min-h-[220px]" : ""} ${
           urlFetchState === "fetching" ? "opacity-60 cursor-wait" : ""
         }`}
-        aria-label={label}
+        aria-describedby="jd-help"
       />
     </div>
   );

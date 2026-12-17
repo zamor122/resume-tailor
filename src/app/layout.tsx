@@ -20,6 +20,7 @@ import { FeedbackProvider } from './contexts/FeedbackContext';
 import ExitSurveyProvider from './components/ExitSurveyProvider';
 import UmamiVerifier from './components/UmamiVerifier';
 import UtmTracker from './components/UtmTracker';
+import AffiliateTracker from './components/AffiliateTracker';
 import Script from "next/script";
 import { RootStructuredData } from './components/StructuredData';
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from './config/pricing';
@@ -54,6 +55,7 @@ const fredoka = Fredoka({
   weight: ["500", "600", "700"],
   variable: "--font-pomegranate-display",
   display: "swap",
+  preload: false,
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -61,6 +63,7 @@ const plusJakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-prototype-sans",
   display: "swap",
+  preload: false,
 });
 
 const fraunces = Fraunces({
@@ -69,6 +72,7 @@ const fraunces = Fraunces({
   style: ["normal", "italic"],
   variable: "--font-riso-serif",
   display: "swap",
+  preload: false,
 });
 
 const DESIGN_INIT_SCRIPT = `(function(){try{var p=(new URLSearchParams(window.location.search).get('design')||'').toLowerCase();var s=(window.localStorage.getItem('airesumetailor_design')||'').toLowerCase();var m=function(v){return(v==='risograph'||v==='classic')?'risograph':((v==='pomegranate'||v==='modern')?'pomegranate':null);};var d=m(p)||m(s)||'pomegranate';document.documentElement.setAttribute('data-design',d);document.documentElement.style.setProperty('--design-mode',d);}catch(e){}})();`;
@@ -76,7 +80,7 @@ const DESIGN_INIT_SCRIPT = `(function(){try{var p=(new URLSearchParams(window.lo
 export const metadata: Metadata = {
   metadataBase: new URL('https://airesumetailor.com'),
   title: {
-    default: "AI Resume Tailor - Free Job Match Optimization with Relevancy Scoring",
+    default: "Free AI Resume Tailor — Honest ATS Match Optimization",
     template: "%s | AI Resume Tailor"
   },
   description: META_FREE_DESCRIPTION,
@@ -185,6 +189,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
+  themeColor: "#FAF7F0",
 };
 
 export default function RootLayout({
@@ -209,7 +214,7 @@ export default function RootLayout({
           async 
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5839711747501766"
           crossOrigin="anonymous"
-          strategy="beforeInteractive"
+          strategy="lazyOnload"
         />
         <ThemeProvider>
           <AuthProvider>
@@ -218,6 +223,7 @@ export default function RootLayout({
                 <ExitSurveyProvider>
                   <UmamiVerifier />
                   <UtmTracker />
+                  <AffiliateTracker />
                   <a href="#main-content" className="skip-link">
                     Skip to main content
                   </a>

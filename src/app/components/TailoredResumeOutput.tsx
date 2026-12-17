@@ -43,6 +43,11 @@ interface TailoredResumeOutputProps {
   sectionGroups?: ResumeSectionGroup[];
   onSectionGroupsChange?: (groups: ResumeSectionGroup[]) => void;
   resumeAST?: ParsedResumeForReassemble;
+  jobDescription?: string;
+  segments?: Array<
+    | { type: "text" | "unlocked"; text?: string; section?: string }
+    | { type: "locked"; count?: number; placeholderLines?: number; section?: string }
+  >;
 }
 
 function extractTextContent(children: React.ReactNode): string {
@@ -302,8 +307,11 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
   sectionGroups,
   onSectionGroupsChange,
   resumeAST,
+  jobDescription,
+  segments,
 }) => {
   const [internalSuggestions, setInternalSuggestions] = useState<ResumeSuggestion[]>(suggestions || []);
+  const [deterministicPostScore, setDeterministicPostScore] = useState<number | null>(null);
 
   useEffect(() => {
     if (suggestions && suggestions.length > 0) {
@@ -435,6 +443,26 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
   const handleSuggestionsUpdate = (updated: ResumeSuggestion[]) => {
     setInternalSuggestions(updated);
     onSuggestionsChange?.(updated);
+
+    if (jobDescription && jobDescription.trim().length >= 20 && originalResume) {
+      const recomputedResume = applySuggestionsToOriginal(originalResume, updated);
+      fetch("/api/resume/score", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeText: recomputedResume,
+          jobDescription,
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload) => {
+          if (typeof payload?.score === "number") {
+            setDeterministicPostScore(payload.score);
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   // Compute live active resume text from suggestions if available
@@ -738,11 +766,15 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
         const totalSubstantive = substantive.length;
         const acceptedSubstantive = substantive.filter((s) => s.status === "accepted").length;
         const totalDelta = Math.max(0, matchScore - beforeScore);
-        const liveBoost =
+        const heuristicBoost =
           totalSubstantive > 0
             ? Math.round((acceptedSubstantive / totalSubstantive) * totalDelta)
             : totalDelta;
-        const livePostScore = Math.min(100, Math.round(beforeScore + liveBoost));
+        const livePostScore =
+          deterministicPostScore !== null
+            ? Math.max(beforeScore, deterministicPostScore)
+            : Math.min(100, Math.round(beforeScore + heuristicBoost));
+        const liveBoost = Math.max(0, livePostScore - beforeScore);
 
         return (
           <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -851,7 +883,53 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
       ) : (
         /* VIEW MODE 2: FULL DOCUMENT VIEW */
         <div className="bg-white dark:bg-[#0D1117] p-6 sm:p-10 rounded-xl border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028]">
-          {renderMarkdownCanvas(false)}
+          {!isUnlocked && Array.isArray(segments) && segments.length > 0 ? (
+            <div className="space-y-4">
+              {segments.map((seg, idx) =>
+                (seg.type === "text" || seg.type === "unlocked") && seg.text ? (
+                  <div key={idx} className="whitespace-pre-wrap text-sm font-sans text-[#1C2028] leading-relaxed">
+                    {seg.text}
+                  </div>
+                ) : (
+                  <div
+                    key={idx}
+                    aria-label="Locked tailored section preview"
+                    className="p-4 rounded-xl border border-[#1C2028]/20 bg-[#FAF7F0] space-y-2 select-none"
+                  >
+                    {Array.from({
+                      length: Math.min(5, (seg.type === "locked" ? seg.placeholderLines || seg.count : undefined) || 3),
+                    }).map((_, lineIdx) => (
+                      <div
+                        key={lineIdx}
+                        className="h-3 rounded bg-[#1C2028]/15 blur-[1.5px]"
+                        style={{ width: `${72 + ((lineIdx * 13) % 24)}%` }}
+                      />
+                    ))}
+                    <p className="text-[11px] font-mono font-bold text-[#4B5563] pt-1">
+                      🔒 Tailored bullet locked on Free Starter — unlock with any pass.
+                    </p>
+                  </div>
+                )
+              )}
+            </div>
+          ) : (
+            renderMarkdownCanvas(false)
+          )}
+        </div>
+      )}
+
+      {/* Mobile sticky Download CTA (ART-079) */}
+      {showDownload && isUnlocked && (
+        <div className="md:hidden sticky bottom-20 z-30 mt-4 p-2.5 rounded-xl bg-[#FAF7F0]/95 backdrop-blur-sm border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] flex items-center justify-between gap-2">
+          <span className="text-xs font-mono font-bold text-[#1C2028]">Export Ready:</span>
+          <ResumeDownloadButton
+            markdownContent={displayResume}
+            jobTitle={downloadJobTitle}
+            variant="buttons"
+            resumeId={resumeId}
+            source="resume_detail"
+            section="mobile_sticky"
+          />
         </div>
       )}
     </div>

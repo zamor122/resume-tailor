@@ -3,10 +3,23 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import AuthModal from "./AuthModal";
-import { TIME_BASED_TIERS, NON_SUBSCRIPTION_MESSAGE } from "@/app/config/pricing";
+import {
+  AccessTierCode,
+  COVER_LETTER_BUMP,
+  MONEY_BACK_GUARANTEE_TEXT,
+  TIME_BASED_TIERS,
+  NON_SUBSCRIPTION_MESSAGE,
+  formatPassEndDate,
+} from "@/app/config/pricing";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import { getStoredUtmParams } from "@/app/utils/utm";
 import { useGamification } from "@/app/contexts/GamificationContext";
+
+function readAffiliateCookie(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const match = document.cookie.match(/(?:^|;\s*)art_ref=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
 
 const XIcon = ({ size = 20 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
@@ -18,7 +31,7 @@ const XIcon = ({ size = 20 }: { size?: number }) => (
 interface TierSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectTier?: (tier: "2D" | "7D" | "30D") => void;
+  onSelectTier?: (tier: AccessTierCode | string) => void;
   onAlreadyHasAccess?: () => void;
   resumeId?: string;
 }
@@ -30,11 +43,14 @@ export default function TierSelectionModal({
   onAlreadyHasAccess,
   resumeId,
 }: TierSelectionModalProps) {
-  const { user, session } = useAuth();
+  const { user } = useAuth();
   const { playSfx } = useGamification();
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [guestEmail, setGuestEmail] = useState("");
+  const [includeCoverLetterBump, setIncludeCoverLetterBump] = useState(false);
+  const [pendingTier, setPendingTier] = useState<AccessTierCode | null>(null);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [activePass, setActivePass] = useState<{
     tierLabel: string | null;
@@ -73,14 +89,14 @@ export default function TierSelectionModal({
     };
   }, [isOpen, user?.id]);
 
-  const handleSelectTier = async (tier: "2D" | "7D" | "30D") => {
+  const handleSelectTier = async (tier: AccessTierCode) => {
     playSfx("click");
-    if (!user?.email) {
-      setShowAuthModal(true);
-      return;
-    }
-    if (!session?.access_token) {
-      setError("Session expired. Please sign in again.");
+    const trimmedGuestEmail = guestEmail.trim();
+    const isGuestCheckout = !user?.id && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedGuestEmail);
+
+    if (!user?.id && !isGuestCheckout) {
+      setPendingTier(tier);
+      setError("Enter your email above for instant guest checkout, or sign in.");
       return;
     }
 
@@ -88,29 +104,34 @@ export default function TierSelectionModal({
     setError(null);
 
     try {
-      // Double-check active pass right before creating a Stripe checkout link
-      const existingAccess = await getAccessInfo(user.id);
-      if (existingAccess?.hasAccess && !existingAccess.isExpired) {
-        setActivePass({
-          tierLabel: existingAccess.tierLabel,
-          expiresAt: existingAccess.expiresAt,
-        });
-        setLoading(null);
-        return;
+      if (user?.id) {
+        const existingAccess = await getAccessInfo(user.id);
+        if (existingAccess?.hasAccess && !existingAccess.isExpired) {
+          setActivePass({
+            tierLabel: existingAccess.tierLabel,
+            expiresAt: existingAccess.expiresAt,
+          });
+          setLoading(null);
+          return;
+        }
       }
 
       const res = await fetch("/api/stripe/create-checkout", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
           tier,
           resumeId: resumeId || "",
-          userId: user.id,
-          email: user.email,
-          accessToken: session.access_token,
+          ...(user?.id
+            ? { userId: user.id, email: user.email }
+            : { guestCheckout: true, email: trimmedGuestEmail }),
+          ...(includeCoverLetterBump && tier !== "BUNDLE"
+            ? { includeCoverLetterBump: true }
+            : {}),
+          ...(readAffiliateCookie() ? { affiliateRef: readAffiliateCookie() } : {}),
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
           utm: getStoredUtmParams(),
         }),
@@ -163,7 +184,7 @@ export default function TierSelectionModal({
       aria-modal="true"
       aria-labelledby="tier-modal-title"
     >
-      <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 max-w-md w-full text-[#1C2028]">
+      <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 max-w-lg w-full max-h-[92vh] overflow-y-auto text-[#1C2028]">
         {/* Header */}
         <div className="flex justify-between items-center mb-3">
           <div className="flex items-center gap-2">
@@ -192,27 +213,53 @@ export default function TierSelectionModal({
         </p>
 
         <div className="mb-4 p-3 rounded-lg bg-[#ECFDF5] border border-[#10B981] text-sm font-sans text-[#065F46]">
-          <strong>One All-Access Pass unlocks every service we offer:</strong> Unlimited{" "}
-          <strong>Resume Tailor</strong>, full PDF/Markdown exports, and{" "}
-          <strong>Futureproof AI Experience Builder</strong> + 30-sec interview scripts for your entire chosen period.
+          <strong>One All-Access Pass unlocks every service:</strong> Unlimited{" "}
+          <strong>Resume Tailor</strong>, PDF/DOCX/Markdown exports, and{" "}
+          <strong>Futureproof AI Builder</strong> + 30-sec interview scripts.
         </div>
 
-        {!user && (
-          <div className="mb-4 p-3.5 rounded-lg bg-[#F4F1EA] border-2 border-[#1C2028] space-y-2">
-            <p className="text-sm font-sans font-semibold text-[#1C2028]">
-              Sign in first to unlock full access.
-            </p>
+        {!user && !activePass && (
+          <div className="mb-4 p-3.5 rounded-lg bg-[#F4F1EA] border-2 border-[#1C2028] space-y-2.5">
+            <label htmlFor="modal-guest-email" className="block text-xs font-mono font-bold uppercase text-[#1C2028]">
+              Guest Checkout Email (or sign in)
+            </label>
+            <input
+              id="modal-guest-email"
+              type="email"
+              value={guestEmail}
+              onChange={(e) => {
+                setGuestEmail(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="you@example.com"
+              className="w-full px-3 py-2 text-sm border-2 border-[#1C2028] rounded bg-white text-[#1C2028] font-sans"
+            />
             <button
               type="button"
               onClick={() => {
                 playSfx("click");
                 setShowAuthModal(true);
               }}
-              className="neo-btn w-full py-2.5 px-3 font-mono font-bold text-sm uppercase bg-[#1C2028] text-white hover:bg-black border border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+              className="text-xs font-mono font-bold text-[#FF5722] hover:underline"
             >
-              Sign In / Create Account
+              Already have an account? Sign In →
             </button>
           </div>
+        )}
+
+        {!activePass && !checkingAccess && (
+          <label className="mb-4 flex items-start gap-2.5 cursor-pointer bg-white border border-[#1C2028] rounded-lg p-3">
+            <input
+              type="checkbox"
+              checked={includeCoverLetterBump}
+              onChange={(e) => setIncludeCoverLetterBump(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#FF5722]"
+            />
+            <span className="text-xs font-sans text-[#1C2028]">
+              <strong className="font-mono">+${COVER_LETTER_BUMP.price.toFixed(0)} {COVER_LETTER_BUMP.label}</strong>{" "}
+              <span className="text-[#4B5563]">— {COVER_LETTER_BUMP.description} (free with Career Bundle)</span>
+            </span>
+          </label>
         )}
 
         {checkingAccess ? (
@@ -247,39 +294,54 @@ export default function TierSelectionModal({
             </button>
           </div>
         ) : (
-        <div className="space-y-3 mb-5">
-          {TIME_BASED_TIERS.map((tier) => (
+        <div className="space-y-2.5 mb-4">
+          {TIME_BASED_TIERS.map((tier) => {
+            const displayPrice =
+              includeCoverLetterBump && tier.tier !== "BUNDLE"
+                ? tier.price + COVER_LETTER_BUMP.price
+                : tier.price;
+            return (
             <button
               key={tier.tier}
               type="button"
               onClick={() => handleSelectTier(tier.tier)}
               disabled={!!loading}
-              className={`neo-btn w-full p-4 rounded-lg border-2 border-[#1C2028] text-left transition-all flex justify-between items-center gap-3 ${
+              className={`neo-btn w-full p-3.5 rounded-lg border-2 border-[#1C2028] text-left transition-all flex justify-between items-center gap-3 ${
                 tier.popular
                   ? "bg-[#FF5722] text-white shadow-[3px_3px_0px_#1C2028] hover:bg-[#E64A19]"
                   : "bg-white text-[#1C2028] shadow-[2px_2px_0px_#1C2028] hover:bg-[#F4F1EA]"
               } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-base">{tier.label}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-bold text-sm sm:text-base">{tier.label}</span>
                   {tier.popular && (
                     <span className="bg-black/25 text-white text-[11px] px-2 py-0.5 rounded-xs font-mono font-bold">
                       POPULAR
                     </span>
                   )}
+                  {tier.badge && !tier.popular && (
+                    <span className="bg-[#1C2028] text-white text-[11px] px-2 py-0.5 rounded-xs font-mono font-bold">
+                      {tier.badge}
+                    </span>
+                  )}
                 </div>
-                <span className={`text-sm block font-sans mt-0.5 ${tier.popular ? "text-white/95" : "text-[#374151]"}`}>
-                  {tier.description}
+                <span className={`text-xs block font-sans mt-0.5 ${tier.popular ? "text-white/95" : "text-[#374151]"}`}>
+                  {tier.description} · Active until {formatPassEndDate(tier.durationDays)}
                 </span>
               </div>
-              <span className="font-mono font-extrabold text-base">
-                ${tier.price.toFixed(2)}
+              <span className="font-mono font-extrabold text-base shrink-0">
+                ${displayPrice.toFixed(0)}
               </span>
             </button>
-          ))}
+            );
+          })}
         </div>
         )}
+
+        <p className="text-[11px] font-sans text-[#065F46] text-center mb-3">
+          ✅ {MONEY_BACK_GUARANTEE_TEXT}
+        </p>
 
         {error && (
           <p className="text-xs font-mono font-bold text-[#FF5722] mb-3 text-center">
@@ -300,8 +362,18 @@ export default function TierSelectionModal({
 
       <AuthModal
         isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
-        onSuccess={() => setShowAuthModal(false)}
+        onClose={() => {
+          setShowAuthModal(false);
+          setPendingTier(null);
+        }}
+        onSuccess={() => {
+          setShowAuthModal(false);
+          if (pendingTier) {
+            const tier = pendingTier;
+            setPendingTier(null);
+            setTimeout(() => handleSelectTier(tier), 150);
+          }
+        }}
         title="Sign in to purchase access"
         description="Create an account or sign in to unlock your tailored resumes."
       />

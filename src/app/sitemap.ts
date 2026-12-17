@@ -55,19 +55,59 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/resume`,
+      url: `${baseUrl}/sample-result`,
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
-    ...(['doctor', 'nurse', 'admin', 'finance', 'legal', 'teacher', 'sales', 'trades'] as const).map(
-      (role) => ({
-        url: `${baseUrl}/futureproof/${role}`,
-        lastModified: now,
-        changeFrequency: 'weekly' as const,
-        priority: 0.8,
-      })
-    ),
+    {
+      url: `${baseUrl}/templates`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/ats-format-guide`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/cover-letter`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/linkedin`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/coaches`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/affiliates`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.75,
+    },
+    {
+      url: `${baseUrl}/vs/jobscan`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/vs/teal`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
     {
       url: `${baseUrl}/agents`,
       lastModified: now,
@@ -160,12 +200,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: 'monthly',
       priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/profile`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.3,
     },
   ];
 }

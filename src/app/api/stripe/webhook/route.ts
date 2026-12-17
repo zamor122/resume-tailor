@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getTierConfig } from "@/app/config/pricing";
@@ -73,13 +74,63 @@ async function handleCheckoutCompleted(
   }
 
   const metadata = session.metadata || {};
-  const tier = metadata.tier as "2D" | "7D" | "30D" | undefined;
-  const userId = metadata.userId as string | undefined;
-  const resumeId = metadata.resumeId as string | undefined;
 
-  // A malformed tier is our own config problem, not a transient failure —
-  // retrying cannot fix it, so we intentionally acknowledge and log.
-  if (!tier || !["2D", "7D", "30D"].includes(tier)) {
+  // Handle Coach / University Bulk Pass Batch fulfilment (ART-074)
+  if (metadata.checkoutType === "bulk_batch") {
+    const qty = Math.min(200, Math.max(1, Number(metadata.quantity || 10)));
+    const discountPct = Number(metadata.discountPercent || 0);
+    const buyerEmail =
+      String(metadata.buyerEmail || session.customer_details?.email || "").trim().toLowerCase() ||
+      "buyer@airesumetailor.com";
+    const batchTier = String(metadata.tier || "30D");
+
+    const { data: batchRow, error: batchErr } = await supabaseAdmin
+      .from("bulk_pass_batches")
+      .upsert(
+        {
+          buyer_user_id: metadata.buyerUserId || null,
+          buyer_email: buyerEmail,
+          tier: batchTier,
+          quantity: qty,
+          discount_percent: discountPct,
+          stripe_session_id: session.id,
+        },
+        { onConflict: "stripe_session_id" }
+      )
+      .select("id")
+      .maybeSingle();
+
+    if (batchErr || !batchRow?.id) {
+      return NextResponse.json({ error: "Bulk batch insert failed" }, { status: 500 });
+    }
+
+    const codeExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const generatedCodes = Array.from({ length: qty }, () => ({
+      batch_id: batchRow.id,
+      code: `ART-${randomBytes(4).toString("hex").toUpperCase()}`,
+      tier: batchTier,
+      expires_at: codeExpiry,
+    }));
+
+    await supabaseAdmin
+      .from("bulk_pass_codes")
+      .upsert(generatedCodes, { onConflict: "code", ignoreDuplicates: true });
+
+    return NextResponse.json({ received: true, bulkBatchId: batchRow.id }, { status: 200 });
+  }
+
+  const tier = metadata.tier as string | undefined;
+  let userId = metadata.userId as string | undefined;
+  const resumeId = metadata.resumeId as string | undefined;
+  const isGuestCheckout = metadata.guestCheckout === "true";
+  const guestEmail =
+    (typeof metadata.guestEmail === "string" && metadata.guestEmail) ||
+    session.customer_details?.email ||
+    session.customer_email ||
+    undefined;
+
+  const ALLOWED_WEBHOOK_TIERS = new Set(["2D", "7D", "14D", "30D", "90D", "BUNDLE"]);
+  if (!tier || !ALLOWED_WEBHOOK_TIERS.has(tier)) {
     console.error("[Webhook] Invalid or missing tier in metadata:", tier);
     return NextResponse.json({ received: true }, { status: 200 });
   }
@@ -111,10 +162,28 @@ async function handleCheckoutCompleted(
   const expiresAt = new Date(now);
   expiresAt.setDate(expiresAt.getDate() + tierConfig.durationDays);
 
-  // A paid session with no user cannot be fulfilled. Checkout requires auth
-  // (see create-checkout/route.ts), so this signals a real anomaly — fail loudly
-  // so Stripe retries and the failure surfaces in the dashboard rather than
-  // silently taking money for nothing.
+  // If guest inline checkout (ART-077), find or create Supabase account by customer email
+  if (!userId && isGuestCheckout && guestEmail) {
+    try {
+      const { data: created } = await supabaseAdmin.auth.admin.createUser({
+        email: guestEmail.trim().toLowerCase(),
+        email_confirm: true,
+      });
+      if (created?.user?.id) {
+        userId = created.user.id;
+      } else {
+        const { data: list } = await supabaseAdmin.auth.admin.listUsers();
+        const existing = list?.users?.find(
+          (u) => u.email?.toLowerCase() === guestEmail.trim().toLowerCase()
+        );
+        if (existing?.id) userId = existing.id;
+      }
+    } catch (guestErr) {
+      console.warn("[Webhook] Guest checkout user resolution error:", guestErr);
+    }
+  }
+
+  // A paid session with no resolved user cannot be fulfilled. Fail loudly so Stripe retries.
   if (!userId) {
     console.error(
       "[Webhook] Paid session missing userId — cannot fulfil:",
@@ -126,15 +195,25 @@ async function handleCheckoutCompleted(
     );
   }
 
+  const includesExtras = tier === "BUNDLE" || metadata.includeCoverLetter === "true";
+
   try {
-    const { error: grantError } = await supabaseAdmin.from("access_grants").insert({
+    const grantPayload: Record<string, unknown> = {
       user_id: userId,
       stripe_session_id: session.id,
       payment_timestamp: now.toISOString(),
       expires_at: expiresAt.toISOString(),
       tier_purchased: tier,
       is_active: true,
-    });
+    };
+    if (tier === "BUNDLE") {
+      grantPayload.includes_cover_letter = true;
+      grantPayload.includes_linkedin_review = true;
+      grantPayload.includes_interview_pack = true;
+    } else if (includesExtras) {
+      grantPayload.includes_cover_letter = true;
+    }
+    const { error: grantError } = await supabaseAdmin.from("access_grants").insert(grantPayload);
 
     if (grantError) {
       if (grantError.code === "23505") {
@@ -203,6 +282,22 @@ async function handleCheckoutCompleted(
         { error: "Failed to record payment" },
         { status: 500 }
       );
+    }
+
+    // Record affiliate commission attribution held through 7-day refund window (ART-073)
+    const affiliateCode = typeof metadata.affiliateRef === "string" ? metadata.affiliateRef.trim() : "";
+    if (affiliateCode && amountTotal > 0) {
+      const holdUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      await supabaseAdmin.from("affiliate_attributions").insert({
+        affiliate_code: affiliateCode,
+        referred_user_id: userId,
+        referred_email: guestEmail || null,
+        stripe_session_id: session.id,
+        gross_amount_cents: amountTotal,
+        commission_cents: Math.round(amountTotal * 0.5),
+        commission_status: "held",
+        hold_until: holdUntil,
+      });
     }
   } catch (err) {
     console.error("[Webhook] Error inserting payment record:", err);

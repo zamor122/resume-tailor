@@ -99,11 +99,12 @@ describe('POST /api/resume/link', () => {
     expect(response.status).toBe(403);
   });
 
-  it('should link resumes successfully when auth valid', async () => {
+  it('should reject legacy short sessionId and link high-entropy guest tokens with counted_against_quota=false (ART-002 / ART-033)', async () => {
+    const highEntropyToken = 'guest_token_high_entropy_32_characters_ok';
     const req = new NextRequest('http://localhost:3000/api/resume/link', {
       method: 'POST',
       body: JSON.stringify({
-        sessionId: 's1',
+        sessionId: highEntropyToken,
         userId: 'user-1',
         accessToken: 'valid-token',
       }),
@@ -115,5 +116,18 @@ describe('POST /api/resume/link', () => {
     expect(response.status).toBe(200);
     expect(data.success).toBe(true);
     expect(data.linked).toBe(2);
+
+    const legacyReq = new NextRequest('http://localhost:3000/api/resume/link', {
+      method: 'POST',
+      body: JSON.stringify({
+        sessionId: 'session-1760000000000-abc',
+        userId: 'user-1',
+        accessToken: 'valid-token',
+      }),
+    });
+    const legacyRes = await POST(legacyReq);
+    const legacyData = await legacyRes.json();
+    expect(legacyRes.status).toBe(200);
+    expect(legacyData.linked).toBe(0);
   });
 });

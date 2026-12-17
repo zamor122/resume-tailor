@@ -6,7 +6,6 @@
 import React from "react";
 import { markdownToResumeBlocks, parseResumeSections } from "./resumePdfStructure";
 import { buildBlocksForTemplate } from "./resumePdfTransforms";
-import ResumePdfDocument from "@/app/components/ResumePdfDocument";
 import type { PdfTemplateId } from "@/app/constants/pdfTemplates";
 
 /**
@@ -38,7 +37,10 @@ export async function downloadResumeAsPdf(
     workHistoryFooter = result.workHistoryFooter;
   }
 
-  const { pdf } = await import("@react-pdf/renderer");
+  const [{ pdf }, { default: ResumePdfDocument }] = await Promise.all([
+    import("@react-pdf/renderer"),
+    import("@/app/components/ResumePdfDocument"),
+  ]);
   const doc = React.createElement(ResumePdfDocument, {
     blocks,
     templateId: tid,

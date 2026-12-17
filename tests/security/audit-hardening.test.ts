@@ -195,7 +195,7 @@ describe("Security Audit Hardening Regressions", () => {
   });
 
   describe("H1: /api/resume/retrieve anonymous session binding", () => {
-    it("returns 403 when retrieving an anonymous resume without matching sessionId", async () => {
+    it("returns uniform 404 when retrieving an anonymous resume without matching token (ART-027 / ART-033)", async () => {
       mockFrom.mockReturnValueOnce({
         select: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
@@ -203,7 +203,7 @@ describe("Security Audit Hardening Regressions", () => {
           data: {
             id: "anon-resume-1",
             user_id: null,
-            session_id: "secret-session-xyz",
+            session_id: "secret-high-entropy-guest-token-32ch",
             original_content: "Private PII",
             obfuscated_content: "Obfuscated",
           },
@@ -216,10 +216,11 @@ describe("Security Audit Hardening Regressions", () => {
         body: JSON.stringify({ resumeId: "anon-resume-1" }),
       });
       const res = await POST_RETRIEVE(req);
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
     });
 
-    it("allows retrieving an anonymous resume when sessionId matches", async () => {
+    it("allows retrieving an anonymous resume when high-entropy guest token matches (ART-001 / ART-033)", async () => {
+      const validToken = "secret-high-entropy-guest-token-32ch";
       mockFrom.mockReturnValueOnce({
         select: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
@@ -227,7 +228,7 @@ describe("Security Audit Hardening Regressions", () => {
           data: {
             id: "anon-resume-1",
             user_id: null,
-            session_id: "secret-session-xyz",
+            session_id: validToken,
             original_content: "My Resume",
             obfuscated_content: "Obfuscated",
             content_map: [],
@@ -241,7 +242,7 @@ describe("Security Audit Hardening Regressions", () => {
         method: "POST",
         body: JSON.stringify({
           resumeId: "anon-resume-1",
-          sessionId: "secret-session-xyz",
+          sessionId: validToken,
         }),
       });
       const res = await POST_RETRIEVE(req);

@@ -29,6 +29,9 @@ export interface ParsedResume {
     certifications: string[];
   };
   summary: string | null;
+  objective?: string | null;
+  volunteer?: string[];
+  careerBreaks?: string[];
 }
 
 /**
@@ -76,6 +79,18 @@ export function normalizeResumeText(raw: string): string {
     "\n\n## Skills\n"
   );
   text = text.replace(
+    /(?:^|\s)(?:CAREER OBJECTIVE|OBJECTIVE)\s+/g,
+    "\n\n## Objective\n"
+  );
+  text = text.replace(
+    /(?:^|\s)(?:VOLUNTEER EXPERIENCE|VOLUNTEERING|VOLUNTEER)\s+/g,
+    "\n\n## Volunteer\n"
+  );
+  text = text.replace(
+    /(?:^|\s)(?:CERTIFICATIONS & LICENSES|CERTIFICATIONS|LICENSES)\s+/g,
+    "\n\n## Certifications\n"
+  );
+  text = text.replace(
     /(?:^|\s)(?:PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|RELEVANT EXPERIENCE)\s+/g,
     "\n\n## Experience\n"
   );
@@ -86,7 +101,8 @@ export function normalizeResumeText(raw: string): string {
 
   // 3. Separate Job Headers with Date Ranges onto their own lines
   const monthPattern = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
-  const dateRangeSource = `\\|?\\s*${monthPattern}\\.?\\s+\\d{4}\\s*[-–—]\\s*(?:Present|Current|${monthPattern}\\.?\\s+\\d{4}|\\d{4})`;
+  const bareYearRangeSource = `(?:19|20)\\d{2}\\s*[-–—]\\s*(?:Present|Current|(?:19|20)\\d{2})`;
+  const dateRangeSource = `\\|?\\s*(?:${monthPattern}\\.?\\s+\\d{4}\\s*[-–—]\\s*(?:Present|Current|${monthPattern}\\.?\\s+\\d{4}|\\d{4})|${bareYearRangeSource})`;
   const dateRangePattern = new RegExp(`(${dateRangeSource})`, "gi");
 
   // Break any glued job description immediately AFTER each date range onto the next line
@@ -191,9 +207,10 @@ export function parseResume(resumeText: string): ParsedResume {
     if (prefixed) emailMatch = [prefixed[1]];
   }
   const phonePatterns = [
-    /(?:ph\.?|tel\.?|phone):\s*((?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/i,
-    /(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/,
-    /\d{10}/,
+    /(?:ph\.?|tel\.?|phone):\s*((?:\+?\d{1,3}[-.\s]?)?\(\d{3}\)[-.\s]?\d{3}[-.\s]?\d{4}|(?:\+?\d{1,3}[-.\s]?)?\d{3}[-.\s]\d{3}[-.\s]\d{4})/i,
+    /(?:\+?\d{1,3}[-.\s]?)?\(\d{3}\)[-.\s]?\d{3}[-.\s]?\d{4}/,
+    /(?:\+?\d{1,3}[-.\s]?)?\d{3}[-.\s]\d{3}[-.\s]\d{4}/,
+    /\b\d{10}\b/,
   ];
   let phoneMatch: RegExpMatchArray | null = null;
   for (const p of phonePatterns) {
@@ -245,14 +262,17 @@ export function parseResume(resumeText: string): ParsedResume {
     }
   }
   
-  // Detect sections
+  // Detect sections — keep Volunteer, Objective, Caregiving Gap, Education, and Certifications strictly distinct (ART-005 / ART-050)
   const sectionHeaders: Array<{ pattern: RegExp; name: string }> = [
-    { pattern: /^(?:#+\s*)?(?:summary|profile|professional summary|executive summary|about|about me|career objective|objective|personal statement|career summary|background summary|professional profile)\b/i, name: 'Summary' },
+    { pattern: /^(?:#+\s*)?(?:career objective|objective)\b/i, name: 'Objective' },
+    { pattern: /^(?:#+\s*)?(?:summary|profile|professional summary|executive summary|about|about me|personal statement|career summary|background summary|professional profile)\b/i, name: 'Summary' },
     { pattern: /^(?:#+\s*)?(?:experience|work experience|employment history|employment|professional experience|work history|relevant experience|professional background|career history|work timeline|employment record|relevant work|work background)\b/i, name: 'Experience' },
-    { pattern: /^(?:#+\s*)?(?:education|academic background|academic|education & certifications|education & training|academic history|degrees)\b/i, name: 'Education' },
+    { pattern: /^(?:#+\s*)?(?:volunteer|volunteer experience|volunteering|community involvement)\b/i, name: 'Volunteer' },
+    { pattern: /^(?:#+\s*)?(?:career break|caregiving|sabbatical|gap)\b/i, name: 'Career Break' },
+    { pattern: /^(?:#+\s*)?(?:education|academic background|academic|education & training|academic history|degrees)\b(?!\s*&?\s*certifications)/i, name: 'Education' },
+    { pattern: /^(?:#+\s*)?(?:certifications|certificates|licenses|certifications & licenses)\b/i, name: 'Certifications' },
     { pattern: /^(?:#+\s*)?(?:skills|technical skills|core competencies|skills & technologies|technical expertise|technical proficiencies|technical skills & tools|skills & abilities|areas of expertise|core strengths|technologies|tools & technologies)\b/i, name: 'Skills' },
     { pattern: /^(?:#+\s*)?(?:projects|key projects|personal projects|technical projects|notable projects|academic projects)\b/i, name: 'Projects' },
-    { pattern: /^(?:#+\s*)?(?:certifications|certificates|licenses)\b/i, name: 'Certifications' },
     { pattern: /^(?:#+\s*)?(?:awards|achievements|honors)\b/i, name: 'Awards' },
   ];
   
@@ -283,8 +303,9 @@ export function parseResume(resumeText: string): ParsedResume {
   };
 
   const monthPattern = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+  const bareYearRangePattern = `(?:19|20)\\d{2}\\s*[-–—]\\s*(?:Present|Current|(?:19|20)\\d{2})`;
   const dateRangeRegex = new RegExp(
-    `(\\|?\\s*${monthPattern}\\.?\\s+\\d{4}\\s*[-–—]\\s*(?:Present|Current|${monthPattern}\\.?\\s+\\d{4}|\\d{4}))`,
+    `(\\|?\\s*(?:${monthPattern}\\.?\\s+\\d{4}\\s*[-–—]\\s*(?:Present|Current|${monthPattern}\\.?\\s+\\d{4}|\\d{4})|${bareYearRangePattern}))`,
     "i"
   );
   
@@ -325,6 +346,7 @@ export function parseResume(resumeText: string): ParsedResume {
   // Extract experience: deterministically captures all jobs by date ranges or section
   const experience: ParsedResume['experience'] = [];
   let inExperienceSection = false;
+  let activeOtherSection: string | null = null;
   let currentExp: any = null;
   
   for (let i = 0; i < lines.length; i++) {
@@ -333,15 +355,48 @@ export function parseResume(resumeText: string): ParsedResume {
 
     if (sec === 'Experience') {
       inExperienceSection = true;
+      activeOtherSection = null;
       continue;
     }
 
     if (sec && sec !== 'Experience') {
       inExperienceSection = false;
+      activeOtherSection = sec;
       if (currentExp) {
         experience.push(currentExp);
         currentExp = null;
       }
+      continue;
+    }
+
+    if (activeOtherSection && activeOtherSection !== 'Summary') {
+      continue;
+    }
+
+    // Handle inverted multi-column PDF header like "2021 - ASSISTANT MANAGER, BRIGHTHOME RETAIL 2018"
+    const splitYearHeader = !isBullet(line)
+      ? line.match(/^((?:19|20)\d{2})\s*[-–—]\s*(.+?)\s+((?:19|20)\d{2})$/)
+      : null;
+    if (splitYearHeader && (inExperienceSection || /[,|]/.test(splitYearHeader[2]))) {
+      const endYear = splitYearHeader[1];
+      const coreText = splitYearHeader[2].trim();
+      const startYear = splitYearHeader[3];
+      inExperienceSection = true;
+      if (currentExp) experience.push(currentExp);
+      let company = coreText;
+      let title = coreText;
+      if (coreText.includes(",")) {
+        const parts = coreText.split(",").map((p) => p.trim()).filter(Boolean);
+        title = parts[0] || coreText;
+        company = parts.slice(1).join(", ") || coreText;
+      }
+      currentExp = {
+        title,
+        company,
+        dates: `${startYear} – ${endYear}`,
+        location: null,
+        description: "",
+      };
       continue;
     }
 
@@ -350,7 +405,17 @@ export function parseResume(resumeText: string): ParsedResume {
 
     if (dateMatch) {
       const dateStr = dateMatch[0].replace(/^\|\s*/, "").trim();
-      const beforeDate = line.replace(dateMatch[0], "").trim().replace(/\|\s*$/, "").trim();
+      const beforeDate = line
+        .replace(dateMatch[0], "")
+        .trim()
+        .replace(/^[-–—|]+\s*/, "")
+        .replace(/\|\s*$/, "")
+        .trim();
+
+      // Detect caregiving gap / career break entries without merging them into previous role
+      if (/\b(caregiving|sabbatical|career break|parental leave)\b/i.test(beforeDate || line)) {
+        continue;
+      }
 
       // If line is ONLY the date range, assign to preceding job title/company line
       if (beforeDate.length === 0 && currentExp && !currentExp.dates && !currentExp.description) {
@@ -378,6 +443,13 @@ export function parseResume(resumeText: string): ParsedResume {
         } else {
           title = parts[0];
           company = parts.slice(1).join(" - ");
+        }
+      } else if (beforeDate.includes(",")) {
+        const parts = beforeDate.split(",").map(p => p.trim()).filter(Boolean);
+        const part1IsTitle = /(Engineer|Developer|Architect|Manager|Director|Lead|Consultant|Analyst|Designer|Admin|Specialist|Associate|Representative|Assistant|Coordinator|Supervisor|Technician|Nurse|Advisor|Officer|Executive|Administrator)\b/i.test(parts[0] || "");
+        if (parts.length >= 2 && part1IsTitle) {
+          title = parts[0];
+          company = parts.slice(1).join(", ");
         }
       } else {
         const titleMatch = beforeDate.match(/(.+?)\s+(Senior|Lead|Principal|Staff|Full Stack|Software|Technical|Engineering|Frontend|Backend|Mobile|Cloud|DevOps|Product|Project|Architect|Manager|Director|Engineer|Developer|Specialist)\b(.*)/i);
@@ -568,12 +640,54 @@ export function parseResume(resumeText: string): ParsedResume {
     }
   }
 
+  // Extract distinct Objective, Volunteer, Caregiving Break, and Certifications blocks (ART-005 / ART-050)
+  let objective: string | null = null;
+  const objectiveLines: string[] = [];
+  const volunteer: string[] = [];
+  const careerBreaks: string[] = [];
+  let activeSpecialSection: "Objective" | "Volunteer" | "Career Break" | "Certifications" | null = null;
+
+  for (const line of lines) {
+    const sec = isSectionHeader(line);
+    if (sec) {
+      if (sec === "Objective" || sec === "Volunteer" || sec === "Career Break" || sec === "Certifications") {
+        activeSpecialSection = sec;
+        if (sec === "Career Break" && !/^#/.test(line.trim())) {
+          careerBreaks.push(line.trim());
+        }
+      } else {
+        activeSpecialSection = null;
+      }
+      continue;
+    }
+    const clean = line.trim();
+    if (!clean) continue;
+
+    if (activeSpecialSection === "Objective") {
+      objectiveLines.push(clean);
+    } else if (activeSpecialSection === "Volunteer") {
+      volunteer.push(clean);
+    } else if (activeSpecialSection === "Career Break") {
+      careerBreaks.push(clean);
+    } else if (activeSpecialSection === "Certifications") {
+      const cleanedCert = clean.replace(/^[-*•]\s+/, "").trim();
+      if (cleanedCert && !skills.certifications.includes(cleanedCert)) {
+        skills.certifications.push(cleanedCert);
+      }
+    } else if (/\b(caregiving|sabbatical|career break|parental leave)\b/i.test(clean)) {
+      careerBreaks.push(clean);
+    }
+  }
+  if (objectiveLines.length > 0) {
+    objective = objectiveLines.join("\n").trim();
+  }
+
   const phoneValue = phoneMatch ? (phoneMatch[1] ?? phoneMatch[0]) : null;
   return {
     contactInfo: {
       name,
       email: emailMatch?.[0] || null,
-      phone: phoneValue || null,
+      phone: phoneValue ? phoneValue.trim() : null,
       location,
       linkedin: linkedinMatch?.[0] || null,
       portfolio: portfolioMatch?.[0] || null,
@@ -583,5 +697,88 @@ export function parseResume(resumeText: string): ParsedResume {
     education,
     skills,
     summary,
+    objective,
+    volunteer,
+    careerBreaks,
+  };
+}
+
+export interface ParseValidationResult {
+  valid: boolean;
+  confidence: number;
+  checks: {
+    phoneIntact: boolean;
+    emailIntact: boolean;
+    datesAttachedToRoles: boolean;
+    sectionsSeparated: boolean;
+  };
+  flaggedFields: Array<{
+    field: "phone" | "email" | "experience" | "sections";
+    message: string;
+  }>;
+}
+
+/**
+ * Deterministic rule-based validation of parsed resume against raw source text (ART-005).
+ */
+export function validateParsedResume(
+  rawSourceText: string,
+  parsed: ParsedResume
+): ParseValidationResult {
+  const flaggedFields: ParseValidationResult["flaggedFields"] = [];
+
+  const sourcePhoneMatch = rawSourceText.match(/(?:\+?\d{1,3}[-.\s]?)?\(\d{3}\)[-.\s]?\d{3}[-.\s]?\d{4}|(?:\+?\d{1,3}[-.\s]?)?\d{3}[-.\s]\d{3}[-.\s]\d{4}/);
+  const phoneIntact = !sourcePhoneMatch || Boolean(
+    parsed.contactInfo.phone &&
+      parsed.contactInfo.phone.replace(/\D/g, "").slice(-10) === sourcePhoneMatch[0].replace(/\D/g, "").slice(-10)
+  );
+  if (!phoneIntact) {
+    flaggedFields.push({
+      field: "phone",
+      message: `Phone number (${sourcePhoneMatch?.[0]}) may have been truncated or split.`,
+    });
+  }
+
+  const sourceEmailMatch = rawSourceText.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/);
+  const emailIntact = !sourceEmailMatch || parsed.contactInfo.email?.toLowerCase() === sourceEmailMatch[0].toLowerCase();
+  if (!emailIntact) {
+    flaggedFields.push({
+      field: "email",
+      message: `Email address (${sourceEmailMatch?.[0]}) did not match extracted contact.`,
+    });
+  }
+
+  const datesAttachedToRoles =
+    parsed.experience.length === 0 ||
+    parsed.experience.every((e) => Boolean(e.company && e.title));
+  if (!datesAttachedToRoles) {
+    flaggedFields.push({
+      field: "experience",
+      message: "One or more role titles or date ranges need confirmation before tailoring.",
+    });
+  }
+
+  const sectionsSeparated = !(
+    parsed.sections.includes("Education") &&
+    parsed.education.some((e) => /\b(certified|certificate|license|osha|cpr|pmp)\b/i.test(e.degree))
+  );
+  if (!sectionsSeparated) {
+    flaggedFields.push({
+      field: "sections",
+      message: "Check Education vs. Certifications boundaries so they remain cleanly separated.",
+    });
+  }
+
+  const passedCount = [phoneIntact, emailIntact, datesAttachedToRoles, sectionsSeparated].filter(Boolean).length;
+  return {
+    valid: flaggedFields.length === 0,
+    confidence: Math.round((passedCount / 4) * 100),
+    checks: {
+      phoneIntact,
+      emailIntact,
+      datesAttachedToRoles,
+      sectionsSeparated,
+    },
+    flaggedFields,
   };
 }

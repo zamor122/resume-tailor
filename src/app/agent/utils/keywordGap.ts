@@ -1,3 +1,8 @@
+import {
+  SCORE_FILLER_STOPLIST,
+  normalizeKeywordTerm,
+} from "@/app/utils/deterministicScorer";
+
 export interface KeywordGapSnapshot {
   foundInResume: string[];
   missingKeywords: string[];
@@ -27,11 +32,13 @@ export function computeKeywordGap(keywords: any, text: string): KeywordGapSnapsh
     ...(keywords?.keywords?.technical || []),
     ...(keywords?.keywords?.industry || []),
   ];
+  const normText = normalizeKeywordTerm(text);
   const variations = (term: string) => {
-    const t = (term || "").toLowerCase();
-    return [t, t.replace(/\s+/g, ""), t.replace(/\s+/g, "-"), t.replace(/\s+/g, "_")];
+    const t = normalizeKeywordTerm(term);
+    return [t, t.replace(/\s+/g, ""), t.replace(/\s+/g, "-"), t.replace(/\./g, "")];
   };
-  const appearsIn = (term: string) => variations(term).some((v) => v.length >= 3 && textLower.includes(v));
+  const appearsIn = (term: string) =>
+    variations(term).some((v) => v.length >= 2 && (textLower.includes(v) || normText.includes(v)));
 
   const found: string[] = [];
   const missing: string[] = [];
@@ -66,7 +73,9 @@ export function computeKeywordGap(keywords: any, text: string): KeywordGapSnapsh
 
   const filteredMissing = missing.filter(
     (term) =>
-      term.length >= MISSING_KEYWORD_MIN_LENGTH && !MISSING_KEYWORDS_BLOCKLIST.has(term.toLowerCase())
+      term.length >= MISSING_KEYWORD_MIN_LENGTH &&
+      !MISSING_KEYWORDS_BLOCKLIST.has(term.toLowerCase()) &&
+      !SCORE_FILLER_STOPLIST.has(term.toLowerCase())
   );
 
   return {

@@ -3,21 +3,29 @@
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/contexts/AuthContext";
-import { supabase } from "@/app/lib/supabase/client";
 import TierSelectionModal from "@/app/components/TierSelectionModal";
 import SaveToMyResumeModal from "@/app/components/SaveToMyResumeModal";
+import AuthModal from "@/app/components/AuthModal";
 import { extractTextFromPDF, isPDFFile } from "@/app/utils/pdfExtractor";
 import type { DefaultResumePayload } from "@/app/utils/myResumeSanitizer";
 import {
   DEFAULT_FUTUREPROOF_VARIANT,
+  SHARED_HONESTY_STATEMENT,
   getFutureproofVariant,
   type FutureproofHeroVariant,
 } from "@/app/config/futureproofVariants";
 import type { ComfortLevel } from "@/app/config/aiToolRegistry";
+import { DOMAIN_TAXONOMIES, type IndustryCategory } from "@/app/config/domainTaxonomy";
 import type {
+  AttestedToolInput,
   FutureproofAnalyzeResponse,
   FutureproofGenerateResponse,
 } from "@/app/utils/futureproofSanitizer";
+import {
+  loadSharedResumeDraft,
+  saveSharedResumeDraft,
+} from "@/app/utils/dataPersistence";
+import { downloadFutureproofAsPdf } from "@/app/utils/futureproofDownload";
 
 type Step = 1 | 2 | 3;
 type ResultTab = "changes" | "interview" | "export";
@@ -67,8 +75,10 @@ export default function FutureproofClient({
 }: {
   initialRole?: string;
 } = {}) {
-  const { user, session } = useAuth();
+  const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const formTopRef = useRef<HTMLElement | null>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   const [heroVariant, setHeroVariant] = useState<FutureproofHeroVariant>(() =>
     getFutureproofVariant(initialRole)
@@ -80,12 +90,19 @@ export default function FutureproofClient({
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [streamStageMsg, setStreamStageMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [analysis, setAnalysis] = useState<FutureproofAnalyzeResponse | null>(null);
-  const [selectedToolIds, setSelectedToolIds] = useState<string[]>([]);
+  const [attestations, setAttestations] = useState<Record<string, AttestedToolInput>>({});
+  const [customTools, setCustomTools] = useState<Array<{ id: string; name: string }>>([]);
+  const [customToolInput, setCustomToolInput] = useState("");
+  const [calibrationNote, setCalibrationNote] = useState("");
+  const [isEditingIndustry, setIsEditingIndustry] = useState(false);
   const [expandedToolDetails, setExpandedToolDetails] = useState<Record<string, boolean>>({});
-  const [usedAutoStandard, setUsedAutoStandard] = useState(false);
+  const [sharedDraftCandidate, setSharedDraftCandidate] = useState<{ resumeText: string } | null>(null);
+  const [remainingGenerations, setRemainingGenerations] = useState<number | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   const [result, setResult] = useState<FutureproofGenerateResponse | null>(null);
   const [activeTab, setActiveTab] = useState<ResultTab>("changes");
@@ -97,9 +114,20 @@ export default function FutureproofClient({
   const [loadedDefaultMeta, setLoadedDefaultMeta] = useState<DefaultResumePayload | null>(null);
   const defaultAutoLoadedRef = useRef(false);
 
-  // Lightweight email lead capture (registers lead in Supabase Auth -> feeds daily drip cron)
+  // Lightweight email lead capture (triggers confirmation / welcome email without exposing tokens)
   const [leadEmail, setLeadEmail] = useState("");
   const [leadStatus, setLeadStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  // Scroll restoration cleanly to the form top and step heading when moving backward/editing (ART-020)
+  const navigateToStep = (nextStep: Step) => {
+    setStep(nextStep);
+    if (typeof window !== "undefined") {
+      requestAnimationFrame(() => {
+        formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        stepHeadingRef.current?.focus({ preventScroll: true });
+      });
+    }
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -108,11 +136,17 @@ export default function FutureproofClient({
     if (roleParam) {
       setHeroVariant(getFutureproofVariant(roleParam));
     }
-  }, []);
+    if (!resumeText.trim()) {
+      const draft = loadSharedResumeDraft();
+      if (draft?.resumeText?.trim()) {
+        setSharedDraftCandidate({ resumeText: draft.resumeText });
+      }
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-load user's pinned Default Resume (or explicit ?versionId= from My Resume)
   useEffect(() => {
-    if (!user || !session?.access_token) return;
+    if (!user) return;
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const useDefault = params.get("useDefault") === "1";
@@ -125,7 +159,7 @@ export default function FutureproofClient({
       : "/api/my-resume/default";
 
     fetch(url, {
-      headers: { Authorization: `Bearer ${session.access_token}` },
+      credentials: "same-origin",
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -142,7 +176,7 @@ export default function FutureproofClient({
     return () => {
       cancelled = true;
     };
-  }, [user, session?.access_token, resumeText]);
+  }, [user, resumeText]);
 
   const handleLeadCapture = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,15 +184,19 @@ export default function FutureproofClient({
     if (!cleaned || !cleaned.includes("@")) return;
     setLeadStatus("sending");
     try {
-      const redirectTo =
-        typeof window !== "undefined"
-          ? `${window.location.origin}/auth/callback?next=/futureproof`
-          : undefined;
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        email: cleaned,
-        options: { emailRedirectTo: redirectTo },
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleaned,
+          redirectTo:
+            typeof window !== "undefined"
+              ? `${window.location.origin}/auth/callback?next=/futureproof`
+              : undefined,
+        }),
       });
-      if (otpError) {
+      if (!res.ok) {
         setLeadStatus("error");
       } else {
         setLeadStatus("sent");
@@ -199,7 +237,7 @@ export default function FutureproofClient({
     }
   };
 
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (industryOverride?: IndustryCategory) => {
     if (resumeText.trim().length < 80) {
       setError("Please paste or upload your resume first (at least a few lines).");
       return;
@@ -207,13 +245,16 @@ export default function FutureproofClient({
 
     setError(null);
     setIsAnalyzing(true);
+    saveSharedResumeDraft(resumeText.trim());
     try {
       const res = await fetch("/api/futureproof/analyze", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           resumeText: resumeText.trim(),
           comfortLevel,
+          ...(industryOverride ? { industryOverride } : {}),
         }),
       });
       const data = await res.json();
@@ -224,17 +265,11 @@ export default function FutureproofClient({
 
       const typed = data as FutureproofAnalyzeResponse;
       setAnalysis(typed);
-      const initialSelected = typed.recommendedTools
-        .filter((t) => t.preselected)
-        .map((t) => t.id);
-      setSelectedToolIds(
-        initialSelected.length > 0
-          ? initialSelected
-          : typed.recommendedTools.slice(0, 2).map((t) => t.id)
-      );
-      setUsedAutoStandard(false);
+      // ART-013: Start with ZERO pre-selected / attested tools at every comfort level
+      setAttestations({});
+      setIsEditingIndustry(false);
       setExpandedToolDetails({});
-      setStep(2);
+      navigateToStep(2);
     } catch {
       setError("Network error while analyzing your resume. Please try again.");
     } finally {
@@ -242,59 +277,154 @@ export default function FutureproofClient({
     }
   };
 
-  const toggleTool = (toolId: string) => {
-    setUsedAutoStandard(false);
-    setSelectedToolIds((prev) =>
-      prev.includes(toolId)
-        ? prev.filter((id) => id !== toolId)
-        : prev.length < 5
-          ? [...prev, toolId]
-          : prev
-    );
+  const setToolAttestation = (
+    toolId: string,
+    status: "used" | "want_to_learn" | null,
+    meta?: { name?: string; customTool?: boolean }
+  ) => {
+    setAttestations((prev) => {
+      const next = { ...prev };
+      if (!status) {
+        delete next[toolId];
+        return next;
+      }
+      const existing = next[toolId];
+      next[toolId] = {
+        id: toolId,
+        name: meta?.name ?? existing?.name,
+        customTool: meta?.customTool ?? existing?.customTool,
+        status,
+        evidenceNote: existing?.evidenceNote,
+        sinceYear: existing?.sinceYear,
+      };
+      return next;
+    });
   };
 
-  const handleGenerate = async (forceIndustryStandards = false) => {
-    if (!analysis) return;
+  const updateToolEvidence = (toolId: string, patch: Partial<AttestedToolInput>) => {
+    setAttestations((prev) => {
+      const existing = prev[toolId];
+      if (!existing) return prev;
+      return { ...prev, [toolId]: { ...existing, ...patch } };
+    });
+  };
+
+  const handleAddCustomTool = () => {
+    const cleaned = customToolInput.trim();
+    if (!cleaned) return;
+    const customId = `custom-${cleaned.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`;
+    if (!customTools.some((c) => c.id === customId)) {
+      setCustomTools((prev) => [...prev, { id: customId, name: cleaned }]);
+    }
+    setToolAttestation(customId, "used", { name: cleaned, customTool: true });
+    setCustomToolInput("");
+  };
+
+  const attestedList = Object.values(attestations);
+
+  const handleGenerate = async () => {
+    if (!analysis || attestedList.length === 0) return;
     setError(null);
     setIsGenerating(true);
+    setStreamStageMsg("Checking tool attestations and resume timeline...");
 
     try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (session?.access_token) {
-        headers.Authorization = `Bearer ${session.access_token}`;
-      }
-
       const res = await fetch("/api/futureproof/generate", {
         method: "POST",
-        headers,
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
         body: JSON.stringify({
           resumeText: resumeText.trim(),
           industry: analysis.industry,
           hasRecentRoles: analysis.hasRecentRoles,
           detectedRoles: analysis.detectedRoles,
-          selectedToolIds: forceIndustryStandards ? [] : selectedToolIds,
-          useIndustryStandards:
-            forceIndustryStandards || usedAutoStandard || selectedToolIds.length === 0,
+          attestations: attestedList,
+          selectedToolIds: attestedList.filter((a) => !a.customTool).map((a) => a.id),
+          useIndustryStandards: false,
           comfortLevel,
-          accessToken: session?.access_token,
+          calibrationNote: calibrationNote.trim() || undefined,
+          stream: true,
         }),
       });
-      const data = await res.json();
+
+      const contentType = res.headers.get("content-type") || "";
       if (!res.ok) {
-        setError(data?.error || "Unable to generate AI upgrades right now.");
+        const errData = await res.json().catch(() => ({}));
+        if (res.status === 401 && errData?.requireAuth) {
+          setShowAuthModal(true);
+        } else if (res.status === 402 && errData?.requireUpgrade) {
+          setShowPaywall(true);
+        }
+        setError(errData?.error || "Unable to generate AI upgrades right now.");
         return;
       }
 
+      if (contentType.includes("text/event-stream") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        let finalPayload: FutureproofGenerateResponse | null = null;
+        let streamErrorMsg: string | null = null;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+
+          for (const frame of frames) {
+            const eventLine = frame.split("\n").find((l) => l.startsWith("event:"));
+            const dataLine = frame.split("\n").find((l) => l.startsWith("data:"));
+            if (!dataLine) continue;
+            const eventName = eventLine ? eventLine.slice(6).trim() : "message";
+            try {
+              const payload = JSON.parse(dataLine.slice(5).trim());
+              if (eventName === "progress" && payload?.message) {
+                setStreamStageMsg(payload.message);
+              } else if (eventName === "complete") {
+                finalPayload = payload as FutureproofGenerateResponse;
+              } else if (eventName === "error") {
+                streamErrorMsg = payload?.error || "Failed to generate upgrades.";
+              }
+            } catch {
+              // ignore malformed SSE chunk
+            }
+          }
+        }
+
+        if (streamErrorMsg) {
+          setError(streamErrorMsg);
+          return;
+        }
+        if (finalPayload) {
+          setResult(finalPayload);
+          if (typeof finalPayload.remainingGenerations === "number" || finalPayload.remainingGenerations === null) {
+            setRemainingGenerations(finalPayload.remainingGenerations ?? null);
+          }
+          setActiveTab("changes");
+          setExpandedOriginals({});
+          setOpenTalkingPointId(finalPayload.interviewTalkingPoints[0]?.toolId ?? null);
+          navigateToStep(3);
+          return;
+        }
+      }
+
+      const data = await res.json();
       const typed = data as FutureproofGenerateResponse;
       setResult(typed);
       setActiveTab("changes");
       setExpandedOriginals({});
       setOpenTalkingPointId(typed.interviewTalkingPoints[0]?.toolId ?? null);
-      setStep(3);
+      navigateToStep(3);
     } catch {
       setError("Network error while generating upgrades. Please try again.");
     } finally {
       setIsGenerating(false);
+      setStreamStageMsg(null);
     }
   };
 
@@ -341,12 +471,16 @@ export default function FutureproofClient({
             {heroVariant.subheadline}
           </p>
 
+          <p className="inline-block px-3 py-1.5 rounded-lg bg-[#ECFDF5] border border-[#10B981]/50 text-xs font-mono font-bold text-[#065F46]">
+            ✓ {SHARED_HONESTY_STATEMENT}
+          </p>
+
           {/* Simple 3-Step Progress Bar */}
           <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-xs">
             {[
               { num: 1 as Step, label: "1. Your Resume" },
-              { num: 2 as Step, label: "2. Pick Tools" },
-              { num: 3 as Step, label: "3. See Changes" },
+              { num: 2 as Step, label: "2. Confirm Tools" },
+              { num: 3 as Step, label: "3. See Results" },
             ].map((s) => (
               <div
                 key={s.num}
@@ -379,13 +513,50 @@ export default function FutureproofClient({
 
         {/* STEP 1: Upload / Paste Resume */}
         {step === 1 && (
-          <section className="neo-box bg-white p-6 sm:p-8 border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl space-y-5">
+          <section
+            ref={formTopRef}
+            className="neo-box bg-white p-6 sm:p-8 border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl space-y-5"
+          >
+            {sharedDraftCandidate && !resumeText.trim() && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#1C2028] bg-[#FFF4EF] px-4 py-3 text-xs">
+                <div>
+                  <p className="font-mono font-bold text-[#1C2028]">
+                    Use the resume you entered in Tailor?
+                  </p>
+                  <p className="font-sans text-gray-600 line-clamp-1">
+                    {sharedDraftCandidate.resumeText.slice(0, 120)}...
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResumeText(sharedDraftCandidate.resumeText);
+                      setSharedDraftCandidate(null);
+                    }}
+                    className="px-3 py-1.5 rounded bg-[#1C2028] text-white font-mono font-bold text-xs"
+                  >
+                    Use Draft
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSharedDraftCandidate(null)}
+                    className="px-2 py-1.5 font-mono text-xs underline text-gray-600"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label
                 htmlFor="futureproof-resume-input"
                 className="text-lg font-mono font-extrabold text-[#1C2028]"
               >
-                Paste or upload your current resume
+                <span ref={stepHeadingRef} tabIndex={-1} className="focus:outline-none">
+                  Paste or upload your current resume
+                </span>
               </label>
               <div>
                 <input
@@ -487,10 +658,14 @@ export default function FutureproofClient({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-sm font-sans text-[#4B5563]">Free preview · Takes 15 sec</span>
+              <span className="text-sm font-sans text-[#4B5563]">
+                {remainingGenerations !== null
+                  ? `${remainingGenerations} free preview generation${remainingGenerations === 1 ? "" : "s"} remaining`
+                  : "1 free guest generation (+1 with free email account)"}
+              </span>
               <button
                 type="button"
-                onClick={handleAnalyze}
+                onClick={() => handleAnalyze()}
                 disabled={isAnalyzing}
                 className="neo-btn bg-[#FF5722] hover:bg-[#E64A19] disabled:opacity-60 text-white border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] px-6 py-3 text-sm font-mono font-bold uppercase tracking-wider"
               >
@@ -500,102 +675,206 @@ export default function FutureproofClient({
           </section>
         )}
 
-        {/* STEP 2: Scannable 2-Second Tool Picker */}
+        {/* STEP 2: Per-Tool Honest Attestation Picker */}
         {step === 2 && analysis && (
-          <section className="neo-box bg-white p-5 sm:p-7 border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl space-y-5">
-            <div className="space-y-1">
+          <section
+            ref={formTopRef}
+            className="neo-box bg-white p-5 sm:p-7 border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl space-y-5"
+          >
+            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded bg-[#1C2028] text-white font-mono text-[10px] font-bold uppercase">
                   {analysis.subRoleLabel}
                 </span>
-                <span className="text-xs font-mono text-gray-500">
-                  {analysis.industryDisplayName}
-                </span>
+                {!isEditingIndustry ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingIndustry(true)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#1C2028]/30 bg-[#FAF7F0] text-xs font-mono text-[#1C2028] hover:border-[#1C2028]"
+                    title="Click to change detected industry classification"
+                  >
+                    <span>{analysis.industryDisplayName}</span>
+                    <span className="underline text-[#FF5722]">Edit</span>
+                  </button>
+                ) : (
+                  <select
+                    aria-label="Edit detected industry classification"
+                    value={analysis.industry}
+                    onChange={(e) => {
+                      const nextInd = e.target.value as IndustryCategory;
+                      handleAnalyze(nextInd);
+                    }}
+                    className="rounded border-2 border-[#1C2028] bg-white px-2 py-0.5 text-xs font-mono font-bold"
+                  >
+                    {Object.entries(DOMAIN_TAXONOMIES).map(([key, tax]) => (
+                      <option key={key} value={key}>
+                        {tax.displayName}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
-              <h2 className="text-lg font-mono font-extrabold">
-                Which real AI tools should we add?
-              </h2>
-            </div>
-
-            {/* Zero-Thinking Fast Path right at the top */}
-            <div className="p-4 rounded-xl bg-[#FFF4EF] border-2 border-[#1C2028] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="font-mono font-bold text-xs sm:text-sm text-[#1C2028]">
-                  Not sure which tools to pick?
-                </p>
-                <p className="text-xs text-gray-700 font-sans">
-                  Let us automatically add the safest industry-standard tools for your role.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleGenerate(true)}
-                disabled={isGenerating}
-                className="shrink-0 neo-btn bg-[#FF5722] hover:bg-[#E64A19] disabled:opacity-60 text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wide"
+              <h2
+                ref={stepHeadingRef}
+                tabIndex={-1}
+                className="text-lg font-mono font-extrabold focus:outline-none"
               >
-                {isGenerating ? "Upgrading Resume..." : "Pick Best Tools For Me →"}
-              </button>
+                Confirm which tools you actually use vs. want to learn
+              </h2>
+              <p className="text-xs font-sans text-gray-600">
+                Nothing is pre-selected. Confirmed tools weave into work bullets; tools marked &ldquo;Want to learn&rdquo; appear strictly as Learning Goals.
+              </p>
             </div>
 
-            {!analysis.hasRecentRoles && (
-              <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#D97706] text-xs font-sans text-[#92400E]">
-                <strong>Date check:</strong> Your listed roles ended before 2023, so we&apos;ll
-                add a clean <strong>Modern AI Workflows</strong> section instead of editing older
-                jobs.
+            {analysis.mentionedTools && analysis.mentionedTools.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#10B981] space-y-1.5">
+                <p className="font-mono text-xs font-bold text-[#065F46]">
+                  Tools you mentioned in your resume (confirm below to keep verbatim):
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {analysis.mentionedTools.map((mt) => (
+                    <span
+                      key={mt.id}
+                      className="px-2 py-0.5 rounded bg-white border border-[#10B981] font-mono text-xs font-bold text-[#1C2028]"
+                    >
+                      {mt.matchedText} ({mt.tier})
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Compact, Scannable Tool List */}
-            <div className="space-y-2.5">
+            {!analysis.hasRecentRoles && (
+              <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#D97706] text-xs font-sans text-[#92400E]">
+                <strong>Timeline guard:</strong> Your listed roles ended before 2023. For any tool you mark as used, confirm you learned/used it in 2023 or later — otherwise it will be listed cleanly under Current Learning Goals.
+              </div>
+            )}
+
+            {/* Explicit Per-Tool Attestation Grid */}
+            <div className="space-y-3">
               <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-gray-500">
-                Or customize your selection ({selectedToolIds.length} selected):
+                Select status per tool ({attestedList.length} confirmed or queued as goal):
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {analysis.recommendedTools.map((tool) => {
-                  const isSelected = selectedToolIds.includes(tool.id);
+                {[
+                  ...analysis.recommendedTools,
+                  ...customTools.map((ct) => ({
+                    id: ct.id,
+                    name: ct.name,
+                    vendor: "Custom Tool",
+                    isIndustryStandard: false,
+                    comfortTier: comfortLevel,
+                    tier: "consumer" as const,
+                    preselected: false,
+                    mentionedInResume: false,
+                    complianceBadges: ["Added by You"],
+                    fitReason: "Custom AI tool confirmed by you.",
+                    shortDescription: `User-specified tool (${ct.name}).`,
+                  })),
+                ].map((tool) => {
+                  const att = attestations[tool.id];
                   const showDetails = Boolean(expandedToolDetails[tool.id]);
                   return (
                     <div
                       key={tool.id}
-                      className={`p-3.5 rounded-xl border-2 border-[#1C2028] transition-all flex flex-col justify-between gap-2 ${
-                        isSelected
+                      className={`p-3.5 rounded-xl border-2 border-[#1C2028] transition-all flex flex-col justify-between gap-2.5 ${
+                        att?.status === "used"
                           ? "bg-[#ECFDF5] shadow-[2px_2px_0px_#1C2028]"
-                          : "bg-[#FAF7F0] opacity-85 hover:opacity-100"
+                          : att?.status === "want_to_learn"
+                            ? "bg-[#FFFBEB] shadow-[2px_2px_0px_#1C2028]"
+                            : "bg-[#FAF7F0]"
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleTool(tool.id)}
-                        aria-pressed={isSelected}
-                        className="text-left space-y-1.5 w-full"
-                      >
+                      <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono font-extrabold text-sm text-[#1C2028]">
                               {tool.name}
                             </span>
-                            {tool.isIndustryStandard && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#1C2028] text-white font-mono text-[9px] font-bold">
-                                STANDARD
-                              </span>
-                            )}
+                            <span className="px-1.5 py-0.5 rounded bg-white border border-[#1C2028]/30 font-mono text-[9px] font-bold uppercase">
+                              {tool.tier}
+                            </span>
                           </div>
-                          <span
-                            className={`w-5 h-5 rounded border-2 border-[#1C2028] flex items-center justify-center text-xs font-bold shrink-0 ${
-                              isSelected ? "bg-[#10B981] text-white" : "bg-white"
-                            }`}
-                          >
-                            {isSelected ? "✓" : ""}
-                          </span>
                         </div>
-
                         <p className="text-xs text-gray-800 font-sans leading-snug">
                           {tool.fitReason}
                         </p>
-                      </button>
+                      </div>
 
-                      <div className="flex items-center justify-between pt-1">
+                      {/* Two-choice explicit attestation pills (ART-013) */}
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setToolAttestation(
+                              tool.id,
+                              att?.status === "used" ? null : "used",
+                              { name: tool.name, customTool: tool.vendor === "Custom Tool" }
+                            )
+                          }
+                          aria-pressed={att?.status === "used"}
+                          className={`px-2.5 py-1.5 rounded border text-xs font-mono font-bold transition-colors ${
+                            att?.status === "used"
+                              ? "bg-[#065F46] text-white border-[#065F46]"
+                              : "bg-white text-[#1C2028] border-[#1C2028]/40 hover:border-[#1C2028]"
+                          }`}
+                        >
+                          ✓ I&apos;ve used this
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setToolAttestation(
+                              tool.id,
+                              att?.status === "want_to_learn" ? null : "want_to_learn",
+                              { name: tool.name, customTool: tool.vendor === "Custom Tool" }
+                            )
+                          }
+                          aria-pressed={att?.status === "want_to_learn"}
+                          className={`px-2.5 py-1.5 rounded border text-xs font-mono font-bold transition-colors ${
+                            att?.status === "want_to_learn"
+                              ? "bg-[#92400E] text-white border-[#92400E]"
+                              : "bg-white text-[#1C2028] border-[#1C2028]/40 hover:border-[#1C2028]"
+                          }`}
+                        >
+                          Want to learn
+                        </button>
+                      </div>
+
+                      {att?.status === "used" && (
+                        <div className="space-y-1.5 pt-1 border-t border-[#1C2028]/10">
+                          {!analysis.hasRecentRoles && (
+                            <label className="flex items-center gap-2 text-[11px] font-mono text-[#1C2028]">
+                              <span>Used since year:</span>
+                              <input
+                                type="number"
+                                min={2023}
+                                max={2027}
+                                placeholder="2024"
+                                value={att.sinceYear ?? ""}
+                                onChange={(e) =>
+                                  updateToolEvidence(tool.id, {
+                                    sinceYear: e.target.value ? Number(e.target.value) : undefined,
+                                  })
+                                }
+                                className="w-20 px-2 py-0.5 rounded border border-[#1C2028] bg-white text-xs"
+                              />
+                            </label>
+                          )}
+                          <input
+                            type="text"
+                            placeholder="Optional: where/how used (e.g. weekly summaries)"
+                            value={att.evidenceNote ?? ""}
+                            onChange={(e) =>
+                              updateToolEvidence(tool.id, { evidenceNote: e.target.value })
+                            }
+                            className="w-full px-2.5 py-1 rounded border border-[#1C2028]/30 bg-white text-xs font-sans"
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between pt-0.5">
                         <span className="text-[10px] font-mono text-gray-500">
                           {tool.complianceBadges[0] || tool.vendor}
                         </span>
@@ -622,26 +901,54 @@ export default function FutureproofClient({
                   );
                 })}
               </div>
+
+              {/* Add real custom tool verbatim (ART-014) */}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <input
+                  type="text"
+                  aria-label="Add another AI tool you have used"
+                  placeholder="Already use another tool (e.g. ChatGPT, NotebookLM)?"
+                  value={customToolInput}
+                  onChange={(e) => setCustomToolInput(e.target.value)}
+                  className="flex-1 min-w-[220px] rounded-lg border-2 border-[#1C2028] bg-white px-3 py-2 text-xs font-sans"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomTool}
+                  className="px-3.5 py-2 rounded-lg border-2 border-[#1C2028] bg-[#F4F1EA] hover:bg-[#EDE8DE] font-mono text-xs font-bold"
+                >
+                  + Add Tool
+                </button>
+              </div>
             </div>
+
+            {streamStageMsg && isGenerating && (
+              <div className="p-3 rounded-lg bg-[#FAF7F0] border-2 border-[#1C2028] font-mono text-xs font-bold text-[#1C2028] flex items-center gap-2">
+                <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-[#1C2028] border-t-[#FF5722] animate-spin" />
+                <span>{streamStageMsg}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className="px-4 py-2 rounded-lg border-2 border-[#1C2028] bg-white hover:bg-[#F4F1EA] font-mono text-xs font-bold"
+                onClick={() => navigateToStep(1)}
+                className="px-4 py-2 rounded-lg border-2 border-[#1C2028] bg-white hover:bg-[#F4F1EA] font-mono text-xs font-bold min-h-[44px]"
               >
                 ← Back
               </button>
 
               <button
                 type="button"
-                onClick={() => handleGenerate(false)}
-                disabled={isGenerating || selectedToolIds.length === 0}
-                className="neo-btn bg-[#1C2028] hover:bg-black disabled:opacity-60 text-white border-2 border-[#1C2028] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider"
+                onClick={handleGenerate}
+                disabled={isGenerating || attestedList.length === 0}
+                className="neo-btn bg-[#1C2028] hover:bg-black disabled:opacity-60 text-white border-2 border-[#1C2028] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider min-h-[44px]"
               >
                 {isGenerating
-                  ? "Upgrading Resume..."
-                  : `Use Selected (${selectedToolIds.length}) →`}
+                  ? "Generating Grounded Output..."
+                  : attestedList.length === 0
+                    ? "Confirm at least 1 tool"
+                    : `Generate from Confirmed (${attestedList.length}) →`}
               </button>
             </div>
           </section>
@@ -705,12 +1012,27 @@ export default function FutureproofClient({
 
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => navigateToStep(2)}
                 className="font-mono text-xs font-bold underline text-gray-600 hover:text-[#1C2028]"
               >
-                Change Tools
+                Change Tools / Goals
               </button>
             </div>
+
+            {result.learningGoals && result.learningGoals.length > 0 && (
+              <div className="p-4 rounded-xl bg-[#FFFBEB] border-2 border-[#D97706] space-y-2">
+                <p className="font-mono text-xs font-bold text-[#92400E] uppercase">
+                  Currently Learning / Career Goals (Not Prior Work Experience)
+                </p>
+                <ul className="space-y-1 text-xs font-sans text-[#1C2028]">
+                  {result.learningGoals.map((goal) => (
+                    <li key={goal.toolId}>
+                      <strong>{goal.toolName}:</strong> {goal.goalNote}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* TAB 1: What Changed (Highlighted Inline Diff) */}
             {activeTab === "changes" && (
@@ -854,35 +1176,57 @@ export default function FutureproofClient({
               </section>
             )}
 
-            {/* TAB 3: Skills Block & Full Merged Resume */}
+            {/* TAB 3: Skills Block, PDF Export & Full Merged Resume */}
             {activeTab === "export" && (
               <section className="space-y-4">
-                <div className="neo-box bg-white p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl space-y-3">
-                  <div className="flex items-center justify-between">
+                <div className="neo-box bg-white p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl flex flex-wrap items-center justify-between gap-3">
+                  <div>
                     <h2 className="text-sm font-mono font-extrabold">
-                      Ready-to-Paste AI Skills
+                      Export Futureproof PDF
                     </h2>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyToClipboard(result.skillsBlock.join(" • "), "skills-block")
-                      }
-                      className="font-mono text-xs font-bold underline"
-                    >
-                      {copiedId === "skills-block" ? "Copied ✓" : "Copy Skills"}
-                    </button>
+                    <p className="text-xs font-sans text-gray-600">
+                      {result.isUnlocked
+                        ? "Exports your full verified Futureproof resume and labeled Learning Goals."
+                        : "Exports only your unlocked, attested preview items and labeled Learning Goals."}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {result.skillsBlock.map((skill) => (
-                      <span
-                        key={skill}
-                        className="px-2.5 py-1 rounded-lg bg-[#FAF7F0] border border-[#1C2028] font-mono text-xs font-bold"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => downloadFutureproofAsPdf(result)}
+                    className="px-4 py-2 rounded-lg bg-[#1C2028] text-white font-mono text-xs font-bold min-h-[44px]"
+                  >
+                    Download PDF
+                  </button>
                 </div>
+
+                {result.skillsBlock.length > 0 && (
+                  <div className="neo-box bg-white p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-mono font-extrabold">
+                        Ready-to-Paste AI Skills (Attested Only)
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyToClipboard(result.skillsBlock.join(" • "), "skills-block")
+                        }
+                        className="font-mono text-xs font-bold underline"
+                      >
+                        {copiedId === "skills-block" ? "Copied ✓" : "Copy Skills"}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {result.skillsBlock.map((skill) => (
+                        <span
+                          key={skill}
+                          className="px-2.5 py-1 rounded-lg bg-[#FAF7F0] border border-[#1C2028] font-mono text-xs font-bold"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {result.isUnlocked && result.mergedResume ? (
                   <div className="neo-box bg-white p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl space-y-3">
@@ -1016,7 +1360,16 @@ export default function FutureproofClient({
         onClose={() => setShowPaywall(false)}
         onAlreadyHasAccess={() => {
           setShowPaywall(false);
-          handleGenerate(usedAutoStandard);
+          handleGenerate();
+        }}
+      />
+
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        mode="signup"
+        onSuccess={() => {
+          setShowAuthModal(false);
         }}
       />
 

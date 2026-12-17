@@ -95,6 +95,7 @@ export default function LinkedInSyncTab({
 
       const res = await fetch("/api/my-resume/linkedin/sync", {
         method: "POST",
+        credentials: "same-origin",
         headers,
         body: JSON.stringify({
           versionId: activeVersion.id,
@@ -135,6 +136,7 @@ export default function LinkedInSyncTab({
 
       const res = await fetch("/api/my-resume/linkedin/mark-synced", {
         method: "POST",
+        credentials: "same-origin",
         headers,
         body: JSON.stringify({
           versionId: activeVersion.id,

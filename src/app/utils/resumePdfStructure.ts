@@ -37,19 +37,25 @@ export interface ResumeSections {
   name: string;
   contact: string;
   summary: string;
+  objective?: string;
   experience: ExperienceEntry[];
   skills: string[];
   education: string;
+  certifications: string;
+  volunteer?: string;
   priorExperience: string;
   projects: string | null;
 }
 
 const SECTION_HEADER_REG = /^##\s+(.+)$/;
 
-const SUMMARY_VARIANTS = ["Summary", "Professional Summary", "Objective", "Profile"];
+const SUMMARY_VARIANTS = ["Summary", "Professional Summary", "Profile", "Executive Summary"];
+const OBJECTIVE_VARIANTS = ["Objective", "Career Objective"];
 const EXPERIENCE_VARIANTS = ["Experience", "Work Experience", "Professional Experience", "Employment"];
 const SKILLS_VARIANTS = ["Skills", "Technical Skills", "Core Competencies", "Skills & Technologies", "Key Skills", "Technical Expertise"];
-const EDUCATION_VARIANTS = ["Education", "Education & Certifications", "Academic", "Education and Training"];
+const EDUCATION_VARIANTS = ["Education", "Academic", "Academic Background", "Education and Training"];
+const CERTIFICATIONS_VARIANTS = ["Certifications", "Licenses", "Certifications & Licenses", "Certificates"];
+const VOLUNTEER_VARIANTS = ["Volunteer", "Volunteer Experience", "Community Involvement"];
 const PRIOR_EXPERIENCE_VARIANTS = ["Prior Experience", "Additional Experience", "Earlier Experience"];
 const PROJECTS_VARIANTS = ["Projects", "Side Projects", "Projects & Innovation", "Projects & Experience"];
 
@@ -179,7 +185,9 @@ export function parseResumeSections(markdown: string): ResumeSections | null {
     }
 
     const summarySection = findSection(deduped, SUMMARY_VARIANTS);
+    const objectiveSection = findSection(deduped, OBJECTIVE_VARIANTS);
     const summary = summarySection ? stripInline(summarySection.body.replace(/^[-*]\s+/gm, "").replace(/^\d+\.\s+/gm, "").trim()) : "";
+    const objective = objectiveSection ? stripInline(objectiveSection.body.replace(/^[-*]\s+/gm, "").replace(/^\d+\.\s+/gm, "").trim()) : "";
 
     const experienceSection = findSection(deduped, EXPERIENCE_VARIANTS);
     const experience = experienceSection ? parseExperienceBody(experienceSection.body) : [];
@@ -201,6 +209,12 @@ export function parseResumeSections(markdown: string): ResumeSections | null {
     const educationSection = findSection(deduped, EDUCATION_VARIANTS);
     const education = educationSection ? stripInline(educationSection.body) : "";
 
+    const certSection = findSection(deduped, CERTIFICATIONS_VARIANTS);
+    const certifications = certSection ? stripInline(certSection.body) : "";
+
+    const volunteerSection = findSection(deduped, VOLUNTEER_VARIANTS);
+    const volunteer = volunteerSection ? stripInline(volunteerSection.body) : "";
+
     const priorSection = findSection(deduped, PRIOR_EXPERIENCE_VARIANTS);
     const priorExperience = priorSection ? stripInline(priorSection.body) : "";
 
@@ -211,9 +225,12 @@ export function parseResumeSections(markdown: string): ResumeSections | null {
       name,
       contact,
       summary,
+      ...(objective ? { objective } : {}),
       experience,
       skills,
       education,
+      certifications,
+      ...(volunteer ? { volunteer } : {}),
       priorExperience,
       projects,
     };

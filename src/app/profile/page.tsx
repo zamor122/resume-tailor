@@ -11,9 +11,10 @@ import AuthModal from "@/app/components/AuthModal";
 import AddVersionInfoPopover from "@/app/components/AddVersionInfoPopover";
 import TierSelectionModal from "@/app/components/TierSelectionModal";
 import PdfTemplateSelectModal from "@/app/components/PdfTemplateSelectModal";
-import { hasActiveAccess, getAccessInfo } from "@/app/utils/accessManager";
+import { hasActiveAccess, getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import { useRouter } from "next/navigation";
 import { downloadResumeAsPdf, downloadResumeAsMarkdown, resumeDownloadFilename, resumeDownloadFilenamePdf } from "@/app/utils/resumeDownload";
+import { downloadResumeAsDocx } from "@/app/utils/docxGenerator";
 import { analytics } from "@/app/services/analytics";
 import { useFeedback } from "@/app/contexts/FeedbackContext";
 
@@ -37,6 +38,24 @@ export default function ProfilePage() {
   const [showTierModal, setShowTierModal] = useState(false);
   const [tierModalResumeId, setTierModalResumeId] = useState<string | undefined>(undefined);
   const [openingPortal, setOpeningPortal] = useState(false);
+  const [receipts, setReceipts] = useState<Array<{
+    id: string;
+    tier: string;
+    tierLabel: string;
+    amountCents: number;
+    currency: string;
+    createdAt: string;
+    expiresAt: string;
+    paymentMethod: string;
+    receiptUrl?: string | null;
+    isCouponZeroDollar?: boolean;
+  }>>([]);
+  const [showReceipts, setShowReceipts] = useState(false);
+  const [loadingReceipts, setLoadingReceipts] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [hasAccess, setHasAccess] = useState(false);
   const [accessInfo, setAccessInfo] = useState<any>(null);
   const [downloadDropdownId, setDownloadDropdownId] = useState<string | null>(null);
@@ -53,13 +72,13 @@ export default function ProfilePage() {
   const feedback = useFeedback();
 
   const listSwrKey =
-    user && session?.access_token && !authLoading
+    user && !authLoading
       ? (["resume-list", user.id, currentPage] as const)
       : null;
   const listFetcher = useCallback(
     ([, userId, page]: readonly [string, string, number]) =>
-      fetchResumeList(userId, page, ITEMS_PER_PAGE, session!.access_token!),
-    [session?.access_token]
+      fetchResumeList(userId, page, ITEMS_PER_PAGE),
+    []
   );
   const { data: listData, isLoading: listLoading, mutate: mutateList } = useSWR(listSwrKey, listFetcher, {
     revalidateOnFocus: true,
@@ -101,19 +120,38 @@ export default function ProfilePage() {
   };
 
   const handleViewReceipts = async () => {
+    setShowReceipts((prev) => !prev);
+    if (receipts.length > 0 || loadingReceipts) return;
+    setLoadingReceipts(true);
+    try {
+      const response = await fetch("/api/stripe/receipts", {
+        credentials: "same-origin",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setReceipts(Array.isArray(data.receipts) ? data.receipts : []);
+      }
+    } catch (error) {
+      console.error("Error loading receipts:", error);
+    } finally {
+      setLoadingReceipts(false);
+    }
+  };
+
+  const handleOpenBillingPortal = async () => {
     if (!user?.email) {
-      alert("Please sign in with an email to view receipts.");
+      alert("Please sign in with an email to manage billing.");
       return;
     }
     setOpeningPortal(true);
     try {
       const response = await fetch("/api/stripe/create-portal-session", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: user.email,
           returnUrl: `${getURL()}profile`,
-          accessToken: session?.access_token,
         }),
       });
 
@@ -129,22 +167,49 @@ export default function ProfilePage() {
       }
     } catch (error) {
       console.error("Error opening portal:", error);
-      alert("Could not open billing portal. Please try again.");
+      alert("Billing portal unavailable for promo/free orders—see your in-app receipts below.");
     } finally {
       setOpeningPortal(false);
     }
   };
 
-  const handleDownload = async (resumeId: string, format: "pdf" | "markdown") => {
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== "DELETE") {
+      setDeleteError('Type DELETE to permanently delete your account.');
+      return;
+    }
+    setDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmText: "DELETE" }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to delete account");
+      }
+      await signOut();
+      router.push("/");
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete account");
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
+  const handleDownload = async (resumeId: string, format: "pdf" | "markdown" | "docx") => {
     setDownloadDropdownId(null);
     try {
       const response = await fetch("/api/resume/retrieve", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           resumeId,
           userId: user?.id,
-          accessToken: session?.access_token,
         }),
       });
 
@@ -176,6 +241,18 @@ export default function ProfilePage() {
       if (format === "pdf") {
         setPendingPdfContext({ content, baseName, resumeId, jobTitle });
         setShowPdfTemplateModal(true);
+      } else if (format === "docx") {
+        setPdfLoadingId(resumeId);
+        try {
+          await downloadResumeAsDocx(content, `${baseName}.docx`);
+          analytics.trackEvent(analytics.events.EXPORT_RESUME, {
+            ...analytics.getTrackingContext({ section: "resume_table", element: "download_docx", source: "profile", resumeId, jobTitle: jobTitle || undefined }),
+            format: "docx",
+          });
+          feedback?.showDidThisHelpPrompt("download");
+        } finally {
+          setPdfLoadingId(null);
+        }
       } else {
         downloadResumeAsMarkdown(content, `${baseName}.md`);
         analytics.trackEvent(analytics.events.EXPORT_RESUME, {
@@ -285,10 +362,9 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row items-stretch md:items-center gap-2 md:gap-3">
           <button
             onClick={handleViewReceipts}
-            disabled={openingPortal}
-            className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase text-[#1C2028] bg-white hover:bg-[#F4F1EA] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] disabled:opacity-60 transition-colors"
+            className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase text-[#1C2028] bg-white hover:bg-[#F4F1EA] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors"
           >
-            {openingPortal ? "Opening..." : "View Receipts"}
+            {showReceipts ? "Hide Receipts" : "Receipts & Billing"}
           </button>
           <button
             onClick={handleSignOut}
@@ -298,6 +374,121 @@ export default function ProfilePage() {
           </button>
         </div>
       </div>
+
+      {/* Pass Status Card */}
+      <div className={`mb-6 neo-box rounded-xl border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-5 ${hasAccess ? "bg-[#ECFDF5]" : "bg-white"}`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className={`neo-tag text-[11px] px-2.5 py-0.5 font-mono font-bold uppercase ${hasAccess ? "bg-[#10B981] text-white" : "bg-[#FAF7F0] text-[#374151] border border-[#1C2028]"}`}>
+                {hasAccess ? "ACTIVE PASS" : "FREE STARTER"}
+              </span>
+              <h2 className="text-base sm:text-lg font-mono font-bold text-[#1C2028]">
+                {hasAccess ? (accessInfo?.tierLabel || "All-Access Pass") : "Free Starter Plan"}
+              </h2>
+            </div>
+            {hasAccess && accessInfo?.expiresAt ? (
+              <p className="text-xs sm:text-sm font-sans text-[#065F46]">
+                <strong>Active ({formatRemainingTime(new Date(accessInfo.expiresAt))})</strong> · Expires{" "}
+                <span className="font-mono font-semibold">
+                  {new Date(accessInfo.expiresAt).toLocaleString("en-US", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                    timeZoneName: "short",
+                  })}
+                </span>
+                . Never auto-renews.
+              </p>
+            ) : (
+              <p className="text-xs sm:text-sm font-sans text-[#374151]">
+                You are on Free Starter. Upgrade to unlock full PDF, DOCX, Markdown downloads, Futureproof scripts, and unlimited revisions.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hasAccess ? (
+              <>
+                <Link
+                  href="/#tailorResume"
+                  className="neo-btn px-3.5 py-2 text-xs font-mono font-bold uppercase bg-[#10B981] text-white border border-[#1C2028]"
+                >
+                  Open Tailor
+                </Link>
+                <Link
+                  href="/cover-letter"
+                  className="neo-btn px-3.5 py-2 text-xs font-mono font-bold uppercase bg-white text-[#1C2028] border border-[#1C2028]"
+                >
+                  Cover Letter
+                </Link>
+              </>
+            ) : (
+              <button
+                onClick={() => setShowTierModal(true)}
+                className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-[#FF5722] text-white border border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+              >
+                Choose All-Access Pass
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* In-App Receipts Panel (covers $0 coupon orders cleanly) */}
+      {showReceipts && (
+        <div className="mb-6 neo-box bg-white border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-mono font-bold text-[#1C2028]">
+              Receipts &amp; Pass Purchases
+            </h2>
+            <button
+              type="button"
+              onClick={handleOpenBillingPortal}
+              disabled={openingPortal}
+              className="text-xs font-mono font-bold text-[#FF5722] hover:underline disabled:opacity-50"
+            >
+              {openingPortal ? "Opening Stripe..." : "Open Stripe Billing Portal →"}
+            </button>
+          </div>
+          {loadingReceipts ? (
+            <p className="text-xs font-mono text-gray-600">Loading receipts...</p>
+          ) : receipts.length === 0 ? (
+            <p className="text-xs font-sans text-gray-600">
+              No pass purchases recorded on this account yet.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {receipts.map((r) => (
+                <div key={r.id} className="p-3 rounded-lg border border-[#1C2028] bg-[#FAF7F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
+                  <div>
+                    <p className="font-bold text-[#1C2028]">
+                      {r.tierLabel} · ${(r.amountCents / 100).toFixed(2)} {r.currency}
+                      {r.isCouponZeroDollar && " (Promo / $0 Order)"}
+                    </p>
+                    <p className="text-gray-600">
+                      Purchased {new Date(r.createdAt).toLocaleDateString()} · Ends {new Date(r.expiresAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-white border border-[#1C2028] uppercase">
+                      {r.paymentMethod}
+                    </span>
+                    {r.receiptUrl && (
+                      <a
+                        href={r.receiptUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#FF5722] font-bold hover:underline"
+                      >
+                        Stripe Receipt ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 max-w-lg md:max-w-none mx-auto text-[#1C2028]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
@@ -432,6 +623,13 @@ export default function ProfilePage() {
                                   className="w-full text-left px-4 py-2.5 text-[#1C2028] hover:bg-white rounded-t-lg transition-colors border-b border-gray-200"
                                 >
                                   📄 Download as PDF
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownload(resume.id, "docx")}
+                                  className="w-full text-left px-4 py-2.5 text-[#1C2028] hover:bg-white transition-colors border-b border-gray-200"
+                                >
+                                  📘 Download as Word (.docx)
                                 </button>
                                 <button
                                   type="button"
@@ -598,6 +796,13 @@ export default function ProfilePage() {
                                       </button>
                                       <button
                                         type="button"
+                                        onClick={() => handleDownload(resume.id, "docx")}
+                                        className="w-full text-left px-4 py-2.5 text-[#1C2028] hover:bg-white transition-colors border-b border-gray-200"
+                                      >
+                                        📘 Download as Word (.docx)
+                                      </button>
+                                      <button
+                                        type="button"
                                         onClick={() => handleDownload(resume.id, "markdown")}
                                         className="w-full text-left px-4 py-2.5 text-[#1C2028] hover:bg-white rounded-b-lg transition-colors"
                                       >
@@ -654,6 +859,70 @@ export default function ProfilePage() {
               </div>
             )}
           </>
+        )}
+      </div>
+
+      {/* Self-Serve Privacy & Account Deletion */}
+      <div className="mt-8 neo-box bg-white border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl p-6 max-w-lg md:max-w-none mx-auto text-[#1C2028]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-mono font-bold text-[#1C2028]">
+              Privacy &amp; Account Deletion
+            </h2>
+            <p className="text-xs font-sans text-[#4B5563] mt-1">
+              Permanently delete your account, saved resumes, tailored drafts, and Futureproof history immediately.
+            </p>
+          </div>
+          {!showDeleteConfirm && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase text-[#B91C1C] bg-white border-2 border-[#B91C1C] hover:bg-[#FEF2F2] shrink-0"
+            >
+              Delete My Account
+            </button>
+          )}
+        </div>
+
+        {showDeleteConfirm && (
+          <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
+            <label htmlFor="delete-account-input" className="block text-xs font-mono font-bold text-[#B91C1C]">
+              Type DELETE to confirm permanent account and resume removal:
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                id="delete-account-input"
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => {
+                  setDeleteConfirmText(e.target.value);
+                  if (deleteError) setDeleteError(null);
+                }}
+                placeholder="Type DELETE"
+                className="px-3 py-2 text-xs font-mono border-2 border-[#B91C1C] rounded bg-white text-[#1C2028]"
+              />
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={deletingAccount}
+                className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-[#B91C1C] text-white border border-[#1C2028] disabled:opacity-50"
+              >
+                {deletingAccount ? "Deleting..." : "Confirm Permanent Delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteConfirmText("");
+                  setDeleteError(null);
+                }}
+                className="px-3 py-2 text-xs font-mono text-gray-600 hover:text-[#1C2028]"
+              >
+                Cancel
+              </button>
+            </div>
+            {deleteError && <p className="text-xs font-mono text-[#B91C1C]">{deleteError}</p>}
+          </div>
         )}
       </div>
     </div>

@@ -15,6 +15,7 @@ import SaveToMyResumeModal from "@/app/components/SaveToMyResumeModal";
 import ShareResumeCard from "@/app/components/ShareResumeCard";
 import ResumeFeedbackCard from "@/app/components/ResumeFeedbackCard";
 import ResumeDiffView from "@/app/components/ResumeDiffView";
+import AuthModal from "@/app/components/AuthModal";
 import ChangedAndWhy from "@/app/components/ChangedAndWhy";
 import AddVersionInfoPopover from "@/app/components/AddVersionInfoPopover";
 import Link from "next/link";
@@ -62,6 +63,13 @@ interface ResumeData {
     isExpired: boolean;
   } | null;
   keywordGap?: KeywordGapSnapshot;
+  optionalIfTrueKeywords?: string[];
+  segments?: Array<
+    | { type: "text" | "unlocked"; text?: string; section?: string }
+    | { type: "locked"; count?: number; placeholderLines?: number; section?: string }
+  >;
+  isGuestRun?: boolean;
+  guestExpiresAt?: string | null;
 }
 
 export default function ResumeDetailPage() {
@@ -76,6 +84,10 @@ export default function ResumeDetailPage() {
   const [compareWithVersionId, setCompareWithVersionId] = useState<string | null>(null);
   const [compareData, setCompareData] = useState<{ tailoredResume: string } | null>(null);
   const [mobileTab, setMobileTab] = useState<"resume" | "stats">("resume");
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [claimingGuestRun, setClaimingGuestRun] = useState(false);
+  const [claimSuccess, setClaimSuccess] = useState(false);
 
   const resumeSwrKey =
     id && !authLoading
@@ -83,8 +95,8 @@ export default function ResumeDetailPage() {
       : null;
   const fetcher = useCallback(
     ([, resumeId, userId]: readonly [string, string, string]) =>
-      fetchResumeById(resumeId, userId || undefined, session?.access_token ?? undefined),
-    [session?.access_token]
+    fetchResumeById(resumeId, userId || undefined),
+    [user?.id]
   );
   const { data: json, error: swrError, isLoading, isValidating, mutate } = useSWR(
     resumeSwrKey,
@@ -97,13 +109,13 @@ export default function ResumeDetailPage() {
   );
 
   const versionsSwrKey =
-    id && user?.id && session?.access_token && !authLoading
+    id && user?.id && !authLoading
       ? (["resume-versions", id, user.id] as const)
       : null;
   const versionsFetcher = useCallback(
     ([, resumeId, userId]: readonly [string, string, string]) =>
-      fetchResumeVersions(resumeId, userId, session!.access_token!),
-    [session?.access_token]
+      fetchResumeVersions(resumeId, userId),
+    []
   );
   const { data: versionsData } = useSWR(versionsSwrKey, versionsFetcher, {
     revalidateOnFocus: false,
@@ -148,12 +160,12 @@ export default function ResumeDetailPage() {
   }, []);
 
   useEffect(() => {
-    if (!compareWithVersionId || !user?.id || !session?.access_token || compareWithVersionId === id) {
+    if (!compareWithVersionId || !user?.id || compareWithVersionId === id) {
       setCompareData(null);
       return;
     }
     let cancelled = false;
-    fetchResumeById(compareWithVersionId, user.id, session.access_token).then(
+    fetchResumeById(compareWithVersionId, user.id).then(
       (res) => {
         if (!cancelled && res.tailoredResume) {
           setCompareData({ tailoredResume: res.tailoredResume });
@@ -166,7 +178,16 @@ export default function ResumeDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [compareWithVersionId, user?.id, session?.access_token, id]);
+  }, [compareWithVersionId, user?.id, id]);
+
+  useEffect(() => {
+    if (!loading) {
+      setLoadingTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => setLoadingTimedOut(true), 10_000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   if (!id) {
     return (
@@ -181,7 +202,33 @@ export default function ResumeDetailPage() {
     );
   }
 
-  if (loading) {
+  const handleClaimGuestRun = async () => {
+    if (!user?.id || !id) {
+      setShowAuthModal(true);
+      return;
+    }
+    setClaimingGuestRun(true);
+    try {
+      const res = await fetch("/api/resume/link", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeId: id,
+          userId: user.id,
+          sessionId: sessionId ?? undefined,
+        }),
+      });
+      if (res.ok) {
+        setClaimSuccess(true);
+        mutate();
+      }
+    } finally {
+      setClaimingGuestRun(false);
+    }
+  };
+
+  if (loading && !loadingTimedOut) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-8 rounded-xl space-y-6">
@@ -201,20 +248,39 @@ export default function ResumeDetailPage() {
     );
   }
 
-  if (error || !data) {
+  if (loadingTimedOut || error || !data) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-8 rounded-xl max-w-lg space-y-4">
-          <span className="neo-tag bg-[#EF4444] text-white text-[10px] font-mono font-bold px-2 py-0.5 border border-[#1C2028]">
-            ERROR
+          <span className="neo-tag bg-[#FF5722] text-white text-[10px] font-mono font-bold px-2 py-0.5 border border-[#1C2028]">
+            {loadingTimedOut ? "TIMED OUT" : "NOT FOUND"}
           </span>
-          <p className="font-mono font-bold text-sm text-[#1C2028]">{error || "Resume not found"}</p>
-          <div className="flex gap-3 pt-2">
-            <Link href="/" className="neo-btn px-4 py-2 font-mono font-bold text-xs uppercase bg-[#FF5722] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]">
-              ← Back to Home
+          <h1 className="font-mono font-extrabold text-lg text-[#1C2028]">
+            We couldn&apos;t find that result
+          </h1>
+          <p className="font-mono text-xs text-gray-700 leading-relaxed">
+            {loadingTimedOut
+              ? "Loading this resume took longer than expected. You can retry or return to start."
+              : "This tailored result may have expired (guest results are removed after 24 hours), belong to another account, or have an invalid link."}
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            {loadingTimedOut && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadingTimedOut(false);
+                  mutate();
+                }}
+                className="neo-btn px-4 py-2 font-mono font-bold text-xs uppercase bg-[#FF5722] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+              >
+                Retry
+              </button>
+            )}
+            <Link href="/" className="neo-btn px-4 py-2 font-mono font-bold text-xs uppercase bg-[#1C2028] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]">
+              ← Back to Start
             </Link>
             <Link href="/profile" className="neo-btn px-4 py-2 font-mono font-bold text-xs uppercase bg-white text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] hover:bg-[#F4F1EA]">
-              View All Resumes
+              My History
             </Link>
           </div>
         </div>
@@ -305,6 +371,34 @@ export default function ResumeDetailPage() {
         <p className="mb-4 text-xs sm:text-sm font-mono text-gray-700">
           Tip: Re-tailor to aim for a 90%+ match score. Candidates who iterate 2–3 times achieve higher recruiter callbacks.
         </p>
+      )}
+
+      {/* Guest run claim & 24h auto-purge notice (ART-002 / ART-025) */}
+      {data.isGuestRun && !claimSuccess && (
+        <div className="mb-6 neo-box bg-[#FFFBEB] border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-mono font-bold uppercase text-[#92400E]">
+              24-Hour Anonymous Guest Preview
+            </p>
+            <p className="text-xs sm:text-sm font-sans text-[#1C2028]">
+              Unclaimed guest results automatically expire after 24 hours. Save this preview to your free account (does not use your 2 free audits).
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={claimingGuestRun}
+            onClick={handleClaimGuestRun}
+            className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-[#1C2028] text-white border border-[#1C2028] shrink-0"
+          >
+            {claimingGuestRun ? "Saving..." : user ? "Save to My Account" : "Sign Up to Save"}
+          </button>
+        </div>
+      )}
+
+      {claimSuccess && (
+        <div className="mb-6 neo-box bg-[#ECFDF5] border-2 border-[#10B981] rounded-xl p-3 text-xs font-mono font-bold text-[#065F46]">
+          ✓ Saved to your account history permanently without counting against your free audits.
+        </div>
       )}
 
       {/* Mobile Tab Switcher (md:hidden) */}
@@ -420,7 +514,6 @@ export default function ResumeDetailPage() {
                 originalResume={data.originalResume}
                 resumeId={data.resumeId}
                 userId={user?.id}
-                accessToken={session?.access_token ?? undefined}
                 sessionId={sessionId}
                 onSuggestionsChange={(updated) => {
                   if (json) {
@@ -437,6 +530,8 @@ export default function ResumeDetailPage() {
                 suggestions={data.suggestions || []}
                 sectionGroups={data.sectionGroups}
                 resumeAST={data.resumeAST}
+                jobDescription={data.jobDescription}
+                segments={data.segments}
                 onSuggestionsChange={(updated) => {
                   if (json) {
                     mutate({ ...json, success: json.success ?? true, suggestions: updated }, false);
@@ -452,7 +547,6 @@ export default function ResumeDetailPage() {
                 downloadJobTitle={data.jobTitle ?? undefined}
                 resumeId={data.resumeId}
                 userId={user?.id}
-                accessToken={session?.access_token ?? undefined}
                 sessionId={sessionId}
                 isUnlocked={data.isUnlocked}
                 onUnlockRequest={() => setShowTierModal(true)}
@@ -634,6 +728,20 @@ export default function ResumeDetailPage() {
                   )}
                 </div>
               )}
+              {Array.isArray(data.optionalIfTrueKeywords) && data.optionalIfTrueKeywords.length > 0 && (
+                <div className="pt-3 border-t border-gray-200 space-y-2">
+                  <p className="text-[11px] font-mono font-bold uppercase text-[#92400E]">
+                    Only Add If True (Not Found in Your Resume):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {data.optionalIfTrueKeywords.slice(0, 8).map((kw) => (
+                      <span key={kw} className="px-2 py-0.5 text-[11px] font-mono bg-[#FFFBEB] text-[#92400E] border border-[#F59E0B] rounded">
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -681,7 +789,6 @@ export default function ResumeDetailPage() {
                 initialAppliedWithResume={data.appliedWithResume}
                 initialFeedbackComment={data.feedbackComment}
                 userId={user?.id}
-                accessToken={session?.access_token ?? undefined}
                 sessionId={sessionId ?? undefined}
               />
               <ShareResumeCard />
@@ -694,6 +801,15 @@ export default function ResumeDetailPage() {
         isOpen={showTierModal}
         onClose={() => setShowTierModal(false)}
         resumeId={data.resumeId}
+      />
+
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        mode="signup"
+        onSuccess={() => {
+          setShowAuthModal(false);
+        }}
       />
 
       {user && data.isUnlocked && data.tailoredResume && (

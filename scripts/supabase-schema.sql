@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS access_grants (
   stripe_customer_id TEXT,
   payment_timestamp TIMESTAMPTZ NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
-  tier_purchased TEXT NOT NULL CHECK (tier_purchased IN ('2D', '7D', '30D')),
+  tier_purchased TEXT NOT NULL CHECK (tier_purchased IN ('2D', '7D', '14D', '30D', '90D', 'BUNDLE', 'COVER_LETTER')),
   is_active BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -135,8 +135,10 @@ CREATE POLICY "Users can link own resumes" ON resumes
   USING ((select auth.uid()) = user_id)
   WITH CHECK ((select auth.uid()) = user_id);
 
+-- Strictly owner-only; anon has no access to sessions (ART-033).
+REVOKE ALL ON sessions FROM anon;
 CREATE POLICY "Users can view own sessions" ON sessions
-  FOR SELECT USING ((select auth.uid()) = user_id OR user_id IS NULL);
+  FOR SELECT USING ((select auth.uid()) = user_id);
 
 CREATE POLICY "Users can view own payments" ON payments
   FOR SELECT USING ((select auth.uid()) = user_id);

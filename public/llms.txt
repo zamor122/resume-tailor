@@ -1,43 +1,47 @@
 # AI Resume Tailor & Futureproof
 
-> AI Resume Tailor (https://airesumetailor.com) is an ATS resume optimization platform with real-time match scoring, strict <=2-line bullet length parity, and transparent one-time access passes starting at $9 (zero subscriptions, never auto-renews).
-> Futureproof (https://futureproof.airesumetailor.com / https://airesumetailor.com/futureproof) is a standalone AI Experience Builder that matches real, industry-standard AI tools to a candidate's existing work history and provides plain-English 30-second interview scripts.
+> AI Resume Tailor (https://airesumetailor.com) is an ATS resume optimization platform with deterministic match scoring, zero-fabrication honesty gating, native PDF / Word (.docx) / Markdown exports, and transparent one-time access passes starting at $9 (zero subscriptions, never auto-renews).
+> Futureproof (https://futureproof.airesumetailor.com / https://airesumetailor.com/futureproof) is a standalone AI Experience Builder that matches real, industry-standard AI tools ONLY when explicitly attested by the candidate, routes aspiring tools to honest "Learning Goals", and provides 30-second interview talking points.
 
-## Core Products
-- **AI Resume Tailor Console** (https://airesumetailor.com): Paste a resume and job description to see Previous Match Score -> Live Post-Changes Match Score updating in real time per accepted suggestion, missing ATS keywords, and clean PDF/text exports.
-- **Futureproof — AI Experience Builder** (https://futureproof.airesumetailor.com): Helps non-technical and experienced professionals add authentic, industry-standard AI experience to their resume with timeline protection (never fabricating 2023+ tools on older roles) and 30-second interview talking points.
+## Core Products & Tools
+- **AI Resume Tailor Console** (https://airesumetailor.com): Paste a resume and job description (English or Spanish) to see deterministic Previous Match Score -> Live Post-Changes Score, "Only Add If True" optional keywords, structured redacted previews (`segments`) on free tiers, and clean PDF / Word (`.docx`) / Markdown exports.
+- **Sample Tailored Output** (https://airesumetailor.com/sample-result): Public anonymized before-and-after example showing real ATS gain with zero fabrication.
+- **Futureproof — AI Experience Builder** (https://futureproof.airesumetailor.com): Requires explicit per-tool attestation (`used` vs `want_to_learn`), preserves real tools candidates already use, enforces post-2023 role timeline gating, and provides plain-English interview talking points.
+- **Honest Cover Letter Builder** (https://airesumetailor.com/cover-letter): Zero-fabrication 3-paragraph cover letter grounded strictly in resume facts.
+- **LinkedIn Profile Audit** (https://airesumetailor.com/linkedin): Paste-in Headline/About/Experience audit (never scrapes private LinkedIn URLs).
 
-## Pricing (All-Access Passes · No Subscriptions)
-- **Free Preview:** Free ATS match audits, missing keyword breakdown, and 2 unlocked Futureproof AI bullet upgrades (no credit card required).
-- **2-Day All-Access Pass:** $9.00 one-time payment (every service unlocked for 48 hours)
-- **7-Day All-Access Pass:** $19.00 one-time payment (every service unlocked for 1 week)
-- **30-Day All-Access Pass:** $29.00 one-time payment (every service unlocked for 1 month)
-- Every pass is an **All-Access Pass** unlocking every service we offer throughout the chosen period: unlimited ATS Resume Tailor, PDF/Markdown exports, and full Futureproof AI Experience Builder + interview scripts. Never auto-renews.
+## Pricing (All-Access Passes · Zero Subscriptions · 7-Day Money-Back Guarantee)
+- **Starter Free Audits:** 2 free ATS audits + 2-3 sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required). Unclaimed guest previews auto-delete after 24 hours.
+- **48-Hour Sprint Pass (2D):** $9.00 one-time payment
+- **2-Week Active Search (14D):** $19.00 one-time payment
+- **1-Month Intensive (30D):** $29.00 one-time payment (Most Popular)
+- **Quarter Long Search (90D):** $49.00 one-time payment
+- **Career Bundle (BUNDLE):** $79.00 one-time payment (includes Cover Letter Builder + LinkedIn Review + Interview Pack)
+- Optional **+$7 Cover Letter Add-On** available on any pass.
+- **Coaches & Universities Bulk Packs** (https://airesumetailor.com/coaches): 10, 25, or 100 single-use 30-Day Pass codes at 40%–60% off.
+- **Affiliate Partner Program** (https://airesumetailor.com/affiliates): 50% one-time commission with 90-day attribution cookie and 7-day refund hold.
 
 ## Futureproof Role Guides (Real Industry-Standard AI Tools)
-- Physicians & Clinicians (HIPAA-compliant Nuance DAX Copilot, Abridge, Epic In-Basket AI): https://airesumetailor.com/futureproof/doctor
-- Nurses & Care Teams (HIPAA-safe EHR chart summaries & In-Basket AI): https://airesumetailor.com/futureproof/nurse
-- Administrative & Executive Assistants (Claude Enterprise, Microsoft 365 Copilot, Zapier AI): https://airesumetailor.com/futureproof/admin
-- Finance & Accounting (Microsoft Copilot for Finance, AlphaSense, Ramp/Vic.ai): https://airesumetailor.com/futureproof/finance
-- Legal & Compliance (Harvey AI, Thomson Reuters CoCounsel, Spellbook): https://airesumetailor.com/futureproof/legal
-- Teachers & Educators (FERPA-aligned MagicSchool AI, Google Gemini for Education): https://airesumetailor.com/futureproof/teacher
-- Sales & Marketing (Gong AI, HubSpot Breeze, Salesforce Einstein, Clay): https://airesumetailor.com/futureproof/sales
-- Trades & Field Operations (ServiceTitan AI, Procore Copilot, SafetyCulture AI): https://airesumetailor.com/futureproof/trades
+- Physicians & Clinicians: https://airesumetailor.com/futureproof/doctor
+- Nurses & Care Teams: https://airesumetailor.com/futureproof/nurse
+- Administrative & Executive Assistants: https://airesumetailor.com/futureproof/admin
+- Finance & Accounting: https://airesumetailor.com/futureproof/finance
+- Legal & Compliance: https://airesumetailor.com/futureproof/legal
+- Teachers & Educators: https://airesumetailor.com/futureproof/teacher
+- Sales, Marketing & Retail Ops: https://airesumetailor.com/futureproof/sales
+- Trades & Field Operations: https://airesumetailor.com/futureproof/trades
 
-## Agent & Developer Machine-Readable Specs
+## Agent & Developer Specs
 - Agent & LLM Discovery Hub: https://airesumetailor.com/agents
 - Full LLM Dossier: https://airesumetailor.com/llms-full.txt
 - A2A Agent Card: https://airesumetailor.com/.well-known/agent.json
 - OpenAPI 3.1 Schema: https://airesumetailor.com/openapi.json
 
-## Comparison & Resource Hubs
+## Resource & Comparison Guides
 - Free ATS Resume Checker: https://airesumetailor.com/resume-checker
-- Free Resume Optimizer: https://airesumetailor.com/resume-optimizer
-- ATS Keywords by Role: https://airesumetailor.com/keywords
-- Jobscan Alternative (No Subscription): https://airesumetailor.com/alternatives/jobscan
-- Teal Alternative: https://airesumetailor.com/alternatives/teal
-- Rezi Alternative: https://airesumetailor.com/alternatives/rezi
-- Zety Alternative: https://airesumetailor.com/alternatives/zety
-- Resume.io Alternative: https://airesumetailor.com/alternatives/resume-io
+- ATS Resume Format Guide: https://airesumetailor.com/ats-format-guide
+- ATS PDF & Word DOCX Templates: https://airesumetailor.com/templates
+- Jobscan Comparison: https://airesumetailor.com/vs/jobscan
+- Teal HQ Comparison: https://airesumetailor.com/vs/teal
 - Pricing: https://airesumetailor.com/pricing
 - Blog / Field Manual: https://airesumetailor.com/blog

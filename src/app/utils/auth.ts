@@ -1,19 +1,25 @@
 /**
  * Server-side auth utilities for API routes.
- * Verifies Supabase JWT and returns authenticated user ID.
+ * Verifies Supabase JWT from HttpOnly cookie, Authorization header, or body.accessToken.
  */
 
 import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { ACCESS_TOKEN_COOKIE } from "@/app/lib/authCookies";
+import { isTrustedSameOriginMutation } from "@/app/utils/apiSecurity";
 
 /**
  * Extract Bearer token from request.
- * Checks Authorization header first, then body.accessToken (for POST with JSON body).
+ * Checks Authorization header first, then HttpOnly cookie (ART-024), then body.accessToken.
  */
 export function extractAuthToken(req: NextRequest, body?: { accessToken?: string }): string | null {
   const header = req.headers.get("authorization");
   if (header?.startsWith("Bearer ")) {
     return header.slice(7).trim() || null;
+  }
+  const cookieToken = req.cookies?.get?.(ACCESS_TOKEN_COOKIE)?.value;
+  if (cookieToken && cookieToken.trim()) {
+    return cookieToken.trim();
   }
   if (body?.accessToken && typeof body.accessToken === "string") {
     return body.accessToken.trim() || null;
@@ -22,10 +28,31 @@ export function extractAuthToken(req: NextRequest, body?: { accessToken?: string
 }
 
 /**
+ * Determine whether the request authenticated via cookie (requiring CSRF origin check on mutations).
+ */
+export function isCookieAuthenticatedMutation(req: NextRequest): boolean {
+  const method = (req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
+  const header = req.headers.get("authorization");
+  if (header?.startsWith("Bearer ")) return false;
+  return Boolean(req.cookies?.get?.(ACCESS_TOKEN_COOKIE)?.value);
+}
+
+/**
  * Get authenticated user from Supabase JWT.
  * Returns null if token is missing, invalid, or expired.
  */
-export async function getAuthenticatedUser(token: string): Promise<{ id: string; email?: string } | null> {
+export async function getAuthenticatedUser(
+  token: string
+): Promise<{ id: string; email?: string } | null> {
+  const detailed = await getAuthenticatedUserDetailed(token);
+  if (!detailed) return null;
+  return { id: detailed.id, email: detailed.email };
+}
+
+export async function getAuthenticatedUserDetailed(
+  token: string
+): Promise<{ id: string; email?: string; emailConfirmed?: boolean; createdAt?: string } | null> {
   const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "").trim();
   if (!rawUrl || !supabaseAnonKey || (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://"))) {
@@ -39,7 +66,13 @@ export async function getAuthenticatedUser(token: string): Promise<{ id: string;
       error,
     } = await supabase.auth.getUser(token);
     if (error || !user) return null;
-    return { id: user.id, email: user.email ?? undefined };
+    const confirmed = Boolean(user.email_confirmed_at || (user as { confirmed_at?: string }).confirmed_at);
+    return {
+      id: user.id,
+      email: user.email ?? undefined,
+      emailConfirmed: confirmed,
+      createdAt: user.created_at,
+    };
   } catch {
     return null;
   }
@@ -50,18 +83,27 @@ export async function getAuthenticatedUser(token: string): Promise<{ id: string;
  * Returns null if token is missing, invalid, or expired.
  */
 export async function getAuthenticatedUserId(token: string): Promise<string | null> {
-  const user = await getAuthenticatedUser(token);
+  const user = await getAuthenticatedUserDetailed(token);
   return user?.id ?? null;
 }
 
 /**
  * Require authentication for a request.
- * Returns userId if valid, or an error Response (401) if not.
+ * Returns userId if valid, or an error Response (401/403) if not.
  */
 export async function requireAuth(
   req: NextRequest,
   body?: { accessToken?: string }
 ): Promise<{ userId: string } | { error: Response }> {
+  if (isCookieAuthenticatedMutation(req) && !isTrustedSameOriginMutation(req)) {
+    return {
+      error: Response.json(
+        { error: "Cross-origin request rejected." },
+        { status: 403 }
+      ),
+    };
+  }
+
   const token = extractAuthToken(req, body);
   if (!token) {
     return {
@@ -72,7 +114,7 @@ export async function requireAuth(
     };
   }
 
-  const user = await getAuthenticatedUser(token);
+  const user = await getAuthenticatedUserDetailed(token);
   if (!user) {
     return {
       error: Response.json(
@@ -92,7 +134,16 @@ export async function requireAuth(
 export async function requireAuthWithEmail(
   req: NextRequest,
   body?: { accessToken?: string }
-): Promise<{ userId: string; email?: string } | { error: Response }> {
+): Promise<{ userId: string; email?: string; emailConfirmed?: boolean } | { error: Response }> {
+  if (isCookieAuthenticatedMutation(req) && !isTrustedSameOriginMutation(req)) {
+    return {
+      error: Response.json(
+        { error: "Cross-origin request rejected." },
+        { status: 403 }
+      ),
+    };
+  }
+
   const token = extractAuthToken(req, body);
   if (!token) {
     return {
@@ -103,7 +154,7 @@ export async function requireAuthWithEmail(
     };
   }
 
-  const user = await getAuthenticatedUser(token);
+  const user = await getAuthenticatedUserDetailed(token);
   if (!user) {
     return {
       error: Response.json(
@@ -113,7 +164,7 @@ export async function requireAuthWithEmail(
     };
   }
 
-  return { userId: user.id, email: user.email };
+  return { userId: user.id, email: user.email, emailConfirmed: user.emailConfirmed };
 }
 
 /**

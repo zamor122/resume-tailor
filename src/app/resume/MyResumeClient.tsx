@@ -41,15 +41,15 @@ export default function MyResumeClient() {
 
   const [settingDefault, setSettingDefault] = useState(false);
 
-  const accessToken = session?.access_token;
+  const accessToken = undefined;
 
   const loadWorkspace = useCallback(async () => {
-    if (!user || !accessToken) return;
+    if (!user) return;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/my-resume", {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (!res.ok) {
@@ -84,13 +84,13 @@ export default function MyResumeClient() {
     } finally {
       setLoading(false);
     }
-  }, [user, accessToken, selectedMasterId, selectedVersionId]);
+  }, [user, selectedMasterId, selectedVersionId]);
 
   useEffect(() => {
-    if (!authLoading && user && accessToken) {
+    if (!authLoading && user) {
       loadWorkspace();
     }
-  }, [authLoading, user, accessToken]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authLoading, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeMaster: MasterResumeView | null = useMemo(() => {
     if (!workspace || workspace.masterResumes.length === 0) return null;
@@ -137,7 +137,7 @@ export default function MyResumeClient() {
 
   const handleCreateMainResume = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accessToken) return;
+    if (!user) return;
     if (newContent.trim().length < 80) {
       setCreateErr("Please paste or upload your resume (at least 80 characters).");
       return;
@@ -147,9 +147,9 @@ export default function MyResumeClient() {
     try {
       const res = await fetch("/api/my-resume", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           title: newTitle.trim() || "My Main Resume",
@@ -180,15 +180,15 @@ export default function MyResumeClient() {
   };
 
   const handleSetAsDefault = async (masterId: string, versionId?: string) => {
-    if (!accessToken) return;
+    if (!user) return;
     setSettingDefault(true);
     setError(null);
     try {
       const res = await fetch(`/api/my-resume/${encodeURIComponent(masterId)}`, {
         method: "PATCH",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           isDefault: true,
@@ -207,13 +207,13 @@ export default function MyResumeClient() {
   };
 
   const handleDeleteMaster = async (masterId: string) => {
-    if (!accessToken) return;
+    if (!user) return;
     if (!window.confirm("Delete this Main Resume and all of its saved iterations?")) {
       return;
     }
     const res = await fetch(`/api/my-resume/${encodeURIComponent(masterId)}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${accessToken}` },
+      credentials: "same-origin",
     });
     if (res.ok) {
       setSelectedMasterId(null);
@@ -228,14 +228,14 @@ export default function MyResumeClient() {
     setAsDefault: boolean;
     sourceType?: "manual_edit" | "linkedin_sync";
   }) => {
-    if (!accessToken || !activeMaster) return;
+    if (!user || !activeMaster) return;
     const res = await fetch(
       `/api/my-resume/${encodeURIComponent(activeMaster.id)}/versions`,
       {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           content: params.content,

@@ -2,20 +2,45 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getAccessInfoServer, isWithinFreeResumeLimitServer } from "@/app/utils/accessManager";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
+import { getGuestTokenFromRequest } from "@/app/lib/authCookies";
 import {
-  sanitizeSuggestionsForLocked,
-  sanitizeSectionGroupsForLocked,
-  sanitizeContentMapForLocked,
-} from "@/app/utils/gatingSanitizer";
+  isGuestRunExpired,
+  isValidGuestToken,
+  verifyGuestTokenHash,
+} from "@/app/utils/guestToken";
+import { serializeResumeResult } from "@/app/utils/resultSerializer";
+import type { ResumeSuggestion } from "@/app/types/humanize";
+import type { ContentMapEntry } from "@/app/utils/resumeObfuscator";
 
-export const runtime = 'edge';
-export const preferredRegion = 'auto';
+export const runtime = "nodejs";
+export const preferredRegion = "auto";
 export const maxDuration = 30;
+
+function uniformNotFound() {
+  return NextResponse.json(
+    { error: "Resume not found", code: "NOT_FOUND" },
+    { status: 404 }
+  );
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { email, sessionId, resumeId, userId, accessToken } = body;
+    let body: Record<string, unknown>;
+    try {
+      body = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { error: "Malformed JSON request body", code: "INVALID_JSON" },
+        { status: 400 }
+      );
+    }
+
+    const email = typeof body.email === "string" ? body.email : undefined;
+    const sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
+    const resumeId = typeof body.resumeId === "string" ? body.resumeId : undefined;
+    const claimedUserId = typeof body.userId === "string" ? body.userId : undefined;
+    const accessToken = typeof body.accessToken === "string" ? body.accessToken : undefined;
+    const bodyGuestToken = typeof body.guestToken === "string" ? body.guestToken : undefined;
 
     if (!resumeId && !email) {
       return NextResponse.json(
@@ -24,22 +49,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // When userId is provided for access check, verify the caller is authenticated and matches
-    if (userId) {
+    // Resolve authenticated user (either explicit claimedUserId or HttpOnly cookie/Bearer session)
+    let authenticatedUserId: string | undefined;
+    if (claimedUserId) {
       const authResult = await requireAuth(req, { accessToken });
       if ("error" in authResult) return authResult.error;
-      const verifyResult = verifyUserIdMatch(authResult.userId, userId);
+      const verifyResult = verifyUserIdMatch(authResult.userId, claimedUserId);
       if ("error" in verifyResult) return verifyResult.error;
+      authenticatedUserId = authResult.userId;
+    } else if (
+      accessToken ||
+      req.headers.get("authorization") ||
+      req.cookies?.get?.("art_access_token")
+    ) {
+      const passiveAuth = await requireAuth(req, { accessToken });
+      if (!("error" in passiveAuth)) {
+        authenticatedUserId = passiveAuth.userId;
+      }
     }
 
+    const presentedGuestToken = getGuestTokenFromRequest(
+      req,
+      bodyGuestToken ?? sessionId
+    );
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resume: any = null;
 
-    // Try to find resume by resumeId first (most specific)
     if (resumeId) {
       const { data: resumeById, error: resumeError } = await supabaseAdmin
-        .from('resumes')
-        .select('*')
-        .eq('id', resumeId)
+        .from("resumes")
+        .select("*")
+        .eq("id", resumeId)
         .single();
 
       if (!resumeError && resumeById) {
@@ -47,153 +88,151 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // If not found by ID, try by email + sessionId (never by email alone)
-    if (!resume && email && sessionId) {
-      const { data: resumeByEmail, error: emailError } = await supabaseAdmin
-        .from('resumes')
-        .select('*')
-        .eq('customer_email', email)
-        .eq('session_id', sessionId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .single();
-
-      if (!emailError && resumeByEmail) {
-        resume = resumeByEmail;
-      }
-    }
-
     if (!resume) {
-      return NextResponse.json(
-        { error: "Resume not found" },
-        { status: 404 }
-      );
+      return uniformNotFound();
     }
 
-    // Anti-IDOR: Verify ownership for both registered-user and anonymous session resumes
+    // Uniform 404 ownership + TTL gate (ART-001, ART-025, ART-027, ART-033):
+    // Malformed UUID, missing row, foreign account row, invalid/legacy guest token, and expired
+    // guest runs all produce the identical 404 response.
     if (resume.user_id) {
-      if (!userId || userId !== resume.user_id) {
-        return NextResponse.json(
-          { error: "Access denied. You do not have permission to view this resume." },
-          { status: 403 }
-        );
+      if (!authenticatedUserId || authenticatedUserId !== resume.user_id) {
+        return uniformNotFound();
       }
-    } else if (resume.session_id) {
-      if (!sessionId || sessionId !== resume.session_id) {
-        return NextResponse.json(
-          { error: "Access denied. Valid session required to view this resume." },
-          { status: 403 }
-        );
+    } else {
+      if (
+        isGuestRunExpired({
+          userId: resume.user_id,
+          guestExpiresAt: resume.guest_expires_at,
+          createdAt: resume.created_at,
+        })
+      ) {
+        return uniformNotFound();
       }
-    } else if (!userId) {
-      return NextResponse.json(
-        { error: "Access denied. Authentication required to view this resume." },
-        { status: 403 }
-      );
+
+      if (resume.guest_token_hash) {
+        if (!verifyGuestTokenHash(presentedGuestToken, resume.guest_token_hash)) {
+          return uniformNotFound();
+        }
+      } else if (resume.session_id) {
+        // Legacy fallback strictly requires high-entropy non-timestamp session match
+        if (
+          !isValidGuestToken(presentedGuestToken) ||
+          presentedGuestToken !== resume.session_id
+        ) {
+          return uniformNotFound();
+        }
+      } else {
+        return uniformNotFound();
+      }
     }
 
-    // Verify access: paid access OR within first 3 free resumes (by created_at)
+    // Server-resolved entitlement check (only authenticated owners can unlock paid passes)
     let hasAccess = false;
     let accessInfo = null;
-
-    if (userId) {
-      accessInfo = await getAccessInfoServer(userId);
-      const paidAccess = accessInfo?.hasAccess || false;
-      const freeAccess = await isWithinFreeResumeLimitServer(resume.id, userId);
+    if (authenticatedUserId && resume.user_id === authenticatedUserId) {
+      accessInfo = await getAccessInfoServer(authenticatedUserId);
+      const paidAccess = Boolean(accessInfo?.hasAccess && !accessInfo.isExpired);
+      const freeAccess = await isWithinFreeResumeLimitServer(resume.id, authenticatedUserId);
       hasAccess = paidAccess || freeAccess;
     }
 
-    // If no access, return sanitized obfuscated content
-    if (!hasAccess) {
-      const ms = resume.match_score as { before?: number; after?: number; afterMetrics?: unknown; keywordGap?: { missingKeywords: string[]; foundInResume: string[] } } | null;
-      const rawSuggestions = resume.format_spec?.suggestions || resume.improvement_metrics?.suggestions || [];
-      const rawSectionGroups = resume.format_spec?.sectionGroups || resume.improvement_metrics?.sectionGroups || undefined;
+    const ms = resume.match_score as {
+      before?: number;
+      after?: number;
+      afterMetrics?: unknown;
+      keywordGap?: { missingKeywords: string[]; foundInResume: string[] };
+    } | null;
 
-      const safeSuggestions = sanitizeSuggestionsForLocked(rawSuggestions, resume.free_reveal);
-      const safeSectionGroups = sanitizeSectionGroupsForLocked(rawSectionGroups, safeSuggestions);
-      const safeContentMap = sanitizeContentMapForLocked(resume.content_map);
+    const rawSuggestions = (
+      resume.format_spec?.suggestions ||
+      resume.improvement_metrics?.suggestions ||
+      []
+    ) as ResumeSuggestion[];
+    const rawSectionGroups =
+      resume.format_spec?.sectionGroups ||
+      resume.improvement_metrics?.sectionGroups ||
+      undefined;
+    const rawResumeAST =
+      resume.format_spec?.resumeAST ||
+      resume.improvement_metrics?.resumeAST ||
+      undefined;
 
-      return NextResponse.json({
-        success: true,
-        originalResume: resume.original_content,
-        tailoredResume: resume.obfuscated_content, // Return obfuscated version
-        obfuscatedResume: resume.obfuscated_content,
-        contentMap: safeContentMap, // Strip realText from non-free reveal
-        jobDescription: resume.job_description,
-        jobTitle: resume.job_title ?? null,
-        beforeScore: typeof ms?.before === "number" ? ms.before : null,
-        matchScore: ms?.after ?? ms?.before ?? 0,
-        metrics: ms?.afterMetrics ?? undefined,
-        keywordGap: ms?.keywordGap ?? undefined,
-        suggestions: safeSuggestions, // Masked suggestedText
-        sectionGroups: safeSectionGroups, // Masked tailoredContent & suggestions
-        resumeAST: undefined, // Strip AST to prevent tree extraction
-        improvementMetrics: {
-          ...(resume.improvement_metrics || {}),
-          suggestions: safeSuggestions,
-        },
-        freeReveal: resume.free_reveal,
-        formatSpec: resume.format_spec
-          ? {
-              ...resume.format_spec,
-              suggestions: safeSuggestions,
-              sectionGroups: safeSectionGroups,
-              resumeAST: undefined,
-            }
-          : null,
-        resumeId: resume.id,
-        isUnlocked: false,
-        accessInfo: null,
-        appliedWithResume: resume.applied_with_resume ?? null,
-        feedbackComment: resume.feedback_comment ?? null,
-      });
-    }
+    const serialized = serializeResumeResult(
+      {
+        originalResume: resume.original_content || "",
+        tailoredResume: resume.tailored_content || "",
+        obfuscatedResume: resume.obfuscated_content || "",
+        contentMap: (resume.content_map as ContentMapEntry[] | null) ?? null,
+        suggestions: rawSuggestions,
+        sectionGroups: rawSectionGroups,
+        resumeAST: rawResumeAST,
+        freeReveal: resume.free_reveal ?? null,
+      },
+      hasAccess
+    );
 
-    // Return resume data with access info (unobfuscated since user has access)
-    const ms = resume.match_score as { before?: number; after?: number; afterMetrics?: unknown; keywordGap?: { missingKeywords: string[]; foundInResume: string[] } } | null;
-    const suggestions = resume.format_spec?.suggestions || resume.improvement_metrics?.suggestions || [];
-    const sectionGroups = resume.format_spec?.sectionGroups || resume.improvement_metrics?.sectionGroups || undefined;
-    const resumeAST = resume.format_spec?.resumeAST || resume.improvement_metrics?.resumeAST || undefined;
+    const safeFormatSpec = resume.format_spec
+      ? hasAccess
+        ? resume.format_spec
+        : {
+            ...resume.format_spec,
+            suggestions: serialized.suggestions,
+            sectionGroups: serialized.sectionGroups,
+            resumeAST: undefined,
+            tailoredContent: undefined,
+          }
+      : null;
+
     return NextResponse.json({
       success: true,
       originalResume: resume.original_content,
-      tailoredResume: resume.tailored_content, // Return unobfuscated version
-      obfuscatedResume: resume.obfuscated_content,
-      contentMap: resume.content_map,
+      tailoredResume: serialized.tailoredResume,
+      obfuscatedResume: serialized.obfuscatedResume,
+      segments: serialized.segments,
+      sampleBullets: serialized.sampleBullets,
+      contentMap: serialized.contentMap,
       jobDescription: resume.job_description,
       jobTitle: resume.job_title ?? null,
       beforeScore: typeof ms?.before === "number" ? ms.before : null,
       matchScore: ms?.after ?? ms?.before ?? 0,
       metrics: ms?.afterMetrics ?? undefined,
       keywordGap: ms?.keywordGap ?? undefined,
-      suggestions,
-      sectionGroups,
-      resumeAST,
-      improvementMetrics: resume.improvement_metrics,
-      freeReveal: resume.free_reveal,
-      formatSpec: resume.format_spec ?? null,
+      suggestions: serialized.suggestions,
+      sectionGroups: serialized.sectionGroups,
+      resumeAST: hasAccess ? rawResumeAST : undefined,
+      improvementMetrics: hasAccess
+        ? resume.improvement_metrics
+        : {
+            ...(resume.improvement_metrics || {}),
+            suggestions: serialized.suggestions,
+            sectionGroups: serialized.sectionGroups,
+            resumeAST: undefined,
+          },
+      freeReveal: serialized.freeReveal,
+      formatSpec: safeFormatSpec,
       resumeId: resume.id,
-      isUnlocked: true,
-      accessInfo: accessInfo ? {
-        tier: accessInfo.tier,
-        tierLabel: accessInfo.tierLabel,
-        expiresAt: accessInfo.expiresAt?.toISOString() || null,
-        remainingTime: accessInfo.remainingTime,
-        isExpired: accessInfo.isExpired,
-      } : null,
+      isUnlocked: hasAccess,
+      isGuestRun: !resume.user_id,
+      guestExpiresAt: resume.guest_expires_at ?? null,
+      accessInfo:
+        hasAccess && accessInfo
+          ? {
+              tier: accessInfo.tier,
+              tierLabel: accessInfo.tierLabel,
+              expiresAt: accessInfo.expiresAt?.toISOString() || null,
+              remainingTime: accessInfo.remainingTime,
+              isExpired: accessInfo.isExpired,
+            }
+          : null,
       appliedWithResume: resume.applied_with_resume ?? null,
       feedbackComment: resume.feedback_comment ?? null,
     });
-
   } catch (error) {
     console.error("Error in resume retrieve API:", error);
     return NextResponse.json(
-      {
-        error: "Failed to retrieve resume",
-        message: error instanceof Error ? error.message : "Unknown error"
-      },
+      { error: "Failed to retrieve resume", code: "INTERNAL_ERROR" },
       { status: 500 }
     );
   }
 }
-

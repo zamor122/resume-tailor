@@ -41,15 +41,16 @@ async function safeJson(res: Response): Promise<any> {
 export async function fetchResumeById(
   resumeId: string,
   userId: string | undefined,
-  accessToken: string | undefined
+  accessToken?: string
 ): Promise<ResumeRetrieveResponse> {
   const res = await fetch("/api/resume/retrieve", {
     method: "POST",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       resumeId,
       userId: userId ?? undefined,
-      accessToken: accessToken ?? undefined,
+      ...(accessToken ? { accessToken } : {}),
     }),
   });
   const json = await safeJson(res);
@@ -91,15 +92,18 @@ export interface ResumeVersionsResponse {
   versions: ResumeVersionItem[];
 }
 
-/** GET /api/resume/[id]/versions. Call when resumeId, userId, and accessToken are available. */
+/** GET /api/resume/[id]/versions. Call when resumeId and userId are available. */
 export async function fetchResumeVersions(
   resumeId: string,
   userId: string,
-  accessToken: string
+  accessToken?: string
 ): Promise<ResumeVersionsResponse> {
   const url = `/api/resume/${encodeURIComponent(resumeId)}/versions?userId=${encodeURIComponent(userId)}`;
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    credentials: "same-origin",
+    headers,
   });
   const json = await safeJson(res);
   if (!res.ok) {
@@ -119,16 +123,19 @@ export interface ResumeListResponse {
   limit?: number;
 }
 
-/** GET /api/resume/list. Call only when userId and accessToken are available. */
+/** GET /api/resume/list. Call only when userId is available. */
 export async function fetchResumeList(
   userId: string,
   page: number,
   limit: number,
-  accessToken: string
+  accessToken?: string
 ): Promise<ResumeListResponse> {
   const url = `/api/resume/list?userId=${encodeURIComponent(userId)}&page=${page}&limit=${limit}`;
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    credentials: "same-origin",
+    headers,
   });
   const json = await safeJson(res);
   if (!res.ok) {

@@ -33,36 +33,11 @@ export default function AuthGate({
     setShowAuthModal(true);
   };
 
-  // Link resume when user becomes available
+  // Note (ART-025 / ART-002): Do NOT silently link anonymous session results on mount.
+  // Guest runs are claimed only via explicit user action ("Save this result").
   useEffect(() => {
-    const linkResume = async () => {
-      if (user && session?.access_token && (sessionId || resumeId)) {
-        setIsLinking(true);
-        try {
-          const response = await fetch("/api/resume/link", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sessionId,
-              resumeId,
-              userId: user.id,
-              accessToken: session?.access_token,
-            }),
-          });
-
-          if (!response.ok) {
-            console.error("Failed to link resume to user");
-          }
-        } catch (error) {
-          console.error("Error linking resume:", error);
-        } finally {
-          setIsLinking(false);
-        }
-      }
-    };
-
-    linkResume();
-  }, [user, session?.access_token, sessionId, resumeId]);
+    setIsLinking(false);
+  }, [user, sessionId, resumeId]);
 
   const handleAuthSuccess = () => {
     setShowAuthModal(false);
