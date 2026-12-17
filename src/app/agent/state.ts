@@ -78,6 +78,9 @@ export interface ResumeSuggestion {
   addedMissingKeywords?: string[];
   /** Candidate reaction capturing whether the keyword addition/change was helpful */
   reaction?: "helpful" | "not_helpful";
+  isLocked?: boolean;
+  isFreeReveal?: boolean;
+  isFreeSample?: boolean;
 }
 
 export type SectionGroupType = "experience" | "skills" | "summary" | "other";

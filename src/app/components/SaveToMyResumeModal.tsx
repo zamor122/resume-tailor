@@ -60,12 +60,12 @@ export default function SaveToMyResumeModal({
   } | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !user || !session?.access_token) return;
+    if (!isOpen || !user) return;
     setSavedSuccess(null);
     setError(null);
     setLoadingMasters(true);
     fetch("/api/my-resume", {
-      headers: { Authorization: `Bearer ${session.access_token}` },
+      credentials: "same-origin",
     })
       .then((r) => r.json())
       .then((data) => {
@@ -84,13 +84,13 @@ export default function SaveToMyResumeModal({
         setMode("create");
       })
       .finally(() => setLoadingMasters(false));
-  }, [isOpen, user, session?.access_token]);
+  }, [isOpen, user]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session?.access_token) {
+    if (!user) {
       setError("Please sign in to save to My Resume.");
       return;
     }
@@ -107,9 +107,9 @@ export default function SaveToMyResumeModal({
           `/api/my-resume/${encodeURIComponent(selectedMasterId)}/versions`,
           {
             method: "POST",
+            credentials: "same-origin",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${session.access_token}`,
             },
             body: JSON.stringify({
               content,
@@ -136,9 +136,9 @@ export default function SaveToMyResumeModal({
       } else {
         const res = await fetch("/api/my-resume", {
           method: "POST",
+          credentials: "same-origin",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({
             title: newTitle.trim() || "My Main Resume",

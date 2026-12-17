@@ -21,6 +21,8 @@ export interface ModelOptions {
   frequencyPenalty?: number;
   presencePenalty?: number;
   stream?: boolean;
+  /** Optional deterministic RNG seed when provider supports seeded decoding (ART-007 / ART-041). */
+  seed?: number;
   /** Gemini 2.5 reasoning budget. 0 disables thinking (see GeminiProvider). */
   thinkingBudget?: number;
 }

@@ -1,36 +1,46 @@
+import { timingSafeEqualString } from "@/app/utils/timingSafe";
+
 /**
- * Client IP extraction with an explicit TRUST ORDER.
+ * Client IP extraction with strict edge-trust boundaries (ART-062).
  *
- * Only headers that the edge/proxy sets are trustworthy:
- *   cf-connecting-ip — Cloudflare sets this to the true client; not client-forwardable.
- *   x-real-ip        — Vercel's edge sets this to the true client.
- *   x-forwarded-for  — is APPENDED to, so its LEFTMOST value is whatever the client sent.
+ * ONLY headers overwritten by our trusted edge proxy (Cloudflare / Vercel) are read:
+ *   1. `cf-connecting-ip` (when optional CLOUDFLARE_ORIGIN_SECRET matches if configured)
+ *   2. `x-vercel-forwarded-for` (set by Vercel's edge router)
+ *   3. `x-real-ip` (set by Vercel / reverse proxy)
  *
- * The previous implementation returned XFF[0], so any caller could forge their identity
- * with one header and bypass every per-IP limit (and the anonymous free-preview cap).
- *
- * Deliberately dependency-free (reads headers only) so Edge middleware can import it
- * without pulling in the analytics/tracker modules that live alongside apiRateLimiter.
+ * Client-supplied `x-forwarded-for` and `forwarded` headers are NEVER trusted or parsed,
+ * so sending `X-Forwarded-For: 203.0.113.77` (single or chained) cannot spoof IP identity
+ * or reset anonymous/rate limits.
  */
 
 type HeaderCarrier = { headers: { get(name: string): string | null } };
 
+function normalizeSingleIp(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return null;
+  // Reject comma-separated spoofed chains in single-IP headers
+  if (trimmed.includes(",")) return null;
+  // Basic IPv4 / IPv6 character sanity check
+  if (!/^[0-9a-fA-F:.]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+
 export function extractIPAddress(req: HeaderCarrier): string {
-  const cfIP = req.headers.get("cf-connecting-ip");
-  if (cfIP) return cfIP.trim();
+  const cfSecretExpected = process.env.CLOUDFLARE_ORIGIN_SECRET?.trim();
+  const cfSecretActual = req.headers.get("x-cf-origin-secret");
+  const cloudflareTrusted = !cfSecretExpected || timingSafeEqualString(cfSecretActual, cfSecretExpected);
 
-  const realIP = req.headers.get("x-real-ip");
-  if (realIP) return realIP.trim();
-
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const ips = forwardedFor
-      .split(",")
-      .map((ip) => ip.trim())
-      .filter(Boolean);
-    // Rightmost = appended by the closest trusted proxy (the real client).
-    return ips[ips.length - 1] || "unknown";
+  if (cloudflareTrusted) {
+    const cfIP = normalizeSingleIp(req.headers.get("cf-connecting-ip"));
+    if (cfIP) return cfIP;
   }
+
+  const vercelIP = normalizeSingleIp(req.headers.get("x-vercel-forwarded-for"));
+  if (vercelIP) return vercelIP;
+
+  const realIP = normalizeSingleIp(req.headers.get("x-real-ip"));
+  if (realIP) return realIP;
 
   return "unknown";
 }

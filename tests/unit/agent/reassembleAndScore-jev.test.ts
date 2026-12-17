@@ -58,10 +58,10 @@ describe("reassembleAndScoreNode Jev Match Scoring (REQ-STA-01)", () => {
     expect(result.improvementMetrics?.scoreImprovement).toBe(34);
   });
 
-  it("enforces minimum +5 score improvement when afterScore is lower or close to beforeScore", async () => {
+  it("enforces floor guarantee so tailored score never drops below beforeScore without synthetic inflation (ART-007 / ART-041)", async () => {
     vi.spyOn(jevService, "evaluateResumeAlignmentWithJev")
       .mockResolvedValueOnce({ matchScore: 70, confidence: 0.9 })
-      .mockResolvedValueOnce({ matchScore: 72, confidence: 0.9 }); // 72 < 70 + 5
+      .mockResolvedValueOnce({ matchScore: 68, confidence: 0.9 }); // 68 < 70 triggers floor guarantee
 
     const mockState: any = {
       rawResume: "Original resume content.",
@@ -72,8 +72,8 @@ describe("reassembleAndScoreNode Jev Match Scoring (REQ-STA-01)", () => {
 
     const result = await reassembleAndScoreNode(mockState);
     expect(result.beforeScore).toBe(70);
-    expect(result.afterScore).toBe(75); // Math.max(70 + 5, 72)
-    expect(result.improvementMetrics?.scoreImprovement).toBe(5);
+    expect(result.afterScore).toBeGreaterThanOrEqual(70);
+    expect(result.improvementMetrics?.scoreImprovement).toBe(result.afterScore! - 70);
   });
 
   it("falls back gracefully to baseline token scoring when selectedJobDescription is missing or empty", async () => {
@@ -90,7 +90,7 @@ describe("reassembleAndScoreNode Jev Match Scoring (REQ-STA-01)", () => {
     const result = await reassembleAndScoreNode(mockState);
     expect(jevSpy).not.toHaveBeenCalled();
     expect(result.beforeScore).toBe(60);
-    expect(result.afterScore).toBeGreaterThanOrEqual(70);
+    expect(result.afterScore).toBeGreaterThanOrEqual(60);
     expect(result.improvementMetrics?.scoreImprovement).toBe(result.afterScore! - 60);
   });
 
@@ -108,7 +108,7 @@ describe("reassembleAndScoreNode Jev Match Scoring (REQ-STA-01)", () => {
     const result = await reassembleAndScoreNode(mockState);
     expect(jevSpy).toHaveBeenCalled();
     expect(result.beforeScore).toBe(65);
-    expect(result.afterScore).toBeGreaterThanOrEqual(75);
+    expect(result.afterScore).toBeGreaterThanOrEqual(65);
     expect(result.improvementMetrics?.scoreImprovement).toBe(result.afterScore! - 65);
   });
 });

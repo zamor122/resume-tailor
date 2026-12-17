@@ -247,7 +247,7 @@ SELECTED ACCOMPLISHMENTS & PATENTS
 
 CORE EXPERIENCE
 VP of Engineering | TechCorp Systems | 2021 - Present
-- Spearheaded delivery of cloud microservices platform.
+- Spearheaded delivery of cloud microservices platform (Kubernetes, 99.99% SLA).
 - Managed $12M annual R&D budget.
 
 Director of Architecture | NextGen Data | 2017 - 2021
@@ -275,7 +275,7 @@ HONORS & BOARD ROLES
         {
           id: "sug-job-0-b0",
           section: "TechCorp Systems",
-          originalText: "- Spearheaded delivery of cloud microservices platform.",
+          originalText: "- Spearheaded delivery of cloud microservices platform (Kubernetes, 99.99% SLA).",
           suggestedText: "- Spearheaded delivery of cloud microservices platform leveraging Kubernetes and event streaming, driving 99.99% SLA.",
           reason: "Injected Kubernetes and quantifiable SLA metric",
           keywords: ["Kubernetes"],

@@ -5,6 +5,7 @@ import {
 } from "@/app/config/domainTaxonomy";
 
 export type ComfortLevel = "everyday" | "automator";
+export type ToolTier = "consumer" | "enterprise";
 
 export interface AiToolEntry {
   id: string;
@@ -14,6 +15,8 @@ export interface AiToolEntry {
   subRoles: string[];
   isIndustryStandard: boolean;
   comfortTier: ComfortLevel;
+  toolTier?: ToolTier;
+  aliases?: string[];
   complianceBadges: string[];
   introducedYear: number;
   shortDescription: string;
@@ -23,6 +26,78 @@ export interface AiToolEntry {
 }
 
 export const AI_TOOL_REGISTRY: AiToolEntry[] = [
+  // =========================================================================
+  // UNIVERSAL CONSUMER AI TOOLS (Distinct from Enterprise Tiers — ART-014)
+  // =========================================================================
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    vendor: "OpenAI",
+    category: "general_business",
+    subRoles: ["writing", "drafting", "scheduling", "research", "analysis", "retail", "coordinator", "specialist"],
+    isIndustryStandard: false,
+    comfortTier: "everyday",
+    toolTier: "consumer",
+    aliases: ["chatgpt", "chat gpt", "openai chatgpt"],
+    complianceBadges: ["Consumer Tier", "General Productivity"],
+    introducedYear: 2022,
+    shortDescription:
+      "Conversational AI assistant for drafting clear emails, checklists, summaries, and brainstorming everyday workflows.",
+    workflowUseCases: [
+      "Drafting clear internal memos, SOP checklists, and routine outreach",
+      "Summarizing lengthy notes into concise action items for review",
+    ],
+    examplePhrasing:
+      "Used ChatGPT to draft recurring team checklists, standardize routine email templates, and summarize operational notes for review.",
+    interviewTalkingPoint:
+      "I use ChatGPT as a practical drafting assistant for routine checklists and written summaries, always reviewing facts and details myself before sharing externally.",
+  },
+  {
+    id: "claude-consumer",
+    name: "Claude",
+    vendor: "Anthropic",
+    category: "general_business",
+    subRoles: ["writing", "synthesis", "analysis", "coordinator", "specialist", "communications"],
+    isIndustryStandard: false,
+    comfortTier: "everyday",
+    toolTier: "consumer",
+    aliases: ["claude"],
+    complianceBadges: ["Consumer Tier", "Long-Form Drafting"],
+    introducedYear: 2023,
+    shortDescription:
+      "AI writing and synthesis assistant well-suited for editing structured briefs, SOP outlines, and tone-consistent correspondence.",
+    workflowUseCases: [
+      "Refining structured memos, briefs, and plain-English guides",
+      "Organizing unformatted meeting notes into clear task outlines",
+    ],
+    examplePhrasing:
+      "Used Claude to structure internal SOP drafts, synthesize meeting notes into clear next steps, and refine stakeholder communications.",
+    interviewTalkingPoint:
+      "I use Claude for editing long-form drafts and organizing messy notes into clean briefs while keeping full ownership of final accuracy.",
+  },
+  {
+    id: "gemini-consumer",
+    name: "Google Gemini",
+    vendor: "Google",
+    category: "general_business",
+    subRoles: ["docs", "gmail", "sheets", "research", "coordinator", "specialist"],
+    isIndustryStandard: false,
+    comfortTier: "everyday",
+    toolTier: "consumer",
+    aliases: ["google gemini", "gemini"],
+    complianceBadges: ["Consumer Tier", "Google Workspace"],
+    introducedYear: 2023,
+    shortDescription:
+      "Google AI assistant helpful for summarizing documents, brainstorming spreadsheet formulas, and organizing Workspace notes.",
+    workflowUseCases: [
+      "Summarizing document threads and structuring spreadsheet formula ideas",
+      "Drafting concise updates in Google Docs and Sheets workflows",
+    ],
+    examplePhrasing:
+      "Used Google Gemini to organize reference notes, draft structured outlines, and speed up routine spreadsheet formula lookup.",
+    interviewTalkingPoint:
+      "I use Google Gemini alongside Docs and Sheets to organize notes faster and prototype spreadsheet formulas before verifying them against live numbers.",
+  },
   // =========================================================================
   // HEALTHCARE (Physicians, Nurses, Allied Health, Clinical Ops)
   // =========================================================================
@@ -552,8 +627,54 @@ export const AI_TOOL_REGISTRY: AiToolEntry[] = [
   },
 
   // =========================================================================
-  // OPERATIONS & LOGISTICS
+  // OPERATIONS & LOGISTICS & RETAIL MANAGEMENT
   // =========================================================================
+  {
+    id: "shopify-magic-retail",
+    name: "Shopify Magic / POS Sales Insights",
+    vendor: "Shopify / Retail Ops",
+    category: "operations_logistics",
+    subRoles: ["retail", "store manager", "assistant manager", "merchandising", "pos", "shrink", "floor", "cashier", "associate"],
+    isIndustryStandard: true,
+    comfortTier: "everyday",
+    toolTier: "consumer",
+    aliases: ["shopify magic", "pos insights"],
+    complianceBadges: ["Retail Store Ops", "Merchandising"],
+    introducedYear: 2023,
+    shortDescription:
+      "Retail store operations AI for merchandising copy, shift-level demand forecasting, and daily POS sell-through summaries.",
+    workflowUseCases: [
+      "Reviewing daily POS sell-through and peak-hour staffing patterns",
+      "Drafting clear product promos, signage highlights, and floor merchandising briefs",
+    ],
+    examplePhrasing:
+      "Applied retail POS insights and Shopify Magic tools to align weekend staffing schedules with peak traffic and draft clear promotional merchandising notes.",
+    interviewTalkingPoint:
+      "In retail operations, I pair daily POS demand trends with concise team floor briefs so seasonal shifts run smoothly and inventory stays accurate.",
+  },
+  {
+    id: "square-pos-insights",
+    name: "Square AI / Retail Demand Forecasting",
+    vendor: "Block / Square",
+    category: "operations_logistics",
+    subRoles: ["retail", "store", "boutique", "merchandising", "inventory", "shift", "manager", "customer"],
+    isIndustryStandard: true,
+    comfortTier: "everyday",
+    toolTier: "consumer",
+    aliases: ["square ai", "square pos"],
+    complianceBadges: ["POS Forecasting", "Inventory Prep"],
+    introducedYear: 2023,
+    shortDescription:
+      "Point-of-sale forecasting and item-description tools that spot low-stock SKU trends and seasonal reorder timing.",
+    workflowUseCases: [
+      "Spotting fast-moving SKU reorder triggers ahead of weekend foot traffic",
+      "Standardizing seasonal markdown and floor reset checklists",
+    ],
+    examplePhrasing:
+      "Used POS demand summaries to flag fast-moving SKU reorders ahead of weekend foot traffic and streamline floor reset checklists.",
+    interviewTalkingPoint:
+      "Retail POS forecasting highlights which SKUs turn fastest before peak weekends, helping managers plan reorders and floor resets proactively.",
+  },
   {
     id: "power-automate-copilot",
     name: "Microsoft Power Automate & Copilot",
@@ -873,12 +994,71 @@ export function detectFutureproofIndustry(resumeText: string): IndustryCategory 
     return "legal_compliance";
   }
 
+  // Separate Retail Store / Operations managers distinctly from Office Admin (ART-019)
+  const hasRetailOrOpsSignals =
+    /\b(retail|store manager|assistant manager|merchandising|pos|point of sale|shrink|floor associate|warehouse|inventory|forklift|fulfillment|logistics)\b/.test(
+      lower
+    );
+  if (hasRetailOrOpsSignals && !hasAdminSignals && !hasSoftwareRoleSignals) {
+    return "operations_logistics";
+  }
+
   return detectIndustryCategory("", resumeText);
 }
 
+const NEGATION_PREFIX_RE =
+  /(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai)\s+[^.!?\n]{0,40}$/i;
+
 /**
- * Score and return 4-6 curated, real industry-standard AI tools matched to the user's
- * detected industry, resume text (sub-role keywords), and comfort tier.
+ * Extract AI tools the candidate ALREADY named in their resume verbatim (ART-014).
+ * Ignores negated phrases ("never used ChatGPT") and never upgrades consumer tools to enterprise variants.
+ */
+export function extractMentionedToolsFromResume(resumeText: string): Array<{
+  id: string;
+  name: string;
+  tier: ToolTier;
+  matchedText: string;
+}> {
+  const text = resumeText || "";
+  const lower = text.toLowerCase();
+  const found: Array<{ id: string; name: string; tier: ToolTier; matchedText: string }> = [];
+  const seenIds = new Set<string>();
+
+  for (const tool of AI_TOOL_REGISTRY) {
+    const aliases = tool.aliases?.length ? tool.aliases : [tool.name.toLowerCase()];
+    for (const alias of aliases) {
+      const escaped = alias.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      // Ensure "Claude" doesn't match "Claude Enterprise" (separate canonical tiers!)
+      const extraBoundary =
+        tool.id === "claude-consumer" ? "(?!\\s+enterprise)" : "";
+      const re = new RegExp(`\\b${escaped}${extraBoundary}\\b`, "ig");
+      const m = re.exec(lower);
+      if (m) {
+        const before = lower.slice(Math.max(0, m.index - 50), m.index);
+        if (NEGATION_PREFIX_RE.test(before)) {
+          continue;
+        }
+        if (!seenIds.has(tool.id)) {
+          seenIds.add(tool.id);
+          found.push({
+            id: tool.id,
+            name: tool.name,
+            tier: tool.toolTier || (tool.comfortTier === "automator" ? "enterprise" : "consumer"),
+            matchedText: text.slice(m.index, m.index + m[0].length),
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  return found;
+}
+
+/**
+ * Score and return curated AI tools matched to the user's detected industry and role.
+ * ART-013: NEVER pre-selects any tool at any comfort level (every tool starts un-attested).
+ * ART-019: Distinguishes consumer vs enterprise plausibility and matches role domain accurately.
  */
 export function getRecommendedToolsForResume(params: {
   resumeText: string;
@@ -888,76 +1068,112 @@ export function getRecommendedToolsForResume(params: {
 }): {
   industry: IndustryCategory;
   industryDisplayName: string;
-  tools: Array<AiToolEntry & { preselected: boolean }>;
+  mentionedTools: Array<{ id: string; name: string; tier: ToolTier; matchedText: string }>;
+  tools: Array<AiToolEntry & { preselected: boolean; mentionedInResume: boolean; tier: ToolTier }>;
 } {
   const { resumeText, comfortLevel = "everyday", limit = 6 } = params;
   const industry = params.industry ?? detectFutureproofIndustry(resumeText);
   const taxonomy = getDomainTaxonomy(industry);
   const lowerResume = resumeText.toLowerCase();
+  const mentionedTools = extractMentionedToolsFromResume(resumeText);
+  const mentionedIds = new Set(mentionedTools.map((m) => m.id));
 
   // Primary pool: tools in the detected industry
   const primaryPool = AI_TOOL_REGISTRY.filter((t) => t.category === industry);
 
-  // Secondary fallback pool: universal general_business productivity tools (e.g., M365 Copilot, Claude Enterprise)
-  // if the industry pool has fewer than 4 tools.
+  // Consumer tools or universal helpers only as fallback when primary pool < 4
   const secondaryPool =
     industry === "general_business"
       ? []
       : AI_TOOL_REGISTRY.filter(
           (t) =>
             t.category === "general_business" &&
-            (t.id === "microsoft-365-copilot" ||
-              t.id === "claude-enterprise-cowork" ||
-              t.id === "zapier-ai-automation")
+            (mentionedIds.has(t.id) ||
+              t.id === "chatgpt" ||
+              t.id === "claude-consumer" ||
+              t.id === "gemini-consumer")
         );
 
   const scoreTool = (tool: AiToolEntry, isPrimary: boolean): number => {
-    let score = isPrimary ? 100 : 20;
-    if (tool.isIndustryStandard) score += 25;
-    if (tool.comfortTier === comfortLevel) score += 15;
+    let score = isPrimary ? 100 : 25;
+    if (mentionedIds.has(tool.id)) score += 150;
+    if (tool.isIndustryStandard) score += 20;
+    const effectiveTier: ToolTier =
+      tool.toolTier || (tool.comfortTier === "automator" ? "enterprise" : "consumer");
+    if (comfortLevel === "everyday" && effectiveTier === "enterprise" && !tool.isIndustryStandard) {
+      score -= 35;
+    }
+    if (tool.comfortTier === comfortLevel) score += 12;
 
-    // Sub-role keyword hits from resume text
     let subRoleHits = 0;
     for (const sr of tool.subRoles) {
       if (lowerResume.includes(sr.toLowerCase())) {
         subRoleHits += 1;
       }
     }
-    score += Math.min(subRoleHits, 3) * 18;
+    score += Math.min(subRoleHits, 3) * 20;
     return score;
   };
 
-  const combined = [
-    ...primaryPool.map((tool) => ({ tool, score: scoreTool(tool, true) })),
-    ...secondaryPool.map((tool) => ({ tool, score: scoreTool(tool, false) })),
-  ].sort((a, b) => b.score - a.score);
+  const seenToolIds = new Set<string>();
+  const combined = [...primaryPool.map((t) => ({ tool: t, p: true })), ...secondaryPool.map((t) => ({ tool: t, p: false }))]
+    .filter(({ tool }) => {
+      if (seenToolIds.has(tool.id)) return false;
+      seenToolIds.add(tool.id);
+      return true;
+    })
+    .map(({ tool, p }) => ({ tool, score: scoreTool(tool, p) }))
+    .sort((a, b) => b.score - a.score);
 
   const topTools = combined.slice(0, limit).map((item) => item.tool);
 
-  // Pre-select the top 2 industry-standard tools (or top 2 overall if fewer standards exist)
-  let preselectedCount = 0;
-  const tools = topTools.map((tool) => {
-    const shouldPreselect =
-      preselectedCount < 2 &&
-      (tool.isIndustryStandard || topTools.indexOf(tool) < 2);
-    if (shouldPreselect) preselectedCount += 1;
-    return {
-      ...tool,
-      preselected: shouldPreselect,
-    };
-  });
+  // ART-013: ZERO preselected tools at every comfort level
+  const tools = topTools.map((tool) => ({
+    ...tool,
+    preselected: false,
+    mentionedInResume: mentionedIds.has(tool.id),
+    tier:
+      tool.toolTier ||
+      ((tool.comfortTier === "automator" ||
+      /enterprise|copilot|harvey|dax|abridge|gong|salesforce/i.test(tool.name)
+        ? "enterprise"
+        : "consumer") as ToolTier),
+  }));
 
   return {
     industry,
     industryDisplayName: taxonomy.displayName,
+    mentionedTools,
     tools,
   };
 }
 
 /**
- * Resolve a list of tool IDs strictly against the verified AI_TOOL_REGISTRY.
- * If `useIndustryStandards` is true or no valid IDs are provided, auto-selects
- * the top 2-3 industry-standard tools for the user's resume & industry.
+ * Validate tool IDs strictly against AI_TOOL_REGISTRY (ART-066):
+ * Rejects unknown IDs explicitly instead of silently swapping defaults.
+ */
+export function validateCatalogToolIds(toolIds: string[]): {
+  validTools: AiToolEntry[];
+  unknownToolIds: string[];
+} {
+  const byId = new Map(AI_TOOL_REGISTRY.map((t) => [t.id, t]));
+  const validTools: AiToolEntry[] = [];
+  const unknownToolIds: string[] = [];
+
+  for (const rawId of toolIds) {
+    const found = byId.get(rawId);
+    if (found) {
+      validTools.push(found);
+    } else {
+      unknownToolIds.push(rawId);
+    }
+  }
+  return { validTools, unknownToolIds };
+}
+
+/**
+ * Resolve verified tools from attested IDs. Unknown IDs throw/return error info unless empty
+ * when legacy callers explicitly pass `useIndustryStandards: true` without explicit IDs.
  */
 export function resolveVerifiedTools(params: {
   resumeText: string;
@@ -969,6 +1185,7 @@ export function resolveVerifiedTools(params: {
   industry: IndustryCategory;
   industryDisplayName: string;
   tools: AiToolEntry[];
+  unknownToolIds?: string[];
 } {
   const {
     resumeText,
@@ -985,31 +1202,38 @@ export function resolveVerifiedTools(params: {
     limit: 6,
   });
 
-  if (!useIndustryStandards && selectedToolIds.length > 0) {
-    const byId = new Map(AI_TOOL_REGISTRY.map((t) => [t.id, t]));
-    const verified = selectedToolIds
-      .map((id) => byId.get(id))
-      .filter((t): t is AiToolEntry => Boolean(t))
-      .slice(0, 5);
-
-    if (verified.length > 0) {
+  if (selectedToolIds.length > 0) {
+    const { validTools, unknownToolIds } = validateCatalogToolIds(selectedToolIds);
+    if (unknownToolIds.length > 0) {
       return {
         industry: recommended.industry,
         industryDisplayName: recommended.industryDisplayName,
-        tools: verified,
+        tools: validTools,
+        unknownToolIds,
       };
     }
+    return {
+      industry: recommended.industry,
+      industryDisplayName: recommended.industryDisplayName,
+      tools: validTools.slice(0, 6),
+    };
   }
 
-  // "Unsure? Pick Industry Standards" fallback: top 2-3 preselected industry-standard tools
-  const standardTools = recommended.tools
-    .filter((t) => t.preselected || t.isIndustryStandard)
-    .slice(0, 3)
-    .map(({ preselected: _p, ...tool }) => tool);
+  if (useIndustryStandards) {
+    const standards = recommended.tools
+      .filter((t) => t.isIndustryStandard)
+      .slice(0, 3)
+      .map(({ preselected: _p, mentionedInResume: _m, tier: _tier, ...tool }) => tool);
+    return {
+      industry: recommended.industry,
+      industryDisplayName: recommended.industryDisplayName,
+      tools: standards.length > 0 ? standards : recommended.tools.slice(0, 2),
+    };
+  }
 
   return {
     industry: recommended.industry,
     industryDisplayName: recommended.industryDisplayName,
-    tools: standardTools.length > 0 ? standardTools : recommended.tools.slice(0, 2),
+    tools: [],
   };
 }

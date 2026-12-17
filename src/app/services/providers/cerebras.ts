@@ -144,6 +144,9 @@ export class CerebrasProvider implements AIProvider {
       if (options?.topP !== undefined) {
         requestPayload.top_p = options.topP;
       }
+      if (options?.seed !== undefined) {
+        requestPayload.seed = options.seed;
+      }
       if (options?.frequencyPenalty !== undefined) {
         requestPayload.frequency_penalty = options.frequencyPenalty;
       }

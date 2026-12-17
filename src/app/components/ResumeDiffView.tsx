@@ -101,7 +101,7 @@ export default function ResumeDiffView({
   );
 
   const paneClass =
-    "resume-diff overflow-auto rounded-xl border-2 border-[#1C2028] bg-white p-5 text-xs sm:text-sm font-mono whitespace-pre-wrap break-words text-[#1C2028] shadow-[3px_3px_0px_#1C2028] leading-relaxed [&_ins]:bg-[#D1FAE5] [&_ins]:text-[#065F46] [&_ins]:font-bold [&_ins]:no-underline [&_del]:bg-[#FEE2E2] [&_del]:text-[#991B1B] [&_del]:line-through";
+    "resume-diff overflow-auto rounded-xl border-2 border-[#1C2028] bg-white p-4 sm:p-5 text-xs sm:text-sm font-mono whitespace-pre-wrap break-words text-[#1C2028] shadow-[3px_3px_0px_#1C2028] leading-relaxed [&_ins]:bg-[#D1FAE5] [&_ins]:text-[#065F46] [&_ins]:font-bold [&_ins]:no-underline [&_ins]:px-1 [&_ins]:rounded-xs [&_ins]:before:content-['+_'] [&_del]:bg-[#FEE2E2] [&_del]:text-[#991B1B] [&_del]:line-through [&_del]:px-1 [&_del]:rounded-xs [&_del]:before:content-['-_']";
 
   if (layout === "side-by-side") {
     return (

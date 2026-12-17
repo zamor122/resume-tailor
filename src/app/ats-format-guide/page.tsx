@@ -1,0 +1,61 @@
+import React from "react";
+import Link from "next/link";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "ATS Resume Format Guide (2026) | AI Resume Tailor",
+  description:
+    "Learn exact ATS parsing rules: single-column layouts, reverse-chronological date formats, selectable PDF vs DOCX, and grounded keyword placement.",
+  alternates: { canonical: "https://airesumetailor.com/ats-format-guide" },
+};
+
+export default function AtsFormatGuidePage() {
+  return (
+    <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-12 px-4">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="neo-box bg-white border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 sm:p-8 space-y-3">
+          <span className="neo-tag bg-[#1C2028] text-white text-xs px-2.5 py-0.5 font-mono font-bold uppercase">
+            ATS FORMAT SPECIFICATION
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold font-mono text-[#1C2028]">
+            How Applicant Tracking Systems Actually Parse Your Resume
+          </h1>
+          <p className="text-sm sm:text-base font-sans text-[#374151] leading-relaxed">
+            Modern enterprise ATS platforms (Workday, Greenhouse, Lever, iCIMS, Taleo) extract plain text top-to-bottom before ranking relevance. Follow these proven formatting rules so zero achievements get scrambled or dropped.
+          </p>
+        </div>
+
+        <article className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 sm:p-8 space-y-5 text-sm sm:text-base font-sans text-[#374151] leading-relaxed">
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">1. Single-Column Hierarchy Beats Sidebars</h2>
+            <p>Multi-column tables and floating text boxes often merge left-column skills straight into right-column job dates. Stick to a clean vertical flow: Header → Summary → Work Experience → Skills → Education &amp; Certifications.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">2. Keep Contact Info Inside the Document Body</h2>
+            <p>Never hide your email, phone number, or portfolio URL solely inside a Word Header/Footer element—several legacy parsers skip headers and footers completely.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">3. PDF vs Microsoft Word (.docx)</h2>
+            <p>When an application accepts both, native selectable PDF preserves exact margins cleanly, while <code>.docx</code> works seamlessly for older corporate recruiting portals and staffing agencies. AI Resume Tailor exports both formats directly.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">4. Ground Keywords in Outcomes (Not Stuffing)</h2>
+            <p>White-text keyword stuffing and unsubstantiated buzzword blocks trigger recruiter rejection immediately. Place authentic tools and domain phrases directly inside action-impact bullets showing what you delivered.</p>
+          </section>
+
+          <div className="pt-4 border-t border-gray-200 flex flex-wrap gap-3">
+            <Link href="/#tailorResume" className="neo-btn px-5 py-2.5 bg-[#FF5722] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
+              Audit Your Resume Format Free →
+            </Link>
+            <Link href="/templates" className="neo-btn px-5 py-2.5 bg-[#FAF7F0] text-[#1C2028] font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
+              Browse ATS Templates
+            </Link>
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+}

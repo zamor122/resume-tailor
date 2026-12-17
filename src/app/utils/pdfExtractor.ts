@@ -20,10 +20,17 @@ async function getPdfjsLib() {
   return pdfjsLib;
 }
 
+import {
+  MAX_EXTRACTED_CHARS,
+  MAX_PDF_PAGES,
+  validateUploadedFileBytes,
+} from "./uploadValidator";
+
 export interface PDFExtractionResult {
   text: string;
   pageCount: number;
   success: boolean;
+  truncated?: boolean;
   error?: string;
 }
 
@@ -102,19 +109,42 @@ export function reconstructPdfPageLines(items: PDFTextItem[]): string {
  */
 export async function extractTextFromPDF(file: File): Promise<PDFExtractionResult> {
   try {
+    const arrayBuffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(arrayBuffer);
+    const validation = validateUploadedFileBytes(bytes, file.name, file.type);
+    if (!validation.valid || validation.detectedType !== "pdf") {
+      return {
+        text: "",
+        pageCount: 0,
+        success: false,
+        error: validation.error || "Invalid PDF file.",
+      };
+    }
+
     // Get pdfjs library (client-side only)
     const pdfjs = await getPdfjsLib();
-    
-    // Read file as ArrayBuffer
-    const arrayBuffer = await file.arrayBuffer();
-    
-    // Load the PDF document
+
+    // Load the PDF document with bounded timeout to prevent decompression bombs hanging UI
     const loadingTask = pdfjs.getDocument({ data: arrayBuffer });
-    const pdf = await loadingTask.promise;
-    
+    const pdf = await Promise.race([
+      loadingTask.promise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("PDF parsing timed out.")), 15_000)
+      ),
+    ]);
+
     const pageCount = pdf.numPages;
+    if (pageCount > MAX_PDF_PAGES) {
+      return {
+        text: "",
+        pageCount,
+        success: false,
+        error: `PDF has ${pageCount} pages, which exceeds the ${MAX_PDF_PAGES}-page resume limit.`,
+      };
+    }
+
     const pageTexts: string[] = [];
-    
+
     // Extract text from each page while preserving line breaks
     for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
       const page = await pdf.getPage(pageNum);
@@ -124,24 +154,28 @@ export async function extractTextFromPDF(file: File): Promise<PDFExtractionResul
         pageTexts.push(pageText);
       }
     }
-    
-    const cleanedText = pageTexts
+
+    const joinedText = pageTexts
       .join("\n\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
-    
+
+    const truncated = joinedText.length > MAX_EXTRACTED_CHARS;
+    const cleanedText = truncated ? joinedText.slice(0, MAX_EXTRACTED_CHARS) : joinedText;
+
     return {
       text: cleanedText,
       pageCount,
       success: true,
+      truncated,
     };
   } catch (error) {
-    console.error('PDF extraction error:', error);
+    console.error("PDF extraction error:", error);
     return {
-      text: '',
+      text: "",
       pageCount: 0,
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error extracting PDF',
+      error: error instanceof Error ? error.message : "Unknown error extracting PDF",
     };
   }
 }

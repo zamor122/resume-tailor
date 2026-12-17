@@ -1,272 +1,421 @@
+import { lookup } from "node:dns/promises";
+import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
-import { cleanJobDescription } from "@/app/utils/jobDescriptionCleaner";
+import { z } from "zod";
 import { generateWithFallback } from "@/app/services/model-fallback";
+import { requireAuth } from "@/app/utils/auth";
+import {
+  apiErrorResponse,
+  enforceDistributedRateLimit,
+  parseJsonBodyWithCap,
+} from "@/app/utils/apiSecurity";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const preferredRegion = "auto";
+export const maxDuration = 45;
 
-// ─── Sentinel-based trim (end only, not start) ──────────────────────────────
-// Only trim boilerplate that appears AFTER the job content.
-// We intentionally skip the "start" trimming that cut off content earlier.
-const END_SENTINELS = [
-  "Voluntary Self-Identification",
-  "Equal Employment Opportunity",
-  "EEO Policy",
-  "PUBLIC BURDEN STATEMENT",
-  "OMB Control Number",
-  "Candidate data privacy",
-  "applicant-privacy",
-  "Privacy Policy:",
-  "Country Hiring Guidelines:",
-  "Create a Job Alert",
-  "Apply for this job",
-  "First Name*",
-  "Resume/CV*",
-  "No file chosen",
-  "Powered by Greenhouse",
-  "Powered by Lever",
-  "Powered by Workday",
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB HTML cap (ART-036)
+const MAX_REDIRECTS = 3;
+const FETCH_TIMEOUT_MS = 8000;
+const MIN_JD_LENGTH = 80;
+const MAX_JD_LENGTH = 15000;
+
+const FetchJobUrlSchema = z.object({
+  url: z.string().min(1, "Job URL is required").max(2048),
+  accessToken: z.string().max(4096).optional(),
+});
+
+const BLOCKED_AUTH_WALL_DOMAINS = [
+  "linkedin.com",
+  "indeed.com",
+  "glassdoor.com",
 ];
 
-function softTrimJobDescription(text: string): string {
-  const lower = text.toLowerCase();
-  let minIdx = text.length;
-  for (const sentinel of END_SENTINELS) {
-    const idx = lower.indexOf(sentinel.toLowerCase());
-    if (idx > 200 && idx < minIdx) minIdx = idx;
+function isPrivateOrReservedIp(ip: string): boolean {
+  if (!ip) return true;
+  if (ip === "::1" || ip === "::" || ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) {
+    return true;
   }
-  return text.slice(0, minIdx).trim();
-}
-
-// ─── HTML → plain text ───────────────────────────────────────────────────────
-function htmlToText(html: string): string {
-  let text = html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, "")
-    .replace(/<nav[\s\S]*?<\/nav>/gi, "")
-    .replace(/<header[\s\S]*?<\/header>/gi, "")
-    .replace(/<footer[\s\S]*?<\/footer>/gi, "");
-
-  text = text
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/?(p|div|li|tr|h[1-6]|section|article|main|aside|blockquote)[^>]*>/gi, "\n");
-
-  text = text.replace(/<[^>]+>/g, " ");
-
-  text = text
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&#x27;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)));
-
-  text = text
-    .split("\n")
-    .map((line: string) => line.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join("\n");
-
-  return text.trim();
-}
-
-// ─── Strategy A: Jina AI Reader (handles JS-rendered pages) ─────────────────
-// Jina renders the page like a browser and returns clean markdown/text.
-// Free to use, no API key required for basic usage.
-async function fetchViaJina(url: string): Promise<{ text: string; title?: string } | null> {
-  const jinaUrl = `https://r.jina.ai/${url}`;
-  const res = await fetch(jinaUrl, {
-    headers: {
-      Accept: "text/plain",
-      "X-Return-Format": "text",
-    },
-    signal: AbortSignal.timeout(18_000),
-  });
-
-  if (!res.ok) return null;
-
-  const raw = await res.text();
-  if (!raw || raw.length < 200) return null;
-
-  // Extract title from Jina's "Title:" header line if present
-  let title: string | undefined;
-  const titleMatch = raw.match(/^Title:\s*(.+)/m);
-  if (titleMatch) title = titleMatch[1].trim();
-
-  // Jina prepends some metadata lines; strip them (URL:, Title:, Published:, etc.)
-  const body = raw.replace(/^(Title|URL|Published|Source|Description):\s*.+\n?/gm, "").trim();
-
-  const trimmed = softTrimJobDescription(body);
-  const cleaned = cleanJobDescription(trimmed, { maxLength: 10000 });
-
-  if (cleaned.length < 200) return null;
-  return { text: cleaned, title };
-}
-
-// ─── Strategy B: Direct HTML fetch (works for server-rendered pages) ─────────
-async function scrapeDirectly(url: string): Promise<{ text: string; title?: string } | null> {
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "en-US,en;q=0.9",
-    },
-    signal: AbortSignal.timeout(10_000),
-    redirect: "follow",
-  });
-
-  if (!res.ok) return null;
-  const contentType = res.headers.get("content-type") || "";
-  if (!contentType.includes("text/html") && !contentType.includes("text/plain")) return null;
-
-  const html = await res.text();
-
-  const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-  const title = titleMatch ? titleMatch[1].trim() : undefined;
-
-  // Try content-specific regions first
-  const mainPatterns = [
-    /<main[^>]*>([\s\S]*?)<\/main>/i,
-    /<article[^>]*>([\s\S]*?)<\/article>/i,
-    /<div[^>]*(?:job[-_]?description|job[-_]?details|job[-_]?content|posting-content|description-content)[^>]*>([\s\S]*?)<\/div>/i,
-  ];
-
-  let mainHtml = "";
-  for (const pattern of mainPatterns) {
-    const match = html.match(pattern);
-    if (match) { mainHtml = match[1]; break; }
+  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+  const match = v4.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return ip.includes(":"); // block unknown non-global IPv6
+  const [a, b] = [Number(match[1]), Number(match[2])];
+  if (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  ) {
+    return true;
   }
-
-  const rawText = htmlToText(mainHtml || html);
-  const trimmed = softTrimJobDescription(rawText);
-  const cleaned = cleanJobDescription(trimmed, { maxLength: 10000 });
-
-  if (cleaned.length < 200) return null;
-  return { text: cleaned, title };
+  return false;
 }
-
-// ─── Strategy C: LLM extraction (last resort) ────────────────────────────────
-async function extractWithLLM(url: string): Promise<string | null> {
-  const prompt = `You are a job-description extractor. The user has provided a job listing URL.
-
-URL: ${url}
-
-Extract and return ONLY the full job description text from the job posting at that URL.
-Include: job title, company name (if present), responsibilities, qualifications, and relevant role details.
-Do NOT include: salary data, application forms, EEO statements, privacy notices, or company boilerplate.
-Do NOT add any commentary — output the job description text directly.
-
-If you cannot access or extract meaningful content from this URL, respond with exactly: CANNOT_EXTRACT`;
-
-  try {
-    const result = await generateWithFallback(prompt, undefined, { maxTokens: 2500, temperature: 0 });
-    const text = result.text?.trim();
-    if (!text || text === "CANNOT_EXTRACT" || text.length < 150) return null;
-    return text;
-  } catch {
-    return null;
-  }
-}
-
-// ─── SSRF guard ──────────────────────────────────────────────────────────────
-// This endpoint fetches a URL the CALLER supplies, so it must never be pointable at the
-// host's own network (loopback, private ranges, link-local cloud metadata). Without this
-// it is an open proxy for probing internal services.
-const DISALLOWED_HOST_PATTERNS: RegExp[] = [
-  /^localhost$/i,
-  /^127\./,
-  /^0\.0\.0\.0$/,
-  /^10\./,
-  /^192\.168\./,
-  /^172\.(1[6-9]|2\d|3[01])\./,
-  /^169\.254\./,
-  /^\[?::1\]?$/,
-  /^metadata\./i,
-  /\.internal$/i,
-  /\.local$/i,
-];
 
 function isDisallowedHost(hostname: string): boolean {
-  return DISALLOWED_HOST_PATTERNS.some((p) => p.test(hostname));
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "metadata" ||
+    host === "metadata.google.internal"
+  ) {
+    return true;
+  }
+  if (net.isIP(host)) {
+    return isPrivateOrReservedIp(host);
+  }
+  return false;
 }
 
-// ─── Handler ─────────────────────────────────────────────────────────────────
-export async function POST(req: NextRequest) {
-  let url: string;
+function isBlockedJobBoardHost(hostname: string): string | null {
+  const host = hostname.toLowerCase().replace(/^www\./, "");
+  for (const domain of BLOCKED_AUTH_WALL_DOMAINS) {
+    if (host === domain || host.endsWith(`.${domain}`)) {
+      return domain;
+    }
+  }
+  return null;
+}
+
+async function assertPublicDnsResolution(hostname: string): Promise<boolean> {
+  if (net.isIP(hostname)) {
+    return !isPrivateOrReservedIp(hostname);
+  }
   try {
-    const body = await req.json();
-    url = body.url?.trim();
+    const records = await lookup(hostname, { all: true });
+    if (!records || records.length === 0) return false;
+    return records.every((r) => !isPrivateOrReservedIp(r.address));
   } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return false;
+  }
+}
+
+function htmlToText(html: string): { text: string; title?: string } {
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim();
+  let text = html
+    .replace(/<script[\s\S]*?<\/script>/gi, "\n")
+    .replace(/<style[\s\S]*?<\/style>/gi, "\n")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, "\n")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "\n")
+    .replace(/<(header|footer|nav|aside)[\s\S]*?<\/\1>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article|blockquote|br)>/gi, "\n")
+    .replace(/<(br|hr)\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, " ");
+  text = text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { text, title };
+}
+
+function detectBotWallOrNotFound(text: string, status: number): string | null {
+  if (status === 404 || status === 410) {
+    return "That job posting URL returned 404 Not Found. Copy the posting text manually if it moved.";
+  }
+  if (status === 401 || status === 403 || status === 429) {
+    return "That job board blocked automated access (sign-in or bot protection). Please copy and paste the job description directly.";
+  }
+  const lower = text.toLowerCase();
+  if (
+    /\b(enable javascript and cookies|attention required|cloudflare|verify you are human|captcha|sign in to view this job|join linkedin|job you were looking for was not found|page not found|404 error)\b/i.test(
+      lower
+    ) &&
+    text.length < 1800
+  ) {
+    return "The page appears to be a sign-in gate, CAPTCHA challenge, or expired posting rather than a full job description. Please paste the job text directly.";
+  }
+  return null;
+}
+
+function scoreJobDescriptionSignals(text: string): number {
+  const patterns = [
+    /\b(responsibilities|what you['’]ll do|duties|role overview)\b/i,
+    /\b(requirements|qualifications|what we['’]re looking for|must have)\b/i,
+    /\b(experience|years of|bachelor|degree|proficiency)\b/i,
+    /\b(skills|tools|technologies|stack)\b/i,
+    /\b(benefits|compensation|salary|full-time|part-time|remote|hybrid|apply)\b/i,
+  ];
+  return patterns.filter((re) => re.test(text)).length;
+}
+
+async function readBoundedTextResponse(res: Response): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return await res.text();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {}
+        throw new Error("PAGE_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+}
+
+async function safeFetchWithRedirectValidation(startUrl: URL): Promise<
+  | { ok: true; html: string; contentType: string; finalUrl: string; status: number }
+  | { ok: false; status: number; message: string; code: string }
+> {
+  let currentUrl = startUrl;
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (isDisallowedHost(currentUrl.hostname)) {
+      return { ok: false, status: 400, code: "SSRF_BLOCKED", message: "Target URL not allowed." };
+    }
+    const blockedBoard = isBlockedJobBoardHost(currentUrl.hostname);
+    if (blockedBoard) {
+      return {
+        ok: false,
+        status: 422,
+        code: "BOARD_REQUIRES_PASTE",
+        message: `${blockedBoard} blocks automated job URL imports behind login/bot walls. Please copy and paste the job description directly.`,
+      };
+    }
+
+    const dnsSafe = await assertPublicDnsResolution(currentUrl.hostname);
+    if (!dnsSafe) {
+      return {
+        ok: false,
+        status: 422,
+        code: "UNREACHABLE_OR_DISALLOWED_HOST",
+        message: "Could not resolve a safe public IP address for that job URL. Please paste the job description directly.",
+      };
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(currentUrl.toString(), {
+        redirect: "manual",
+        headers: {
+          "User-Agent": "AIResumeTailorBot/1.0 (+https://airesumetailor.com)",
+          Accept: "text/html,text/plain;q=0.9",
+        },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+    } catch {
+      return {
+        ok: false,
+        status: 422,
+        code: "FETCH_FAILED",
+        message: "Could not reach that job posting URL in time. Please copy and paste the job description instead.",
+      };
+    }
+
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) {
+        return { ok: false, status: 422, code: "INVALID_REDIRECT", message: "Invalid redirect from job site." };
+      }
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(loc, currentUrl);
+      } catch {
+        return { ok: false, status: 422, code: "INVALID_REDIRECT", message: "Invalid redirect URL." };
+      }
+      if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") {
+        return { ok: false, status: 400, code: "INVALID_PROTOCOL", message: "Target URL not allowed." };
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    if (contentType && !contentType.includes("text/html") && !contentType.includes("text/plain")) {
+      return {
+        ok: false,
+        status: 422,
+        code: "UNSUPPORTED_CONTENT_TYPE",
+        message: "That URL does not point to an HTML or text job posting. Please paste the text instead.",
+      };
+    }
+
+    let body = "";
+    try {
+      body = await readBoundedTextResponse(res);
+    } catch (e) {
+      if (e instanceof Error && e.message === "PAGE_TOO_LARGE") {
+        return {
+          ok: false,
+          status: 422,
+          code: "PAGE_TOO_LARGE",
+          message: "The linked page was too large to parse safely. Please paste the job description directly.",
+        };
+      }
+      return {
+        ok: false,
+        status: 422,
+        code: "FETCH_FAILED",
+        message: "Could not read job posting contents.",
+      };
+    }
+
+    return {
+      ok: true,
+      html: body,
+      contentType,
+      finalUrl: currentUrl.toString(),
+      status: res.status,
+    };
   }
 
-  if (!url) {
-    return NextResponse.json({ error: "url is required" }, { status: 400 });
-  }
+  return {
+    ok: false,
+    status: 422,
+    code: "TOO_MANY_REDIRECTS",
+    message: "Too many redirects while loading that URL. Please paste the job description directly.",
+  };
+}
 
+export async function POST(req: NextRequest) {
+  const parsedBody = await parseJsonBodyWithCap(req, FetchJobUrlSchema, { maxBytes: 16 * 1024 });
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const trimmedUrl = parsedBody.data.url.trim();
   let parsedUrl: URL;
   try {
-    parsedUrl = new URL(url);
-    if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error("Invalid protocol");
+    parsedUrl = new URL(trimmedUrl);
   } catch {
+    return apiErrorResponse({
+      code: "INVALID_URL",
+      message: "Invalid URL format. Include https:// (e.g. https://jobs.lever.co/...)",
+      status: 400,
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+    return apiErrorResponse({
+      code: "INVALID_PROTOCOL",
+      message: "Only HTTP and HTTPS URLs are supported.",
+      status: 400,
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  // SSRF static check runs before auth so private/loopback URLs always return 400 with no outbound fetch
+  if (isDisallowedHost(parsedUrl.hostname)) {
+    return apiErrorResponse({
+      code: "SSRF_BLOCKED",
+      message: "Target URL not allowed.",
+      status: 400,
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  // ART-036: Authenticated users only for outbound job URL imports
+  const auth = await requireAuth(req, { accessToken: parsedBody.data.accessToken });
+  if ("error" in auth) {
     return NextResponse.json(
-      { error: "Invalid URL — please enter a valid http or https URL" },
-      { status: 400 }
+      {
+        error: "Sign in for free to import job postings by URL, or paste the job description directly.",
+        errorDetail: {
+          code: "AUTH_REQUIRED",
+          message: "Sign in required for URL import.",
+          requestId: parsedBody.requestId,
+        },
+      },
+      { status: 401 }
     );
   }
 
-  // SSRF guard: refuse loopback / private / link-local targets.
-  if (isDisallowedHost(parsedUrl.hostname.toLowerCase())) {
-    return NextResponse.json(
-      { error: "That URL is not allowed." },
-      { status: 400 }
-    );
+  const rate = await enforceDistributedRateLimit({
+    req,
+    endpoint: "fetch-job-url",
+    userId: auth.userId,
+    maxPerMinute: 8,
+    maxPerHour: 30,
+    estimatedTokens: 800,
+  });
+  if (!rate.allowed) return rate.response;
+
+  const fetched = await safeFetchWithRedirectValidation(parsedUrl);
+  if (!fetched.ok) {
+    return apiErrorResponse({
+      code: fetched.code,
+      message: fetched.message,
+      status: fetched.status,
+      requestId: parsedBody.requestId,
+    });
   }
 
-  // Strategy A: Jina Reader (handles JS-rendered pages like LinkedIn, Greenhouse, Built In, etc.)
-  try {
-    const jina = await fetchViaJina(url);
-    if (jina && jina.text.length >= 200) {
-      console.log(`[fetch-job-url] Jina success: ${jina.text.length} chars`);
-      return NextResponse.json({ jobDescription: jina.text, title: jina.title, source: "scraped" });
+  const extracted = fetched.contentType.includes("text/plain")
+    ? { text: fetched.html.trim(), title: undefined }
+    : htmlToText(fetched.html);
+
+  const wallError = detectBotWallOrNotFound(extracted.text, fetched.status);
+  if (wallError) {
+    return apiErrorResponse({
+      code: "JOB_WALL_OR_NOT_FOUND",
+      message: wallError,
+      status: 422,
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  let finalText = extracted.text.slice(0, MAX_JD_LENGTH).trim();
+  const signalsMatched = scoreJobDescriptionSignals(finalText);
+
+  if (finalText.length < MIN_JD_LENGTH || signalsMatched < 1) {
+    return apiErrorResponse({
+      code: "NOT_A_JOB_POSTING",
+      message:
+        "We fetched that page, but it didn't contain a clear job description (often due to client-side rendering or login gates). Please copy and paste the posting text directly.",
+      status: 422,
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  // Optional clean-up with LLM when raw page includes noisy chrome around real JD
+  if (finalText.length > 6000 && signalsMatched >= 2) {
+    try {
+      const cleanedRes = await generateWithFallback(
+        `Extract only the job title, company, responsibilities, qualifications, and skills from this scraped job posting text cleanly with no commentary:\n\n${finalText.slice(0, 8000)}`,
+        undefined,
+        { maxTokens: 1600, temperature: 0 }
+      );
+      if (cleanedRes?.text && cleanedRes.text.trim().length >= MIN_JD_LENGTH) {
+        finalText = cleanedRes.text.trim().slice(0, MAX_JD_LENGTH);
+      }
+    } catch {
+      // Keep deterministic HTML extraction if cleanup LLM unavailable
     }
-  } catch (err) {
-    console.warn("[fetch-job-url] Jina failed:", err instanceof Error ? err.message : err);
   }
 
-  // Strategy B: Direct scrape (works for simpler/server-rendered pages)
-  try {
-    const scraped = await scrapeDirectly(url);
-    if (scraped && scraped.text.length >= 200) {
-      console.log(`[fetch-job-url] Direct scrape success: ${scraped.text.length} chars`);
-      return NextResponse.json({ jobDescription: scraped.text, title: scraped.title, source: "scraped" });
-    }
-  } catch (err) {
-    console.warn("[fetch-job-url] Direct scrape failed:", err instanceof Error ? err.message : err);
-  }
-
-  // Strategy C: LLM extraction (last resort)
-  try {
-    const llmText = await extractWithLLM(url);
-    if (llmText) {
-      const cleaned = cleanJobDescription(llmText, { maxLength: 10000 });
-      console.log(`[fetch-job-url] LLM extraction success: ${cleaned.length} chars`);
-      return NextResponse.json({ jobDescription: cleaned, source: "llm" });
-    }
-  } catch (err) {
-    console.warn("[fetch-job-url] LLM extraction failed:", err instanceof Error ? err.message : err);
-  }
-
-  return NextResponse.json(
-    {
-      error:
-        "We couldn't retrieve the job description from that URL. The site may require a login or block automated access. Please paste the job description text directly.",
-    },
-    { status: 422 }
-  );
+  return NextResponse.json({
+    jobDescription: finalText,
+    title: extracted.title || null,
+    sourceUrl: fetched.finalUrl,
+    domain: new URL(fetched.finalUrl).hostname.replace(/^www\./, ""),
+    signalsMatched,
+    method: "safe-direct",
+  });
 }

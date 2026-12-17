@@ -14,8 +14,12 @@ export const metadata = {
   },
 };
 
+const POSTS_PER_PAGE = 24;
+
 export default async function BlogIndexPage() {
-  const posts = await getAllPosts();
+  const allPosts = await getAllPosts();
+  const totalPages = Math.max(1, Math.ceil(allPosts.length / POSTS_PER_PAGE));
+  const posts = allPosts.slice(0, POSTS_PER_PAGE);
 
   return (
     <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-12 px-4 sm:px-6">
@@ -99,6 +103,21 @@ export default async function BlogIndexPage() {
               </article>
             ))}
           </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <nav aria-label="Blog pagination" className="flex items-center justify-between pt-4">
+            <span className="text-xs font-mono text-gray-600">
+              Page 1 of {totalPages}
+            </span>
+            <Link
+              href="/blog/page/2"
+              className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+            >
+              Next Page →
+            </Link>
+          </nav>
         )}
 
         {/* Bottom CTA Banner */}

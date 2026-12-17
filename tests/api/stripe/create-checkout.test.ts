@@ -29,6 +29,13 @@ vi.mock('@/app/utils/accessManager', () => ({
 
 vi.mock('@/app/config/pricing', () => ({
   getTierConfig: (...args: unknown[]) => mockGetTierConfig(...args),
+  COVER_LETTER_BUMP: {
+    tier: 'COVER_LETTER',
+    price: 7.0,
+    priceId: '',
+    label: 'AI Cover Letter Add-On (+$7)',
+    description: 'Honest cover letter add-on',
+  },
 }));
 
 vi.mock('@/app/utils/siteUrl', () => ({
@@ -228,5 +235,43 @@ describe('POST /api/stripe/create-checkout', () => {
     const data = await res.json();
     expect(data.error).toBe('Failed to create checkout session');
     consoleSpy.mockRestore();
+  });
+
+  it('uses Stripe price_data fallback for expanded tiers (90D) and +$7 cover letter bump when env Price IDs are unset', async () => {
+    mockGetTierConfig.mockReturnValueOnce({
+      tier: '90D',
+      priceId: '',
+      price: 49.0,
+      label: '90-Day Job Search Season Pass',
+      description: 'Built for your entire hiring cycle',
+      durationDays: 90,
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify({
+        userId: 'user-123',
+        tier: '90D',
+        email: 'candidate@example.com',
+        includeCoverLetterBump: true,
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockCreateSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line_items: [
+          expect.objectContaining({
+            price_data: expect.objectContaining({ unit_amount: 4900, currency: 'usd' }),
+            quantity: 1,
+          }),
+          expect.objectContaining({
+            price_data: expect.objectContaining({ unit_amount: 700, currency: 'usd' }),
+            quantity: 1,
+          }),
+        ],
+      })
+    );
   });
 });

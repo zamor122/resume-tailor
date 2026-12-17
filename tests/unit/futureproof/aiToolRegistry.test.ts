@@ -36,7 +36,8 @@ describe("Futureproof AI Tool Registry", () => {
     const ids = result.tools.map((t) => t.id);
     expect(ids).toContain("nuance-dax-copilot");
     expect(ids).toContain("abridge-clinical");
-    expect(result.tools.filter((t) => t.preselected).length).toBe(2);
+    // ART-013: Zero pre-selected tools at every comfort level
+    expect(result.tools.filter((t) => t.preselected).length).toBe(0);
   });
 
   it("recommends Claude Enterprise, Microsoft 365 Copilot, and Zapier AI for an administrative assistant", () => {
@@ -61,7 +62,7 @@ describe("Futureproof AI Tool Registry", () => {
     expect(isRoleRecentForAi("2015 - 2022")).toBe(false);
   });
 
-  it("auto-selects verified industry standards when useIndustryStandards is true or IDs are unknown", () => {
+  it("auto-selects verified industry standards when useIndustryStandards is true and flags unknown IDs explicitly (ART-066)", () => {
     const adminResume =
       "Executive Administrative Assistant managing calendars, SOPs, and executive correspondence (2022 - Present).";
 
@@ -72,15 +73,13 @@ describe("Futureproof AI Tool Registry", () => {
     expect(autoSelected.tools.length).toBeGreaterThanOrEqual(2);
     expect(autoSelected.tools.every((t) => t.isIndustryStandard)).toBe(true);
 
-    const unknownFallback = resolveVerifiedTools({
+    const unknownRejection = resolveVerifiedTools({
       resumeText: adminResume,
       selectedToolIds: ["fake-hallucinated-tool-9000"],
       useIndustryStandards: false,
     });
-    expect(unknownFallback.tools.every((t) => t.id !== "fake-hallucinated-tool-9000")).toBe(
-      true
-    );
-    expect(unknownFallback.tools.length).toBeGreaterThanOrEqual(2);
+    expect(unknownRejection.unknownToolIds).toEqual(["fake-hallucinated-tool-9000"]);
+    expect(unknownRejection.tools).toHaveLength(0);
   });
 
   it("resolves dynamic ad-matched hero variants for ?role=doctor, ?role=admin, and unknown fallback", () => {

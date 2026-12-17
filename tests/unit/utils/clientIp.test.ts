@@ -19,11 +19,12 @@ describe("extractIPAddress — trust order", () => {
     ).toBe("198.51.100.5");
   });
 
-  it("uses the RIGHTMOST x-forwarded-for entry, never the client-supplied leftmost", () => {
-    // An attacker prepends their own value; the trusted proxy appends the real client on the right.
-    // Returning the leftmost (the old behaviour) let anyone forge their identity.
+  it("ignores spoofed x-forwarded-for headers completely (ART-062)", () => {
     expect(extractIPAddress(req({ "x-forwarded-for": "1.2.3.4, 198.51.100.9" }))).toBe(
-      "198.51.100.9"
+      "unknown"
+    );
+    expect(extractIPAddress(req({ "x-forwarded-for": "203.0.113.77" }))).toBe(
+      "unknown"
     );
   });
 

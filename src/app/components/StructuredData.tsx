@@ -32,11 +32,20 @@ const softwareApplicationSchema = {
     FREE_RESUME_LIMIT > 0
       ? `Free AI-powered resume tailoring tool with LangGraph agent intelligence and real-time relevancy scoring. Tailor your resume for each job in under 4 seconds. Your first ${FREE_RESUME_LIMIT} tailored resume is free.`
       : `AI-powered resume tailoring tool with real-time ATS relevancy scoring. Run ${FREE_AUDIT_LIMIT} free ATS audits & previews, then unlock full downloads starting at $9 one-time.`,
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Starter Free Audits",
+      price: "0",
+      priceCurrency: "USD",
+    },
+    ...TIME_BASED_TIERS.map((tier) => ({
+      "@type": "Offer",
+      name: tier.label,
+      price: tier.price.toFixed(2),
+      priceCurrency: "USD",
+    })),
+  ],
   featureList: [
     "LangGraph AI resume tailoring agent",
     "Job description matcher & live job discovery",

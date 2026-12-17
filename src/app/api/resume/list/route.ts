@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
-import { getFreeResumeIdsServer } from "@/app/utils/accessManager";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
+import { getFreeResumeIdsServer } from "@/app/utils/accessManager";
+import { getGuestTokenFromRequest } from "@/app/lib/authCookies";
+import {
+  hashGuestToken,
+  isLegacyTimestampSessionId,
+  isValidGuestToken,
+} from "@/app/utils/guestToken";
 
 export const runtime = 'nodejs';
 export const preferredRegion = 'auto';
@@ -12,8 +18,9 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get('userId');
     const sessionId = searchParams.get('sessionId');
+    const guestToken = getGuestTokenFromRequest(req, searchParams.get('guestToken') ?? sessionId);
 
-    if (!userId && !sessionId) {
+    if (!userId && !sessionId && !guestToken) {
       return NextResponse.json(
         { error: "Missing userId or sessionId parameter" },
         { status: 400 }
@@ -26,6 +33,15 @@ export async function GET(req: NextRequest) {
       if ("error" in authResult) return authResult.error;
       const verifyResult = verifyUserIdMatch(authResult.userId, userId);
       if ("error" in verifyResult) return verifyResult.error;
+    } else {
+      // ART-033: Anonymous session listing requires a high-entropy cryptographic guest token;
+      // legacy enumerable session IDs (session-<ms>-...) or short strings return uniform 404.
+      if (!isValidGuestToken(guestToken) || isLegacyTimestampSessionId(guestToken)) {
+        return NextResponse.json(
+          { error: "Not found", code: "NOT_FOUND" },
+          { status: 404 }
+        );
+      }
     }
 
     const limit = Math.min(Math.max(1, parseInt(searchParams.get('limit') || '50', 10)), 100);
@@ -39,8 +55,11 @@ export async function GET(req: NextRequest) {
 
     if (userId) {
       resumeQuery = resumeQuery.eq('user_id', userId);
-    } else if (sessionId) {
-      resumeQuery = resumeQuery.eq('session_id', sessionId);
+    } else if (guestToken) {
+      resumeQuery = resumeQuery
+        .is('user_id', null)
+        .eq('guest_token_hash', hashGuestToken(guestToken))
+        .gt('guest_expires_at', new Date().toISOString());
     }
 
     const { data: allRows, error } = await resumeQuery.limit(2000);

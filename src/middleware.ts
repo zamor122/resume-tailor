@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractIPAddress } from "@/app/utils/clientIp";
+import { applyCorsHeaders } from "@/app/utils/cors";
 
 /**
  * Central abuse backstop for the API surface.
@@ -75,8 +76,67 @@ function tooMany(bucketKey: string, maxPerMinute: number, maxPerDay: number): nu
   return null;
 }
 
+const DESIGN_INIT_SCRIPT_HASH = "'sha256-eef+WihCrdQVyv51AC0jJvH4nqt+3zJ60459wLB30TU='";
+const NOINDEX_PREFIXES = ["/profile", "/resume", "/auth", "/success"];
+
+function generateCspNonce(): string {
+  try {
+    return btoa(crypto.randomUUID()).replace(/=+$/, "");
+  } catch {
+    return btoa(`${Date.now()}-${Math.random()}`).replace(/=+$/, "");
+  }
+}
+
+export function buildContentSecurityPolicy(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://api-gateway.umami.is",
+    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://checkout.stripe.com",
+    "frame-ancestors 'none'",
+    "report-uri /api/csp-report",
+  ].join("; ");
+}
+
+function finalizeResponse(
+  req: NextRequest,
+  res: NextResponse,
+  csp: string,
+  pathname: string
+): NextResponse {
+  res.headers.set("Content-Security-Policy", csp);
+  if (NOINDEX_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  if (pathname.startsWith("/api/")) {
+    applyCorsHeaders(req, res, { allowCredentials: true });
+  }
+  return res;
+}
+
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const nonce = generateCspNonce();
+  const csp = buildContentSecurityPolicy(nonce);
+
+  if (pathname.startsWith("/api/") && req.method === "OPTIONS") {
+    const preflight = new NextResponse(null, { status: 204 });
+    return finalizeResponse(req, preflight, csp, pathname);
+  }
+
+  return finalizeResponse(req, handleMiddlewareCore(req, csp, nonce), csp, pathname);
+}
+
+function handleMiddlewareCore(req: NextRequest, csp: string, nonce: string): NextResponse {
+  const { pathname } = req.nextUrl;
+  req.headers.set("x-nonce", nonce);
+  req.headers.set("content-security-policy", csp);
 
   // Subdomain routing: futureproof.airesumetailor.com (or futureproof.localhost) -> /futureproof
   const host = (req.headers.get("host") || req.nextUrl.hostname || "").toLowerCase();

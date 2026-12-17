@@ -17,6 +17,15 @@ import {
 } from "@/app/utils/contactBlockSanitizer";
 import { computeKeywordGap } from "../utils/keywordGap";
 import { evaluateResumeAlignmentWithJev } from "@/app/services/jev";
+import {
+  enforceCandidateHonestyGate,
+  stripUnresolvedPlaceholders,
+} from "@/app/utils/honestyGrounding";
+import {
+  RUBRIC_VERSION,
+  computeKeywordPanel,
+  scoreResumeDeterministically,
+} from "@/app/utils/deterministicScorer";
 import { emitAgentProgress } from "@/app/utils/agentProgressEmitter";
 
 export async function reassembleAndScoreNode(
@@ -86,31 +95,49 @@ export async function reassembleAndScoreNode(
     }
   }
 
+  // 1b. Honesty & Grounding Gate (ART-040 / ART-067): strip unverified claims & placeholders
+  const gated = enforceCandidateHonestyGate({
+    suggestions: activeSuggestions,
+    rawSourceResume: rawResume,
+    calibrationAnswers: state.userSuppliedFacts,
+  });
+  const vettedSuggestions = gated.suggestions;
+
   let finalResume: string;
-  if (activeSuggestions.length > 0) {
-    finalResume = applySuggestionsToOriginal(rawResume, activeSuggestions);
+  if (vettedSuggestions.length > 0) {
+    finalResume = applySuggestionsToOriginal(rawResume, vettedSuggestions);
   } else {
     finalResume = rawResume;
   }
 
-  // 2. Deterministic ATS formatting hygiene (normalize bullet glyphs and date separators)
+  // 2. Deterministic ATS formatting hygiene & unresolved placeholder strip (ART-067)
   finalResume = lightSanitizeForATS(finalResume);
   finalResume = rewriteParentheticalKeywords(finalResume);
+  finalResume = stripUnresolvedPlaceholders(finalResume).cleaned;
 
-  // 3. Compute final keyword gap
-  const keywordGap = computeKeywordGap(keywordResult, finalResume);
-
-  // 4. Calculate score improvement based on found keywords and intensity
-  const totalKeywords = (keywordResult?.criticalKeywords?.length || 10);
-  const foundCount = keywordGap.foundInResume.length;
-  const matchRatio = Math.min(1, foundCount / Math.max(1, totalKeywords));
-
-  const targetBoost = preferences.intensity === "minimal" ? 15 : preferences.intensity === "targeted" ? 25 : 35;
-  let beforeScore = baselineScore;
-  let afterScore = Math.min(98, Math.max(baselineScore + 10, Math.round(baselineScore + targetBoost * matchRatio)));
-
+  // 3. Compute final keyword gap (fallback to deterministic panel if JD provided without keywordResult)
   const jd = state.selectedJobDescription?.trim();
+  const detKeywordPanel = jd ? computeKeywordPanel(finalResume, jd) : null;
+  const keywordGap =
+    keywordResult && (keywordResult.criticalKeywords?.length || keywordResult.keywords?.technical?.length)
+      ? computeKeywordGap(keywordResult, finalResume)
+      : detKeywordPanel
+        ? {
+            foundInResume: detKeywordPanel.foundInResume,
+            missingKeywords: detKeywordPanel.missingKeywords,
+          }
+        : computeKeywordGap(keywordResult, finalResume);
+
+  // 4. Deterministic rubric scoring + floor guarantee (ART-007 / ART-041 — no synthetic +5 inflation)
+  let beforeScore = baselineScore;
+  let afterScore = baselineScore;
+
   if (jd && rawResume) {
+    const detBefore = scoreResumeDeterministically({ resumeText: rawResume, jobDescription: jd });
+    const detAfter = scoreResumeDeterministically({ resumeText: finalResume, jobDescription: jd });
+    beforeScore = state.baselineScore ? baselineScore : detBefore.score;
+    afterScore = Math.max(beforeScore, detAfter.score);
+
     emitAgentProgress({
       step: "finalizing",
       tool: "Jev Alignment Scorer",
@@ -130,25 +157,21 @@ export async function reassembleAndScoreNode(
         Number.isFinite(afterEval.matchScore)
       ) {
         beforeScore = beforeEval.matchScore;
-        afterScore = Math.min(98, Math.max(beforeScore + 5, afterEval.matchScore));
+        afterScore = Math.min(98, Math.max(beforeScore, afterEval.matchScore));
       }
     } catch (err) {
-      console.warn("[reassembleAndScore] Jev alignment evaluation failed, falling back to token scoring:", err);
+      console.warn("[reassembleAndScore] Jev alignment evaluation failed, using deterministic rubric:", err);
+      afterScore = Math.max(beforeScore, detAfter.score);
     }
+  } else if (detKeywordPanel) {
+    beforeScore = baselineScore;
+    afterScore = Math.max(beforeScore, detKeywordPanel.matchPercent);
   }
 
   // 5. Count metrics from what was ACTUALLY applied.
   const placeholderCount = (finalResume.match(/\[[^\]]+\]/g) || []).length;
+  const bulletsRewritten = vettedSuggestions.filter((s) => !(s as { honestyReverted?: boolean }).honestyReverted).length;
 
-  // `activeSuggestions` is exactly the list applied to build finalResume above, so this
-  // reports DELIVERED rewrites. It previously reported the planner's intent
-  // (bulletPlan.jobBulletChanges), which can be far larger than what survived the
-  // authenticity gate — yielding payloads that claimed rewrites while every section came
-  // back `status:"unchanged"` with zero suggestions.
-  const bulletsRewritten = activeSuggestions.length;
-
-  // Keywords genuinely ADDED (present after, absent before). `foundInResume` alone is the
-  // count of keywords already present, which was being reported as "keywordsAdded".
   const beforeKeywordGap = computeKeywordGap(keywordResult, rawResume);
   const keywordsAdded = keywordGap.foundInResume.filter(
     (kw) => !beforeKeywordGap.foundInResume.includes(kw)
@@ -160,17 +183,18 @@ export async function reassembleAndScoreNode(
     scoreImprovement: afterScore - beforeScore,
     intensityApplied: preferences.intensity,
     metricsInjected: placeholderCount,
-  };
+    rubricVersion: RUBRIC_VERSION,
+  } as ImprovementMetrics;
 
   return {
     finalResumeText: finalResume,
     beforeScore,
     afterScore,
     keywordGap,
-    suggestions: activeSuggestions,
+    suggestions: vettedSuggestions,
     improvementMetrics,
     logs: [
-      `[reassembleAndScore] Reassembled resume | Match score: ${beforeScore}% -> ${afterScore}% (+${afterScore - beforeScore}%) | Suggestions: ${activeSuggestions.length}`,
+      `[reassembleAndScore] Reassembled resume | Match score: ${beforeScore}% -> ${afterScore}% (+${afterScore - beforeScore}%) | Suggestions: ${vettedSuggestions.length} | Rubric: ${RUBRIC_VERSION}`,
     ],
   };
 }

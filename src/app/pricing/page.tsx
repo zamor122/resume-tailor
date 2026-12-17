@@ -7,13 +7,23 @@ import AuthModal from "@/app/components/AuthModal";
 import TailorBot from "@/app/components/neo/TailorBot";
 import { useGamification } from "@/app/contexts/GamificationContext";
 import {
+  AccessTierCode,
+  COVER_LETTER_BUMP,
   FREE_RESUME_LIMIT,
   FREE_AUDIT_LIMIT,
+  MONEY_BACK_GUARANTEE_TEXT,
   TIME_BASED_TIERS,
   NON_SUBSCRIPTION_MESSAGE,
+  formatPassEndDate,
 } from "@/app/config/pricing";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import { getStoredUtmParams } from "@/app/utils/utm";
+
+function readAffiliateCookie(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const match = document.cookie.match(/(?:^|;\s*)art_ref=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
 
 const VALUE_PROPS = [
   {
@@ -59,6 +69,9 @@ export default function PricingPage() {
   const [error, setError] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showWhyDetails, setShowWhyDetails] = useState(false);
+  const [includeCoverLetterBump, setIncludeCoverLetterBump] = useState(false);
+  const [guestEmail, setGuestEmail] = useState("");
+  const [pendingTier, setPendingTier] = useState<AccessTierCode | null>(null);
   const [activePass, setActivePass] = useState<{
     tierLabel: string | null;
     expiresAt: Date | null;
@@ -87,14 +100,14 @@ export default function PricingPage() {
     };
   }, [user?.id]);
 
-  const handleSelectTier = async (tier: "2D" | "7D" | "30D") => {
+  const handleSelectTier = async (tier: AccessTierCode) => {
     playSfx("click");
-    if (!user?.email) {
-      setShowAuthModal(true);
-      return;
-    }
-    if (!session?.access_token) {
-      setError("Session expired. Please sign in again.");
+    const trimmedGuestEmail = guestEmail.trim();
+    const isGuestCheckout = !user?.id && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedGuestEmail);
+
+    if (!user?.id && !isGuestCheckout) {
+      setPendingTier(tier);
+      setError("Enter your email below for instant guest checkout, or sign in.");
       return;
     }
 
@@ -102,29 +115,34 @@ export default function PricingPage() {
     setError(null);
 
     try {
-      // Check active pass before sending user to Stripe Checkout
-      const existingAccess = await getAccessInfo(user.id);
-      if (existingAccess?.hasAccess && !existingAccess.isExpired) {
-        setActivePass({
-          tierLabel: existingAccess.tierLabel,
-          expiresAt: existingAccess.expiresAt,
-        });
-        setLoading(null);
-        return;
+      if (user?.id) {
+        const existingAccess = await getAccessInfo(user.id);
+        if (existingAccess?.hasAccess && !existingAccess.isExpired) {
+          setActivePass({
+            tierLabel: existingAccess.tierLabel,
+            expiresAt: existingAccess.expiresAt,
+          });
+          setLoading(null);
+          return;
+        }
       }
 
       const res = await fetch("/api/stripe/create-checkout", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
           tier,
           resumeId: "",
-          userId: user.id,
-          email: user.email,
-          accessToken: session.access_token,
+          ...(user?.id
+            ? { userId: user.id, email: user.email }
+            : { guestCheckout: true, email: trimmedGuestEmail }),
+          ...(includeCoverLetterBump && tier !== "BUNDLE"
+            ? { includeCoverLetterBump: true }
+            : {}),
+          ...(readAffiliateCookie() ? { affiliateRef: readAffiliateCookie() } : {}),
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
           utm: getStoredUtmParams(),
         }),
@@ -264,9 +282,50 @@ export default function PricingPage() {
             </div>
           )}
 
-          <div className="grid lg:grid-cols-4 gap-6">
+          {/* Checkout Options Bar: Guest Email & +$7 Cover Letter Bump */}
+          {!activePass && (
+            <div className="mb-6 neo-box bg-white border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {!user ? (
+                <div className="flex-1 space-y-1">
+                  <label htmlFor="pricing-guest-email" className="block font-mono text-xs font-bold uppercase text-[#1C2028]">
+                    Instant Guest Checkout Email (no password required before payment)
+                  </label>
+                  <input
+                    id="pricing-guest-email"
+                    type="email"
+                    value={guestEmail}
+                    onChange={(e) => {
+                      setGuestEmail(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="you@example.com — receipts & pass sent here"
+                    className="w-full max-w-md px-3 py-2 text-sm border-2 border-[#1C2028] rounded-lg bg-[#FAF7F0] text-[#1C2028] font-sans"
+                  />
+                </div>
+              ) : (
+                <div className="text-xs font-mono text-[#374151]">
+                  Purchasing for account: <strong className="text-[#1C2028]">{user.email}</strong>
+                </div>
+              )}
+
+              <label className="flex items-start gap-2.5 cursor-pointer bg-[#FAF7F0] border border-[#1C2028] rounded-lg px-3.5 py-2.5 max-w-md">
+                <input
+                  type="checkbox"
+                  checked={includeCoverLetterBump}
+                  onChange={(e) => setIncludeCoverLetterBump(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#FF5722]"
+                />
+                <span className="text-xs font-sans text-[#1C2028]">
+                  <strong className="font-mono">+${COVER_LETTER_BUMP.price.toFixed(0)} {COVER_LETTER_BUMP.label}</strong>{" "}
+                  <span className="text-[#4B5563]">— {COVER_LETTER_BUMP.description} (already included in Career Bundle)</span>
+                </span>
+              </label>
+            </div>
+          )}
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Free Plan - Chassis */}
-            <div className="lg:col-span-1 neo-box bg-white p-6 sm:p-8 border-2 border-[#10B981] shadow-[4px_4px_0px_#1C2028] rounded-xl relative flex flex-col justify-between">
+            <div className="neo-box bg-white p-6 sm:p-7 border-2 border-[#10B981] shadow-[4px_4px_0px_#1C2028] rounded-xl relative flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="neo-tag bg-[#10B981] text-white text-[10px] px-2 py-0.5 font-mono font-bold uppercase">
@@ -275,16 +334,16 @@ export default function PricingPage() {
                 </div>
                 <h2 className="text-2xl font-mono font-bold text-[#1C2028] mb-1">Starter</h2>
                 <p className="text-4xl font-mono font-extrabold text-[#10B981] mb-1">$0</p>
-                <p className="text-gray-500 font-mono text-xs mb-6">No credit card needed</p>
+                <p className="text-gray-600 font-mono text-xs mb-6">No credit card needed</p>
 
                 <div className="mb-6 p-3.5 rounded-lg bg-[#FAF7F0] border-2 border-[#1C2028] space-y-1">
                   <p className="text-[#1C2028] font-mono font-bold text-sm">
                     {FREE_RESUME_LIMIT > 0 ? `${FREE_RESUME_LIMIT} Free AI Tailors` : `${FREE_AUDIT_LIMIT} Free ATS Audits`}
                   </p>
-                  <p className="text-gray-600 text-xs">
+                  <p className="text-gray-700 text-xs">
                     {FREE_RESUME_LIMIT > 0
-                      ? "Full keyword audit, Google X-Y-Z rewrites, and PDF exports."
-                      : "Full ATS match score, missing keyword gap, and sample bullet rewrites."}
+                      ? "Full keyword audit, Google X-Y-Z rewrites, and PDF/DOCX exports."
+                      : "Full ATS match score, missing keyword gap, and 2-3 sample tailored bullets."}
                   </p>
                 </div>
 
@@ -300,7 +359,7 @@ export default function PricingPage() {
                   <li className="flex items-start gap-2">
                     <span className="text-[#10B981] font-bold" aria-hidden="true">✓</span>
                     <span>
-                      {FREE_RESUME_LIMIT > 0 ? "PDF & Markdown export" : "Sample rewritten bullets unlocked"}
+                      {FREE_RESUME_LIMIT > 0 ? "PDF, DOCX & Markdown export" : "2-3 sample tailored bullets unlocked"}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -324,12 +383,18 @@ export default function PricingPage() {
             </div>
 
             {/* Paid Tiers */}
-            {TIME_BASED_TIERS.map((tier) => (
+            {TIME_BASED_TIERS.map((tier) => {
+              const displayPrice =
+                includeCoverLetterBump && tier.tier !== "BUNDLE"
+                  ? tier.price + COVER_LETTER_BUMP.price
+                  : tier.price;
+              const passEndDate = formatPassEndDate(tier.durationDays);
+              return (
               <div
                 key={tier.tier}
-                className={`neo-box p-6 sm:p-8 rounded-xl border-2 border-[#1C2028] flex flex-col justify-between relative ${
+                className={`neo-box p-6 sm:p-7 rounded-xl border-2 border-[#1C2028] flex flex-col justify-between relative ${
                   tier.popular
-                    ? "bg-[#FAF7F0] shadow-[6px_6px_0px_#1C2028] scale-[1.02]"
+                    ? "bg-[#FAF7F0] shadow-[6px_6px_0px_#1C2028]"
                     : "bg-white shadow-[4px_4px_0px_#1C2028]"
                 }`}
               >
@@ -339,6 +404,10 @@ export default function PricingPage() {
                       <span className="neo-tag bg-[#FF5722] text-white text-xs px-2.5 py-0.5 font-mono font-bold uppercase tracking-wider">
                         ★ MOST POPULAR · ALL-ACCESS
                       </span>
+                    ) : tier.badge ? (
+                      <span className="neo-tag bg-[#1C2028] text-white text-xs px-2.5 py-0.5 font-mono font-bold uppercase">
+                        {tier.badge}
+                      </span>
                     ) : (
                       <span className="neo-tag bg-[#FAF7F0] text-[#374151] text-xs px-2.5 py-0.5 font-mono font-bold uppercase">
                         ALL-ACCESS PASS
@@ -347,17 +416,20 @@ export default function PricingPage() {
                   </div>
 
                   <h2 className="text-xl font-mono font-bold text-[#1C2028] mb-1">{tier.label}</h2>
-                  <div className="flex items-baseline gap-1.5 mb-1.5">
+                  <div className="flex items-baseline gap-1.5 mb-1">
                     <span className="text-4xl font-mono font-extrabold text-[#1C2028]">
-                      ${tier.price.toFixed(2)}
+                      ${displayPrice.toFixed(0)}
                     </span>
                     <span className="text-xs font-mono text-[#4B5563] uppercase">
                       one-time · {tier.durationLabel}
                     </span>
                   </div>
-                  <p className="text-[#374151] font-sans text-sm mb-6 leading-relaxed">{tier.description}</p>
+                  <p className="text-xs font-mono font-semibold text-[#065F46] mb-3">
+                    Active through {passEndDate}
+                  </p>
+                  <p className="text-[#374151] font-sans text-sm mb-5 leading-relaxed">{tier.description}</p>
 
-                  <ul className="space-y-3 mb-8 text-sm font-sans text-[#1C2028]">
+                  <ul className="space-y-2.5 mb-7 text-sm font-sans text-[#1C2028]">
                     <li className="flex items-start gap-2">
                       <span className="text-[#FF5722] font-bold" aria-hidden="true">✓</span>
                       <span>
@@ -366,7 +438,7 @@ export default function PricingPage() {
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-[#FF5722] font-bold" aria-hidden="true">✓</span>
-                      <span>Unlimited AI Resume Tailor &amp; PDF/Markdown exports</span>
+                      <span>Unlimited AI Resume Tailor &amp; PDF/DOCX/Markdown exports</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-[#FF5722] font-bold" aria-hidden="true">✓</span>
@@ -374,6 +446,12 @@ export default function PricingPage() {
                         <strong>Futureproof AI Builder</strong> + 30-sec interview scripts
                       </span>
                     </li>
+                    {(tier.includesCoverLetter || includeCoverLetterBump) && (
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#10B981] font-bold" aria-hidden="true">✓</span>
+                        <span><strong>Honest Cover Letter + LinkedIn Review</strong> included</span>
+                      </li>
+                    )}
                     <li className="flex items-start gap-2">
                       <span className="text-[#10B981] font-bold" aria-hidden="true">✓</span>
                       <span>One-time payment · Never auto-renews</span>
@@ -390,14 +468,18 @@ export default function PricingPage() {
                       : "bg-[#1C2028] text-white hover:bg-black"
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
-                  {loading === tier.tier ? "Connecting to Stripe..." : `Unlock ${tier.durationLabel} All-Access`}
+                  {loading === tier.tier ? "Connecting to Stripe..." : `Unlock ${tier.durationLabel} ($${displayPrice.toFixed(0)})`}
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
 
-          {/* Non-subscription note */}
-          <div className="neo-box bg-[#F4F1EA] p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl text-center max-w-2xl mx-auto mt-10">
+          {/* Non-subscription & money-back guarantee notes */}
+          <div className="neo-box bg-[#F4F1EA] p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl text-center max-w-2xl mx-auto mt-10 space-y-2">
+            <p className="text-sm font-sans font-semibold text-[#065F46]">
+              ✅ {MONEY_BACK_GUARANTEE_TEXT}
+            </p>
             <p className="text-sm font-sans font-medium text-[#1C2028] leading-relaxed">
               🛡️ {NON_SUBSCRIPTION_MESSAGE}
             </p>
@@ -445,8 +527,18 @@ export default function PricingPage() {
 
       <AuthModal
         isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
-        onSuccess={() => setShowAuthModal(false)}
+        onClose={() => {
+          setShowAuthModal(false);
+          setPendingTier(null);
+        }}
+        onSuccess={() => {
+          setShowAuthModal(false);
+          if (pendingTier) {
+            const tier = pendingTier;
+            setPendingTier(null);
+            setTimeout(() => handleSelectTier(tier), 150);
+          }
+        }}
         title="Sign in to get started"
         description={
           FREE_RESUME_LIMIT > 0

@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/app/contexts/AuthContext";
-import { supabase } from "@/app/lib/supabase/client";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, refreshSession } = useAuth();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -16,24 +15,30 @@ export default function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
   const [invalidLink, setInvalidLink] = useState(false);
   const [hasHash, setHasHash] = useState(false);
+  const [recoveryTokens, setRecoveryTokens] = useState<{ accessToken: string; refreshToken?: string } | null>(null);
 
   useEffect(() => {
-    setHasHash(typeof window !== "undefined" && window.location.hash.includes("type=recovery"));
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    const recovery = hash.includes("type=recovery") && hash.includes("access_token=");
+    setHasHash(recovery);
+    if (recovery) {
+      const params = new URLSearchParams(hash.replace(/^#/, ""));
+      const accessToken = params.get("access_token");
+      const refreshToken = params.get("refresh_token") || undefined;
+      if (accessToken) {
+        setRecoveryTokens({ accessToken, refreshToken });
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+    }
   }, []);
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user && !hasHash) {
+    if (!user && !hasHash && !recoveryTokens) {
       setInvalidLink(true);
     }
-  }, [authLoading, user, hasHash]);
-
-  // If hash present but no session after processing, token may be expired
-  useEffect(() => {
-    if (!hasHash || user) return;
-    const t = setTimeout(() => setInvalidLink(true), 5000);
-    return () => clearTimeout(t);
-  }, [hasHash, user]);
+  }, [authLoading, user, hasHash, recoveryTokens]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,19 +47,30 @@ export default function ResetPasswordPage() {
       setError("Passwords do not match");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters");
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters");
       return;
     }
 
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) {
-        setError(error.message);
+      const res = await fetch("/api/auth/update-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password,
+          accessToken: recoveryTokens?.accessToken,
+          refreshToken: recoveryTokens?.refreshToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || "Could not update password.");
         setLoading(false);
         return;
       }
+      await refreshSession();
       setSuccess(true);
       setTimeout(() => router.push("/"), 2000);
     } catch {

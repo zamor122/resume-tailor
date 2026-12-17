@@ -18,16 +18,20 @@ describe('apiRateLimiter utilities', () => {
   });
 
   describe('extractIPAddress', () => {
-    it('uses the RIGHTMOST x-forwarded-for entry (the leftmost is client-supplied)', () => {
+    it('ignores client-spoofed x-forwarded-for and reads trusted proxy headers (ART-062)', () => {
       const headers = new Headers();
       headers.set('x-forwarded-for', '192.168.1.1, 10.0.0.1');
 
       const req = new NextRequest('http://localhost:3000', { headers });
       const ip = extractIPAddress(req);
 
-      // The trusted proxy APPENDS the real client, so the last entry is the trustworthy one.
-      // Trusting the leftmost let a caller forge their identity with one header.
-      expect(ip).toBe('10.0.0.1');
+      expect(ip).toBe('unknown');
+
+      const trustedHeaders = new Headers();
+      trustedHeaders.set('x-forwarded-for', '1.2.3.4');
+      trustedHeaders.set('x-vercel-forwarded-for', '10.0.0.1');
+      const trustedReq = new NextRequest('http://localhost:3000', { headers: trustedHeaders });
+      expect(extractIPAddress(trustedReq)).toBe('10.0.0.1');
     });
 
     it('should extract IP from x-real-ip header', () => {
@@ -100,7 +104,7 @@ describe('apiRateLimiter utilities', () => {
   describe('checkApiRateLimit', () => {
     it('should extract IP and check rate limits', async () => {
       const headers = new Headers();
-      headers.set('x-forwarded-for', '192.168.1.1');
+      headers.set('cf-connecting-ip', '192.168.1.1');
       
       const req = new NextRequest('http://localhost:3000', { headers });
       

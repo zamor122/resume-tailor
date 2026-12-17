@@ -7,6 +7,7 @@ import {
   resumeDownloadFilename,
   resumeDownloadFilenamePdf,
 } from "@/app/utils/resumeDownload";
+import { downloadResumeAsDocx } from "@/app/utils/docxGenerator";
 import { analytics } from "@/app/services/analytics";
 import { useFeedback } from "@/app/contexts/FeedbackContext";
 import PdfTemplateSelectModal from "./PdfTemplateSelectModal";
@@ -33,6 +34,7 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
   section,
 }) => {
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [docxLoading, setDocxLoading] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showPdfTemplateModal, setShowPdfTemplateModal] = useState(false);
   const baseName = resumeDownloadFilename(jobTitle || "resume");
@@ -85,6 +87,31 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
     setDropdownOpen(false);
   };
 
+  const handleDocx = async () => {
+    setDropdownOpen(false);
+    setDocxLoading(true);
+    try {
+      await downloadResumeAsDocx(markdownContent, `${baseName}.docx`);
+      analytics.trackEvent(analytics.events.EXPORT_RESUME, {
+        ...analytics.getTrackingContext({ section, resumeId, jobTitle: jobTitle || undefined }),
+        element: "download_docx",
+        format: "docx",
+        source,
+      });
+      try {
+        if (typeof window !== "undefined") sessionStorage.setItem("airesumetailor_converted", "1");
+      } catch {
+        // ignore
+      }
+      feedback?.showDidThisHelpPrompt("download");
+    } catch (e) {
+      console.error("DOCX download failed:", e);
+      alert("Failed to generate Word (.docx) file. Please try again.");
+    } finally {
+      setDocxLoading(false);
+    }
+  };
+
   const buttonBase =
     "neo-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border-2 border-[#1C2028] transition-all";
 
@@ -113,6 +140,14 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
                   className="w-full text-left px-3.5 py-2 text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] disabled:opacity-50 font-bold"
                 >
                   {pdfLoading ? "GENERATING…" : "📄 DOWNLOAD AS PDF"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDocx}
+                  disabled={docxLoading}
+                  className="w-full text-left px-3.5 py-2 text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] disabled:opacity-50 font-bold border-t border-[#1C2028]/20"
+                >
+                  {docxLoading ? "GENERATING DOCX…" : "📘 DOWNLOAD AS WORD (.DOCX)"}
                 </button>
                 <button
                   type="button"
@@ -163,6 +198,15 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
               <span>PDF</span>
             </>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={handleDocx}
+          disabled={docxLoading}
+          aria-label="Download resume as Word DOCX"
+          className={`${buttonBase} bg-[#FAF7F0] hover:bg-[#FFE0B2] text-[#1C2028] dark:bg-[#21262D] dark:text-[#FAF7F0] shadow-[2px_2px_0px_#1C2028] disabled:opacity-50`}
+        >
+          <span>{docxLoading ? "DOCX…" : "DOCX"}</span>
         </button>
         <button
           type="button"

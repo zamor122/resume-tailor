@@ -59,7 +59,7 @@ export function GamificationProvider({
   const [xp, setXp] = useState(initialXp);
   const [level, setLevel] = useState(calculateLevel(initialXp));
   const [streak, setStreak] = useState(initialStreak);
-  const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [sfxEnabled, setSfxEnabled] = useState(false);
   const [completedQuestIds, setCompletedQuestIds] = useState<string[]>([]);
   const [readArticleSlugs, setReadArticleSlugs] = useState<string[]>([]);
   const [awardedActionKeys, setAwardedActionKeys] = useState<string[]>([]);
@@ -78,7 +78,7 @@ export function GamificationProvider({
         setXp(currentXp);
         setLevel(calculateLevel(currentXp));
         setStreak(typeof parsed.streak === "number" ? parsed.streak : initialStreak);
-        setSfxEnabled(parsed.sfxEnabled ?? true);
+        setSfxEnabled(parsed.sfxEnabled ?? false);
         if (Array.isArray(parsed.completedQuests)) {
           setCompletedQuestIds(parsed.completedQuests);
         }
@@ -100,7 +100,7 @@ export function GamificationProvider({
           level: calculateLevel(initialXp),
           streak: initialStreak,
           lastActiveDate: getTodayString(),
-          sfxEnabled: true,
+          sfxEnabled: false,
           completedQuests: [],
           totalTailoredCount: 0,
           readArticleSlugs: [],
@@ -342,7 +342,7 @@ const DEFAULT_GAMIFICATION_FALLBACK: GamificationContextValue = {
   streak: 1,
   xp: 0,
   level: 1,
-  sfxEnabled: true,
+  sfxEnabled: false,
   quests: [],
   readArticleSlugs: [],
   awardedActionKeys: [],

@@ -3,8 +3,16 @@ import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { obfuscateResume } from "@/app/utils/resumeObfuscator";
 import { cleanJobDescription } from "@/app/utils/jobDescriptionCleaner";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
+import { getGuestTokenFromRequest, setGuestTokenCookie } from "@/app/lib/authCookies";
+import {
+  GUEST_RUN_TTL_MS,
+  generateGuestToken,
+  hashGuestToken,
+  isValidGuestToken,
+} from "@/app/utils/guestToken";
+import { validateTextFieldCaps } from "@/app/utils/apiSecurity";
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 export const preferredRegion = 'auto';
 export const maxDuration = 30;
 
@@ -33,6 +41,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const capError = validateTextFieldCaps({
+      resume: originalResume,
+      jobDescription: typeof jobDescription === "string" ? jobDescription : undefined,
+    });
+    if (capError) return capError;
+
     // When userId is provided, verify the caller is authenticated and matches
     if (userId) {
       const authResult = await requireAuth(req, { accessToken });
@@ -57,7 +71,20 @@ export async function POST(req: NextRequest) {
           ? matchScore
           : {};
 
+    let issuedGuestToken: string | null = null;
+    let guestTokenHash: string | null = null;
+    if (!userId) {
+      const presented = getGuestTokenFromRequest(req, typeof sessionId === "string" ? sessionId : undefined);
+      if (isValidGuestToken(presented)) {
+        guestTokenHash = hashGuestToken(presented);
+      } else {
+        issuedGuestToken = generateGuestToken();
+        guestTokenHash = hashGuestToken(issuedGuestToken);
+      }
+    }
+
     // Prepare insert data
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const insertData: any = {
       original_content: originalResume,
       tailored_content: tailoredResume,
@@ -73,25 +100,27 @@ export async function POST(req: NextRequest) {
       free_reveal: obfuscationResult.freeReveal,
     };
 
-    // Add optional fields
-    if (sessionId) {
-      insertData.session_id = sessionId;
-    }
     if (userId) {
       insertData.user_id = userId;
+      insertData.counted_against_quota = true;
+    } else if (guestTokenHash) {
+      insertData.guest_token_hash = guestTokenHash;
+      insertData.guest_expires_at = new Date(Date.now() + GUEST_RUN_TTL_MS).toISOString();
+      insertData.is_guest_run = true;
+      insertData.counted_against_quota = false;
     }
 
-    // Check if resume already exists for this session (idempotent)
+    // Create / upsert by verified guest_token_hash (never legacy session_id strings)
     let resumeId: string | null = null;
-    if (sessionId) {
+    if (guestTokenHash && !issuedGuestToken) {
       const { data: existing } = await supabaseAdmin
         .from('resumes')
         .select('id')
-        .eq('session_id', sessionId)
+        .eq('guest_token_hash', guestTokenHash)
+        .is('user_id', null)
         .single();
 
       if (existing) {
-        // Update existing resume
         const { data: updated, error: updateError } = await supabaseAdmin
           .from('resumes')
           .update(insertData)
@@ -102,7 +131,7 @@ export async function POST(req: NextRequest) {
         if (updateError) {
           console.error('Error updating resume:', updateError);
           return NextResponse.json(
-            { error: "Failed to update resume", message: updateError.message },
+            { error: "Failed to update resume" },
             { status: 500 }
           );
         }
@@ -111,7 +140,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // If no existing resume, create new one
     if (!resumeId) {
       const { data: resume, error: resumeError } = await supabaseAdmin
         .from('resumes')
@@ -122,7 +150,7 @@ export async function POST(req: NextRequest) {
       if (resumeError) {
         console.error('Error saving resume:', resumeError);
         return NextResponse.json(
-          { error: "Failed to save resume", message: resumeError.message },
+          { error: "Failed to save resume" },
           { status: 500 }
         );
       }
@@ -130,18 +158,19 @@ export async function POST(req: NextRequest) {
       resumeId = resume?.id || null;
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       resumeId,
     });
+    if (issuedGuestToken) {
+      setGuestTokenCookie(response, issuedGuestToken);
+    }
+    return response;
 
   } catch (error) {
     console.error("Error in resume save API:", error);
     return NextResponse.json(
-      {
-        error: "Failed to save resume",
-        message: error instanceof Error ? error.message : "Unknown error"
-      },
+      { error: "Failed to save resume" },
       { status: 500 }
     );
   }

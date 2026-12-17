@@ -36,6 +36,7 @@ vi.mock('@/app/lib/supabase/server', () => ({
 describe('POST /api/resume/retrieve', () => {
   const mockResume = {
     id: 'resume-123',
+    user_id: 'user-1',
     original_content: 'Original',
     tailored_content: 'Tailored',
     obfuscated_content: 'Obfuscated',
@@ -164,7 +165,7 @@ describe('POST /api/resume/retrieve', () => {
     expect(data.resumeAST).toEqual({ experience: [{ company: 'Tech Corp' }] });
   });
 
-  it('should return 403 when user tries to retrieve someone elses resume (anti-IDOR)', async () => {
+  it('should return uniform 404 when user tries to retrieve someone elses resume (anti-IDOR + ART-027)', async () => {
     const foreignResume = {
       ...mockResume,
       user_id: 'victim-user-id',
@@ -177,9 +178,9 @@ describe('POST /api/resume/retrieve', () => {
     });
 
     const response = await POST(req);
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     const data = await response.json();
-    expect(data.error).toContain('Access denied');
+    expect(data.error).toBe('Resume not found');
   });
 
   it('should sanitize suggestions and strip realText from contentMap when isUnlocked is false', async () => {

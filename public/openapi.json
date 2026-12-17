@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "AI Resume Tailor & Futureproof Public Agent API",
-    "version": "2.0.0",
-    "description": "Machine-readable API specification for AI Resume Tailor (https://airesumetailor.com) and Futureproof (https://futureproof.airesumetailor.com). Enables AI assistants and career agents to analyze resumes for verified industry-standard AI tools, generate coherent AI experience bullet upgrades, and run ATS keyword simulations.",
+    "title": "AI Resume Tailor & Futureproof Public API",
+    "version": "2.1.0",
+    "description": "Machine-readable OpenAPI 3.1 specification for AI Resume Tailor (https://airesumetailor.com) and Futureproof (https://futureproof.airesumetailor.com). Supports deterministic ATS scoring, zero-fabrication tailoring, per-tool attested Futureproof upgrades, grounded cover letters, and paste-in LinkedIn reviews.",
     "contact": {
       "name": "AI Resume Tailor",
       "url": "https://airesumetailor.com/agents"
@@ -16,11 +16,36 @@
     }
   ],
   "paths": {
+    "/api/resume/score": {
+      "post": {
+        "operationId": "scoreResumeDeterministically",
+        "summary": "Deterministically score resume text against a job description",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["resumeText", "jobDescription"],
+                "properties": {
+                  "resumeText": { "type": "string", "minLength": 20, "maxLength": 50000 },
+                  "jobDescription": { "type": "string", "minLength": 20, "maxLength": 30000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Deterministic score (0-100), rubricVersion, breakdown, and keywordGap" },
+          "400": { "description": "Invalid input" },
+          "413": { "description": "Payload exceeds maximum character limits" }
+        }
+      }
+    },
     "/api/futureproof/analyze": {
       "post": {
         "operationId": "analyzeResumeForAiExperience",
-        "summary": "Detect profession, timeline eligibility, and verified industry-standard AI tools for a resume",
-        "description": "Free public endpoint (rate-limited at 30 req/min per IP). Classifies the candidate's industry and sub-role, flags pre-2023 roles for timeline safety, and returns 4-6 real, compliance-aware AI tools matched to their work history.",
+        "summary": "Detect profession, timeline eligibility, and verified industry-standard AI tools (never pre-selected)",
         "requestBody": {
           "required": true,
           "content": {
@@ -29,69 +54,17 @@
                 "type": "object",
                 "required": ["resumeText"],
                 "properties": {
-                  "resumeText": {
-                    "type": "string",
-                    "minLength": 80,
-                    "description": "Plain text of the candidate's current resume"
-                  },
-                  "comfortLevel": {
-                    "type": "string",
-                    "enum": ["everyday", "automator"],
-                    "default": "everyday",
-                    "description": "Depth of AI adoption framing"
-                  }
+                  "resumeText": { "type": "string", "minLength": 80, "maxLength": 50000 },
+                  "industryOverride": { "type": "string" }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Detected industry, roles, and curated real AI tool recommendations",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "industry": { "type": "string" },
-                    "industryDisplayName": { "type": "string" },
-                    "subRoleLabel": { "type": "string" },
-                    "hasRecentRoles": { "type": "boolean" },
-                    "detectedRoles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": { "type": "string" },
-                          "title": { "type": "string" },
-                          "company": { "type": "string" },
-                          "dateRange": { "type": "string" },
-                          "isRecentForAi": { "type": "boolean" }
-                        }
-                      }
-                    },
-                    "recommendedTools": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": { "type": "string" },
-                          "name": { "type": "string" },
-                          "vendor": { "type": "string" },
-                          "complianceBadges": { "type": "array", "items": { "type": "string" } },
-                          "isIndustryStandard": { "type": "boolean" },
-                          "preselected": { "type": "boolean" },
-                          "shortDescription": { "type": "string" },
-                          "fitReason": { "type": "string" }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": { "description": "Resume text missing or under 80 characters" },
+          "200": { "description": "Detected industry, pre-2023 safety flags, and attested/unselected catalog tools" },
+          "400": { "description": "Invalid input" },
+          "422": { "description": "Input failed resume-likeness verification" },
           "429": { "description": "Rate limit exceeded" }
         }
       }
@@ -99,8 +72,7 @@
     "/api/futureproof/generate": {
       "post": {
         "operationId": "generateFutureproofUpgrades",
-        "summary": "Generate coherent, role-matched AI bullet upgrades and interview talking points",
-        "description": "Returns 2 full before/after bullet upgrades + skills block for free previews. Supplying a Bearer token for a user with an active one-time pass unlocks all bullet upgrades, full mergedResume, and 30-second interview talking points.",
+        "summary": "Generate attested, role-matched AI bullet upgrades, Learning Goals, and interview scripts",
         "requestBody": {
           "required": true,
           "content": {
@@ -109,10 +81,19 @@
                 "type": "object",
                 "required": ["resumeText"],
                 "properties": {
-                  "resumeText": { "type": "string", "minLength": 80 },
+                  "resumeText": { "type": "string", "minLength": 80, "maxLength": 50000 },
                   "industry": { "type": "string" },
-                  "selectedToolIds": { "type": "array", "items": { "type": "string" } },
-                  "useIndustryStandards": { "type": "boolean", "default": true },
+                  "attestations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["toolId", "status"],
+                      "properties": {
+                        "toolId": { "type": "string" },
+                        "status": { "type": "string", "enum": ["used", "want_to_learn"] }
+                      }
+                    }
+                  },
                   "comfortLevel": { "type": "string", "enum": ["everyday", "automator"], "default": "everyday" }
                 }
               }
@@ -120,10 +101,63 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Generated AI bullet upgrades, skills block, and interview talking points"
-          },
-          "400": { "description": "Invalid input" },
+          "200": { "description": "Attested bullet upgrades, structured free preview segments, Learning Goals section, and interview scripts" },
+          "400": { "description": "Invalid comfortLevel or unknown toolId" },
+          "422": { "description": "Input failed resume validation" },
+          "429": { "description": "Rate limit exceeded or preview allowance reached" }
+        }
+      }
+    },
+    "/api/cover-letter/generate": {
+      "post": {
+        "operationId": "generateGroundedCoverLetter",
+        "summary": "Generate a zero-fabrication cover letter grounded in resume evidence",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["resumeText", "jobDescription"],
+                "properties": {
+                  "resumeText": { "type": "string", "minLength": 40, "maxLength": 50000 },
+                  "jobDescription": { "type": "string", "minLength": 40, "maxLength": 30000 },
+                  "tone": { "type": "string", "enum": ["direct", "warm", "executive"], "default": "direct" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Opening preview (free) or full cover letter (Career Bundle / +$7 bump)" },
+          "422": { "description": "Input failed resume or job description likeness checks" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+    "/api/linkedin/review": {
+      "post": {
+        "operationId": "reviewLinkedInText",
+        "summary": "Audit pasted LinkedIn Headline, About, and Experience text (no URL scraping)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "headline": { "type": "string", "maxLength": 400 },
+                  "about": { "type": "string", "maxLength": 8000 },
+                  "experienceText": { "type": "string", "maxLength": 30000 },
+                  "targetRole": { "type": "string", "maxLength": 300 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Searchability score, headline suggestions, and profile feedback" },
+          "422": { "description": "URL scraping blocked or input too short" },
           "429": { "description": "Rate limit exceeded" }
         }
       }

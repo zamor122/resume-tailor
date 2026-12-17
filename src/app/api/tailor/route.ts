@@ -202,8 +202,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "Processing Error",
-        message,
-        details: error instanceof Error ? error.stack : undefined,
+        message: "Unable to complete resume tailoring. Please try again.",
       },
       { status: 500 }
     );

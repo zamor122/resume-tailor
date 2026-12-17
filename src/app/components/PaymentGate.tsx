@@ -51,9 +51,8 @@ export default function PaymentGate({
     setShowTierModal(true);
   };
 
-  const handleTierSelect = (tier: '2D' | '7D' | '30D') => {
+  const handleTierSelect = (tier: string) => {
     // Tier selection is handled by TierSelectionModal
-    // This callback is for future use if needed
   };
 
   if (authLoading || checkingAccess) {

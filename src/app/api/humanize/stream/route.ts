@@ -1,10 +1,17 @@
 import { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getModelFromSession } from "@/app/utils/model-helper";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { obfuscateResume } from "@/app/utils/resumeObfuscator";
 import { checkApiRateLimit, trackRateLimitHit, estimateTokens } from "@/app/utils/apiRateLimiter";
 import { trackEventServer } from "@/app/utils/umamiServer";
-import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
+import {
+  extractAuthToken,
+  getAuthenticatedUserDetailed,
+  requireAuth,
+  verifyUserIdMatch,
+} from "@/app/utils/auth";
 import { checkAnonymousTailorAllowed, recordAnonymousTailorUsage } from "@/app/utils/anonymousTailorAllowance";
 import {
   startLangfuseTrace,
@@ -20,12 +27,55 @@ import type { AgentState } from "@/app/agent/state";
 import { getAccessInfoServer } from "@/app/utils/accessManager";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from "@/app/config/pricing";
 import { runWithProgressEmitter } from "@/app/utils/agentProgressEmitter";
+import { containsLockedPlaceholder } from "@/app/utils/gatingSanitizer";
 import {
-  sanitizeSuggestionsForLocked,
-  sanitizeSectionGroupsForLocked,
-  sanitizeContentMapForLocked,
-  containsLockedPlaceholder,
-} from "@/app/utils/gatingSanitizer";
+  apiErrorResponse,
+  checkJobDescriptionLikeness,
+  checkResumeLikeness,
+  enforceDistributedRateLimit,
+  parseJsonBodyWithCap,
+  validateTextFieldCaps,
+} from "@/app/utils/apiSecurity";
+import { getGuestTokenFromRequest, setGuestTokenCookie } from "@/app/lib/authCookies";
+import {
+  GUEST_RUN_TTL_MS,
+  generateGuestToken,
+  hashGuestToken,
+  isValidGuestToken,
+} from "@/app/utils/guestToken";
+import { serializeResumeResult } from "@/app/utils/resultSerializer";
+import {
+  RUBRIC_VERSION,
+  computeKeywordPanel,
+  selectBestHonestCandidate,
+} from "@/app/utils/deterministicScorer";
+import {
+  groundKeywordsWithEvidence,
+  stripUnresolvedPlaceholders,
+} from "@/app/utils/honestyGrounding";
+import {
+  MODEL_VERSION,
+  computeTailorInputHash,
+  getCachedTailorWinner,
+  saveCachedTailorWinner,
+} from "@/app/services/reproducibilityCache";
+import { detectResumeLanguage } from "@/app/utils/languageSupport";
+
+const HumanizeStreamSchema = z.object({
+  resume: z.string().min(1, "Missing resume content (minimum 50 characters)"),
+  jobDescription: z.string().optional().default(""),
+  sessionId: z.string().max(256).optional(),
+  guestToken: z.string().max(256).optional(),
+  modelKey: z.string().max(128).optional(),
+  userId: z.string().max(128).optional(),
+  accessToken: z.string().max(4096).optional(),
+  jobTitle: z.string().max(200).optional(),
+  parentResumeId: z.string().max(128).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
+  elicitationFacts: z.array(z.unknown()).max(12).optional(),
+  outputLanguage: z.enum(["auto", "en", "es"]).optional().default("auto"),
+  optionalKeywordsToInclude: z.array(z.string().max(80)).max(20).optional(),
+});
 
 export const runtime = "nodejs";
 export const preferredRegion = "auto";
@@ -109,11 +159,14 @@ function sendSSE(controller: ReadableStreamDefaultController, event: string, dat
  * Stream resume tailoring process using LangGraph Agentic Engine
  */
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  const parsedBody = await parseJsonBodyWithCap(req, HumanizeStreamSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+
   const {
     resume,
     jobDescription,
     sessionId,
+    guestToken: bodyGuestToken,
     modelKey,
     userId,
     accessToken,
@@ -121,13 +174,19 @@ export async function POST(req: NextRequest) {
     parentResumeId,
     preferences: incomingPreferences,
     elicitationFacts: incomingElicitationFacts,
-  } = body;
+    outputLanguage: requestedLang,
+  } = parsedBody.data;
 
-  const preferences: TailoringPreferences = incomingPreferences || DEFAULT_PREFERENCES;
+  const capError = validateTextFieldCaps({
+    resume,
+    jobDescription,
+    requestId: parsedBody.requestId,
+  });
+  if (capError) return capError;
 
-  // Guided-elicitation facts: TRUE specifics the candidate supplied in their own
-  // words. Only strings survive; everything else is dropped so a malformed or
-  // skipped answer can never inject anything. Empty -> pipeline behaves as today.
+  const preferences: TailoringPreferences = (incomingPreferences as unknown as TailoringPreferences) || DEFAULT_PREFERENCES;
+
+  // Guided-elicitation facts: TRUE specifics the candidate supplied in their own words.
   const userSuppliedFacts: ElicitationFact[] = Array.isArray(incomingElicitationFacts)
     ? incomingElicitationFacts
         .filter(
@@ -143,80 +202,188 @@ export async function POST(req: NextRequest) {
     : [];
 
   if (!resume || resume.trim().length < 50) {
-    return new Response(
-      JSON.stringify({ error: "Missing resume content (minimum 50 characters)" }),
-      {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      }
-    );
+    return apiErrorResponse({
+      code: "RESUME_TOO_SHORT",
+      message: "Missing resume content (minimum 50 characters).",
+      status: 400,
+      fields: { resume: "Minimum 50 characters required." },
+      requestId: parsedBody.requestId,
+    });
   }
 
   if (containsLockedPlaceholder(resume)) {
-    return new Response(
-      JSON.stringify({
-        error:
-          "Your resume input contains locked preview text from a previous version. Please paste or upload your original resume text.",
-      }),
-      {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      }
-    );
+    return apiErrorResponse({
+      code: "LOCKED_PREVIEW_INPUT",
+      message:
+        "Your resume input contains locked preview text from a previous version. Please paste or upload your original resume text.",
+      status: 400,
+      fields: { resume: "Please paste your original unlocked resume text." },
+      requestId: parsedBody.requestId,
+    });
   }
+
+  // ART-065: Deterministic pre-inference resume & JD likeness gate
+  const resumeLikeness = checkResumeLikeness(resume);
+  if (resumeLikeness.status === "reject") {
+    return apiErrorResponse({
+      code: "NON_RESUME_INPUT",
+      message: resumeLikeness.reason || "That does not look like a resume.",
+      status: 422,
+      fields: { resume: resumeLikeness.reason || "Please paste a valid resume." },
+      extra: { detectedType: resumeLikeness.detectedType },
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  if (jobDescription && jobDescription.trim().length > 0) {
+    const jdLikeness = checkJobDescriptionLikeness(jobDescription);
+    if (jdLikeness.status === "reject") {
+      return apiErrorResponse({
+        code: "INVALID_JOB_DESCRIPTION",
+        message: jdLikeness.reason || "Please provide a valid job description.",
+        status: 422,
+        fields: { jobDescription: jdLikeness.reason || "Invalid job description." },
+        extra: { detectedType: jdLikeness.detectedType },
+        requestId: parsedBody.requestId,
+      });
+    }
+  }
+
+  // ART-067: Language detection & supported-language gate
+  const langDetection = detectResumeLanguage(resume);
+  if (!langDetection.supported && requestedLang === "auto") {
+    return apiErrorResponse({
+      code: "UNSUPPORTED_LANGUAGE",
+      message:
+        langDetection.warning ||
+        "English and Spanish resumes are supported right now. Select English output to translate or paste an English/Spanish resume.",
+      status: 422,
+      extra: { detectedLanguage: langDetection.languageLabel },
+      requestId: parsedBody.requestId,
+    });
+  }
+  const effectiveOutputLanguage =
+    requestedLang !== "auto"
+      ? requestedLang
+      : langDetection.detectedLanguage === "es"
+        ? "es"
+        : "en";
 
   let authenticatedUserId: string | null = null;
   let anonymousHashedIP: string | null = null;
+  let remainingAuditsBeforeRun: number | null = null;
 
+  const passiveToken = extractAuthToken(req, { accessToken });
   if (userId) {
     const authResult = await requireAuth(req, { accessToken });
     if ("error" in authResult) {
-      return new Response(
-        JSON.stringify({ error: `Sign in to tailor your resume. Your first ${FREE_RESUME_LIMIT} is free.`, requireAuth: true }),
-        { status: 401, headers: { "Content-Type": "application/json" } }
-      );
+      return apiErrorResponse({
+        code: "AUTH_REQUIRED",
+        message: `Sign in to tailor your resume. Your first ${FREE_RESUME_LIMIT} is free.`,
+        status: 401,
+        extra: { requireAuth: true },
+        requestId: parsedBody.requestId,
+      });
     }
     const verifyResult = verifyUserIdMatch(authResult.userId, userId);
     if ("error" in verifyResult) return verifyResult.error;
     authenticatedUserId = authResult.userId;
+  } else if (passiveToken) {
+    const userObj = await getAuthenticatedUserDetailed(passiveToken);
+    if (userObj) {
+      authenticatedUserId = userObj.id;
+    }
+  }
 
-    // Enforce free audit cap for unpaid accounts before incurring AI costs
+  // Enforce verified email before running free account audits (ART-035)
+  if (authenticatedUserId && passiveToken) {
+    const detailedUser = await getAuthenticatedUserDetailed(passiveToken);
+    if (detailedUser && detailedUser.emailConfirmed === false) {
+      return apiErrorResponse({
+        code: "EMAIL_UNVERIFIED",
+        message: "Please confirm your email address via the link we sent you before running your free ATS audits.",
+        status: 403,
+        extra: { requireEmailConfirmation: true },
+        requestId: parsedBody.requestId,
+      });
+    }
+  }
+
+  // Compute deterministic cache key first so identical reruns hit cache without consuming audits (ART-002 / ART-007)
+  const resolvedModelVersion = modelKey || MODEL_VERSION;
+  const inputHash = computeTailorInputHash({
+    resumeText: resume,
+    jobDescription: jobDescription || "",
+    calibrationAnswers: userSuppliedFacts,
+    preferences: preferences as unknown as Record<string, unknown>,
+    outputLanguage: effectiveOutputLanguage,
+    modelVersion: resolvedModelVersion,
+    rubricVersion: RUBRIC_VERSION,
+  });
+  const cachedWinner = await getCachedTailorWinner(inputHash);
+
+  if (authenticatedUserId) {
+    // ART-003: Pre-flight entitlement check BEFORE calibration / Cerebras inference
     try {
       const accessInfo = await getAccessInfoServer(authenticatedUserId);
-      if (!accessInfo?.hasAccess) {
+      if (!accessInfo?.hasAccess && !cachedWinner) {
         const { count } = await supabaseAdmin
           .from("resumes")
           .select("id", { count: "exact", head: true })
-          .eq("user_id", authenticatedUserId);
-        if ((count ?? 0) >= FREE_AUDIT_LIMIT) {
-          return new Response(
-            JSON.stringify({
-              error: `You've used your ${FREE_AUDIT_LIMIT} free ATS audits. Purchase a one-time pass starting at $9 to tailor unlimited resumes and download PDFs.`,
+          .eq("user_id", authenticatedUserId)
+          .eq("counted_against_quota", true);
+        const used = count ?? 0;
+        remainingAuditsBeforeRun = Math.max(0, FREE_AUDIT_LIMIT - used);
+        if (used >= FREE_AUDIT_LIMIT) {
+          return apiErrorResponse({
+            code: "FREE_AUDITS_EXHAUSTED",
+            message: `You've used your ${FREE_AUDIT_LIMIT} free ATS audits. Unlock unlimited tailoring & full PDF/DOCX exports with a one-time pass starting at $9.`,
+            status: 402,
+            extra: {
+              reason: "free_audits_exhausted",
+              remaining: 0,
               requireUpgrade: true,
-            }),
-            { status: 402, headers: { "Content-Type": "application/json" } }
-          );
+              upgrade_options: [
+                { tier: "2D", priceCents: 900, label: "48-Hour Sprint Pass ($9)" },
+                { tier: "14D", priceCents: 1900, label: "14-Day Job Hunt Pass ($19)" },
+                { tier: "30D", priceCents: 2900, label: "30-Day Full Access ($29)" },
+              ],
+            },
+            requestId: parsedBody.requestId,
+          });
         }
       }
     } catch (quotaErr) {
       console.warn("[Stream API] Pre-flight audit quota check failed:", quotaErr);
     }
-  } else {
+  } else if (!cachedWinner) {
     const { allowed, hashedIP: anonHashedIP } = await checkAnonymousTailorAllowed(req);
     anonymousHashedIP = anonHashedIP;
     if (!allowed) {
-      return new Response(
-        JSON.stringify({
-          error: "You've used your 1 free preview. Create a free account for ATS audits & previews, or purchase a pass from $9 for full downloads.",
-          requireAuth: true,
-          anonymousLimitExceeded: true,
-        }),
-        { status: 401, headers: { "Content-Type": "application/json" } }
-      );
+      return apiErrorResponse({
+        code: "GUEST_LIMIT_REACHED",
+        message: "You've used your 1 free guest preview. Create a free account for 2 more free ATS audits, or purchase a pass from $9 for full exports.",
+        status: 401,
+        extra: { requireAuth: true, anonymousLimitExceeded: true },
+        requestId: parsedBody.requestId,
+      });
     }
   }
 
-  // Check rate limits
+  // Generate or validate cryptographic guest token for unclaimed runs (ART-001 / ART-033)
+  let issuedGuestToken: string | null = null;
+  let guestTokenHash: string | null = null;
+  if (!authenticatedUserId) {
+    const existingGuestToken = getGuestTokenFromRequest(req, bodyGuestToken ?? sessionId);
+    if (isValidGuestToken(existingGuestToken)) {
+      guestTokenHash = hashGuestToken(existingGuestToken);
+    } else {
+      issuedGuestToken = generateGuestToken();
+      guestTokenHash = hashGuestToken(issuedGuestToken);
+    }
+  }
+
+  // Shared distributed rate limit + global daily budget circuit breaker (ART-034 / ART-062)
   const estimatedTokens = estimateTokens(resume + (jobDescription || ""));
   const modelToUse = modelKey || undefined;
   const { modelKey: selectedModel, sessionApiKeys } = await getModelFromSession(
@@ -225,17 +392,91 @@ export async function POST(req: NextRequest) {
     req.nextUrl.origin
   );
 
+  const distRate = await enforceDistributedRateLimit({
+    req,
+    endpoint: "humanize-stream",
+    userId: authenticatedUserId,
+    maxPerMinute: 12,
+    maxPerHour: 45,
+    estimatedTokens,
+    consumeGlobalBudget: !cachedWinner,
+  });
+  if (!distRate.allowed) return distRate.response;
+
   const rateLimitCheck = await checkApiRateLimit(req, "humanize-stream", selectedModel, estimatedTokens);
   if (!rateLimitCheck.allowed) {
     await trackRateLimitHit(req, "humanize-stream", rateLimitCheck, selectedModel, authenticatedUserId ?? undefined);
-    return new Response(
-      JSON.stringify({
-        error: "Service temporarily busy",
-        retryAfter: rateLimitCheck.retryAfter,
-        quotaExceeded: true,
-      }),
-      { status: 429, headers: { "Content-Type": "application/json" } }
+    return apiErrorResponse({
+      code: "RATE_LIMIT_EXCEEDED",
+      message: "Service temporarily busy. Please try again in a moment.",
+      status: 429,
+      extra: { retryAfter: rateLimitCheck.retryAfter, quotaExceeded: true },
+      requestId: parsedBody.requestId,
+    });
+  }
+
+  // Fast deterministic cache-hit response (ART-002 / ART-007): identical inputs return identical winner
+  if (cachedWinner) {
+    const isUnlockedCache = authenticatedUserId
+      ? Boolean((await getAccessInfoServer(authenticatedUserId))?.hasAccess)
+      : false;
+    const obfuscationCache = obfuscateResume(resume, cachedWinner.tailoredResume);
+    const serializedCache = serializeResumeResult(
+      {
+        originalResume: resume,
+        tailoredResume: cachedWinner.tailoredResume,
+        obfuscatedResume: obfuscationCache.obfuscatedResume,
+        contentMap: obfuscationCache.contentMap,
+        suggestions: cachedWinner.suggestions as any[],
+        sectionGroups: cachedWinner.sectionGroups as any[],
+        resumeAST: cachedWinner.resumeAST as any,
+        freeReveal: obfuscationCache.freeReveal,
+      },
+      isUnlockedCache
     );
+
+    const enc = new TextEncoder();
+    const cachedStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          enc.encode(
+            `event: complete\ndata: ${JSON.stringify({
+              tailoredResume: serializedCache.tailoredResume,
+              obfuscatedResume: serializedCache.obfuscatedResume,
+              segments: serializedCache.segments,
+              sampleBullets: serializedCache.sampleBullets,
+              suggestions: serializedCache.suggestions,
+              sectionGroups: serializedCache.sectionGroups,
+              resumeAST: serializedCache.resumeAST,
+              improvementMetrics: cachedWinner.improvementMetrics || {},
+              matchScore: cachedWinner.afterScore,
+              beforeScore: cachedWinner.beforeScore,
+              keywordGap: cachedWinner.keywordGap,
+              validationResult: null,
+              contentMap: serializedCache.contentMap,
+              freeReveal: serializedCache.freeReveal,
+              isUnlocked: isUnlockedCache,
+              isGuestRun: !authenticatedUserId,
+              rubricVersion: cachedWinner.rubricVersion,
+              modelVersion: cachedWinner.modelVersion,
+              cached: true,
+              remainingAudits: remainingAuditsBeforeRun,
+              progress: 100,
+            })}\n\n`
+          )
+        );
+        controller.close();
+      },
+    });
+    const cachedResponse = new NextResponse(cachedStream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
+    });
+    if (issuedGuestToken) setGuestTokenCookie(cachedResponse, issuedGuestToken);
+    return cachedResponse;
   }
 
   const stream = new ReadableStream({
@@ -440,7 +681,45 @@ export async function POST(req: NextRequest) {
         });
         if (streamClosed) return;
 
-        const tailoredResume = agentResult.finalResumeText || resume;
+        const rawTailoredResume = agentResult.finalResumeText || resume;
+        const placeholderSanitized = stripUnresolvedPlaceholders(rawTailoredResume).cleaned;
+
+        // Deterministic Best-of-N + honesty gate + floor guarantee (ART-007 / ART-040 / ART-041)
+        const jdForScoring = agentResult.selectedJobDescription || jobDescription || "";
+        const selectedCandidate = selectBestHonestCandidate({
+          candidates: [
+            {
+              tailoredResume: placeholderSanitized,
+              suggestions: agentResult.suggestions || [],
+            },
+          ],
+          rawSourceResume: resume,
+          jobDescription: jdForScoring,
+          calibrationAnswers: userSuppliedFacts,
+        });
+
+        const tailoredResume = selectedCandidate.winner.tailoredResume || placeholderSanitized;
+        const finalBeforeScore = selectedCandidate.beforeScore;
+        const finalAfterScore = selectedCandidate.afterScore;
+        const vettedSuggestions = selectedCandidate.winner.suggestions;
+        const detPanel = jdForScoring
+          ? computeKeywordPanel(tailoredResume, jdForScoring)
+          : null;
+        const finalKeywordGap = detPanel
+          ? {
+              foundInResume: detPanel.foundInResume,
+              missingKeywords: detPanel.missingKeywords,
+            }
+          : agentResult.keywordGap;
+
+        const keywordGrounding = groundKeywordsWithEvidence({
+          sourceResume: resume,
+          candidateKeywords: [
+            ...(finalKeywordGap?.missingKeywords || []),
+            ...(finalKeywordGap?.foundInResume || []),
+          ],
+          calibrationAnswers: userSuppliedFacts,
+        });
 
         // Stream sections (best-effort progressive rendering)
         try {
@@ -459,17 +738,39 @@ export async function POST(req: NextRequest) {
           console.warn("[Stream API] Section progressive streaming error (continuing to complete payload):", e);
         }
 
-        // Obfuscate for unauthorized / teaser view
+        // Obfuscate for unauthorized / teaser view & persist canonical run
         const obfuscationResult = obfuscateResume(resume, tailoredResume);
 
-        // Store in Supabase for both authenticated users and anonymous sessions
+        // Cache deterministic winning result keyed by normalized inputs + model/rubric version
+        await saveCachedTailorWinner(inputHash, {
+          tailoredResume,
+          suggestions: vettedSuggestions,
+          sectionGroups: agentResult.sectionGroups,
+          resumeAST: agentResult.resumeAST,
+          improvementMetrics: {
+            ...(agentResult.improvementMetrics || {}),
+            rubricVersion: RUBRIC_VERSION,
+            modelVersion: resolvedModelVersion,
+            floorApplied: selectedCandidate.floorApplied,
+          },
+          beforeScore: finalBeforeScore,
+          afterScore: finalAfterScore,
+          keywordGap: finalKeywordGap,
+          rubricVersion: RUBRIC_VERSION,
+          modelVersion: resolvedModelVersion,
+        });
+
+        // Store in Supabase for both authenticated users and ephemeral guest runs (24h TTL)
         let storedResumeId: string | null = null;
+        const guestExpiresAtIso = !authenticatedUserId
+          ? new Date(Date.now() + GUEST_RUN_TTL_MS).toISOString()
+          : null;
         try {
           let versionNumber = 1;
           let parentResumeIdVal: string | null = null;
           let rootResumeIdVal: string | null = null;
           let originalContent = resume;
-          let jobDescriptionForInsert = agentResult.selectedJobDescription || jobDescription || "";
+          let jobDescriptionForInsert = jdForScoring;
 
           if (parentResumeId) {
             const { data: parentRow } = await supabaseAdmin
@@ -493,15 +794,18 @@ export async function POST(req: NextRequest) {
             content_map: obfuscationResult.contentMap,
             job_description: jobDescriptionForInsert,
             match_score: {
-              before: agentResult.beforeScore ?? 50,
-              after: agentResult.afterScore ?? 85,
-              keywordGap: agentResult.keywordGap,
+              before: finalBeforeScore,
+              after: finalAfterScore,
+              keywordGap: finalKeywordGap,
             },
             improvement_metrics: {
               ...agentResult.improvementMetrics,
-              suggestions: agentResult.suggestions,
+              scoreImprovement: finalAfterScore - finalBeforeScore,
+              suggestions: vettedSuggestions,
               sectionGroups: agentResult.sectionGroups,
               resumeAST: agentResult.resumeAST,
+              rubricVersion: RUBRIC_VERSION,
+              modelVersion: resolvedModelVersion,
             },
             free_reveal: obfuscationResult.freeReveal,
             job_title: agentResult.jobTitle || clientJobTitle || null,
@@ -510,11 +814,14 @@ export async function POST(req: NextRequest) {
             version_number: versionNumber,
             root_resume_id: rootResumeIdVal,
             user_id: authenticatedUserId || null,
+            is_guest_run: !authenticatedUserId,
+            counted_against_quota: Boolean(authenticatedUserId),
+            guest_token_hash: guestTokenHash,
+            guest_expires_at: guestExpiresAtIso,
+            rubric_version: RUBRIC_VERSION,
+            model_version: resolvedModelVersion,
+            input_hash: inputHash,
           };
-
-          if (sessionId) {
-            insertData.session_id = sessionId;
-          }
 
           const { data: resumeData, error: insertError } = await supabaseAdmin
             .from("resumes")
@@ -537,38 +844,23 @@ export async function POST(req: NextRequest) {
           console.error("[Stream API] Error storing resume in Supabase:", err);
         }
 
-        console.log(`[Stream API] 📦 Emitting final completion payload`, {
-          storedResumeId,
-          tailoredLength: tailoredResume.length,
-          contentMapEntries: obfuscationResult.contentMap?.length || 0,
-          hasFreeReveal: !!obfuscationResult.freeReveal,
-          suggestionCount: agentResult.suggestions?.length || 0,
-          suggestionIds: agentResult.suggestions?.map((s: any) => s.id) || [],
-          sectionGroupsCount: agentResult.sectionGroups?.length || 0,
-          sectionGroupDetails: agentResult.sectionGroups?.map((g: any) => ({
-            id: g.id,
-            title: g.title,
-            suggestionsCount: g.suggestions?.length || 0,
-            hasChanges: g.hasChanges,
-            status: g.status,
-          })),
-        });
-
         // Determine whether user is entitled to full unredacted access
         let isUnlocked = false;
+        let updatedRemainingAudits = remainingAuditsBeforeRun;
         if (authenticatedUserId) {
           try {
             const accessInfo = await getAccessInfoServer(authenticatedUserId);
-            const paidAccess = accessInfo?.hasAccess || false;
+            const paidAccess = Boolean(accessInfo?.hasAccess && !accessInfo.isExpired);
 
-            // Check if user is within their FREE_RESUME_LIMIT (3) resumes
             const { count } = await supabaseAdmin
               .from("resumes")
               .select("id", { count: "exact", head: true })
-              .eq("user_id", authenticatedUserId);
+              .eq("user_id", authenticatedUserId)
+              .eq("counted_against_quota", true);
 
-            // If user currently has <= FREE_RESUME_LIMIT resumes (and FREE_RESUME_LIMIT > 0), it is unlocked free!
-            const withinFreeQuota = FREE_RESUME_LIMIT > 0 && (count ?? 0) <= FREE_RESUME_LIMIT;
+            const used = count ?? 0;
+            updatedRemainingAudits = paidAccess ? null : Math.max(0, FREE_AUDIT_LIMIT - used);
+            const withinFreeQuota = FREE_RESUME_LIMIT > 0 && used <= FREE_RESUME_LIMIT;
             isUnlocked = paidAccess || withinFreeQuota;
           } catch (e) {
             console.warn("[Stream API] Access check error, defaulting to locked for safety:", e);
@@ -576,20 +868,28 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        const safeTailoredResume = isUnlocked ? tailoredResume : obfuscationResult.obfuscatedResume;
-        const safeSuggestions = isUnlocked
-          ? (agentResult.suggestions || [])
-          : sanitizeSuggestionsForLocked(agentResult.suggestions || [], obfuscationResult.freeReveal);
-        const safeSectionGroups = isUnlocked
-          ? agentResult.sectionGroups
-          : sanitizeSectionGroupsForLocked(agentResult.sectionGroups, safeSuggestions);
-        const safeResumeAST = isUnlocked ? agentResult.resumeAST : undefined;
-        const safeContentMap = isUnlocked
-          ? obfuscationResult.contentMap
-          : sanitizeContentMapForLocked(obfuscationResult.contentMap);
+        // ONE shared server-side serializer (ART-004 / ART-022 / ART-070)
+        const serialized = serializeResumeResult(
+          {
+            originalResume: resume,
+            tailoredResume,
+            obfuscatedResume: obfuscationResult.obfuscatedResume,
+            contentMap: obfuscationResult.contentMap,
+            suggestions: vettedSuggestions,
+            sectionGroups: agentResult.sectionGroups,
+            resumeAST: agentResult.resumeAST as Record<string, unknown> | null,
+            freeReveal: obfuscationResult.freeReveal,
+          },
+          isUnlocked
+        );
 
-        // Charge the anonymous free preview ONLY now that a result is actually being
-        // delivered — a failed or timed-out run must not consume it (see the allowance module).
+        const safeTailoredResume = serialized.tailoredResume;
+        const safeSuggestions = serialized.suggestions;
+        const safeSectionGroups = serialized.sectionGroups;
+        const safeResumeAST = serialized.resumeAST;
+        const safeContentMap = serialized.contentMap;
+
+        // Charge the anonymous free preview ONLY now that a result is actually being delivered
         if (!authenticatedUserId && anonymousHashedIP) {
           await recordAnonymousTailorUsage(anonymousHashedIP);
         }
@@ -597,28 +897,36 @@ export async function POST(req: NextRequest) {
         // Final completion event
         streamClosed = !sendSSE(controller, "complete", {
           tailoredResume: safeTailoredResume,
+          obfuscatedResume: serialized.obfuscatedResume,
+          segments: serialized.segments,
+          sampleBullets: serialized.sampleBullets,
           suggestions: safeSuggestions,
           sectionGroups: safeSectionGroups,
           resumeAST: safeResumeAST,
-          improvementMetrics: agentResult.improvementMetrics,
-          matchScore: agentResult.afterScore ?? 85,
-          beforeScore: agentResult.beforeScore ?? 50,
-          keywordGap: agentResult.keywordGap,
+          improvementMetrics: {
+            ...(agentResult.improvementMetrics || {}),
+            scoreImprovement: finalAfterScore - finalBeforeScore,
+            rubricVersion: RUBRIC_VERSION,
+            modelVersion: resolvedModelVersion,
+          },
+          matchScore: finalAfterScore,
+          beforeScore: finalBeforeScore,
+          keywordGap: finalKeywordGap,
+          groundedKeywords: keywordGrounding.groundedKeywords,
+          optionalIfTrueKeywords: keywordGrounding.optionalIfTrueKeywords,
           validationResult: null,
           contentMap: safeContentMap,
-          freeReveal: obfuscationResult.freeReveal,
+          freeReveal: serialized.freeReveal,
           resumeId: storedResumeId,
           isUnlocked,
+          isGuestRun: !authenticatedUserId,
+          guestExpiresAt: guestExpiresAtIso,
+          remainingAudits: updatedRemainingAudits,
+          rubricVersion: RUBRIC_VERSION,
+          modelVersion: resolvedModelVersion,
+          outputLanguage: effectiveOutputLanguage,
           tailoringPreferences: preferences,
           discoveredJobs: agentResult.discoveredJobs,
-          // Raw agent logs are deliberately NOT sent to the client. They carry internal
-          // node names, "parsed into AST", and — worse — a SYNTHETIC baseline score
-          // (keywordAnalyzer's formula at line 80, floored at 30 and capped at 95) that
-          // directly contradicts the evaluated matchScore in this same payload (Jev's
-          // alignment score, ~40). Two different numbers for the same resume in one
-          // response is indefensible, and the rest is jargon in a product whose whole
-          // mandate is plain language. Plain-language progress is already streamed via
-          // the `agent_step` events, which is the user-facing channel.
           progress: 100,
         });
 
@@ -674,11 +982,15 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  return new Response(stream, {
+  const response = new NextResponse(stream, {
     headers: {
-      "Content-Type": "text/event-stream",
+      "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
     },
   });
+  if (issuedGuestToken) {
+    setGuestTokenCookie(response, issuedGuestToken);
+  }
+  return response;
 }

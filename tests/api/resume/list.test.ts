@@ -115,11 +115,11 @@ describe('GET /api/resume/list', () => {
     expect(response.status).toBe(401);
   });
 
-  it('should allow sessionId without auth (anonymous list)', async () => {
+  it('should reject legacy/short sessionId without valid high-entropy token (ART-033)', async () => {
     const req = new NextRequest('http://localhost:3000/api/resume/list?sessionId=anon-session-1');
     const response = await GET(req);
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(404);
     expect(mockRequireAuth).not.toHaveBeenCalled();
   });
 });

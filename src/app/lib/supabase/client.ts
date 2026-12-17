@@ -28,8 +28,8 @@ const supabasePublishableKey = getValidKey(process.env.NEXT_PUBLIC_SUPABASE_PUBL
  */
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
   auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
   },
 });

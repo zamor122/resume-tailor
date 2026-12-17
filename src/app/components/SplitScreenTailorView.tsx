@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
 import useSWR from "swr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,19 +13,20 @@ import ParallaxContainer from "./ParallaxContainer";
 import ResumeInput from "./ResumeInput";
 import JobDescriptionInput from "./JobDescriptionInput";
 import TailorButton from "./TailorButton";
-import AuthGate from "./AuthGate";
-import AuthModal from "./AuthModal";
-import TierSelectionModal from "./TierSelectionModal";
 import LimitNoticeAlert from "./LimitNoticeAlert";
 import { classifyTailorError, type LimitAction } from "@/app/utils/tailorLimitError";
 import { containsLockedPlaceholder, selectSafePrefillResume } from "@/app/utils/gatingSanitizer";
-import ProgressStepper, { type ProgressActivityEntry } from "./ProgressStepper";
-import ResetConfirmationModal from "./ResetConfirmationModal";
+import type { ProgressActivityEntry } from "./ProgressStepper";
 import FileDropZone from "./FileDropZone";
 import HomepageSEOSection from "./HomepageSEOSection";
-import TailoredResumeOutput from "./TailoredResumeOutput";
 import TailoringControlsPanel from "./TailoringControlsPanel";
-import ElicitationPanel from "./ElicitationPanel";
+
+const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
+const TierSelectionModal = dynamic(() => import("./TierSelectionModal"), { ssr: false });
+const ProgressStepper = dynamic(() => import("./ProgressStepper"), { ssr: false });
+const ResetConfirmationModal = dynamic(() => import("./ResetConfirmationModal"), { ssr: false });
+const TailoredResumeOutput = dynamic(() => import("./TailoredResumeOutput"), { ssr: false });
+const ElicitationPanel = dynamic(() => import("./ElicitationPanel"), { ssr: false });
 import TailorBot from "./neo/TailorBot";
 import NeoButton from "./neo/NeoButton";
 import NeoBadge from "./neo/NeoBadge";
@@ -37,9 +39,9 @@ import {
   getSavedElicitationAnswers,
   normalizeElicitationKey,
 } from "@/app/utils/elicitation";
-import { extractTextFromPDF } from "@/app/utils/pdfExtractor";
 import { analytics } from "@/app/services/analytics";
-import { saveResumeData, loadResumeData, clearResumeData } from "@/app/utils/dataPersistence";
+import { saveResumeData, loadResumeData, clearResumeData, loadSharedResumeDraft, saveSharedResumeDraft } from "@/app/utils/dataPersistence";
+import { parseResume, validateParsedResume } from "@/app/utils/resumeParser";
 import { TAILORING_PRESET_LABELS } from "@/app/prompts/tailoringPresets";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
 import LaunchOfferBanner from "@/app/components/LaunchOfferBanner";
@@ -67,6 +69,7 @@ async function runHumanizeStream(params: {
   keywordsToWeave?: string[];
   promptPresetIds?: string[];
   preferences: TailoringPreferences;
+  outputLanguage?: "auto" | "en" | "es";
   elicitationFacts?: ElicitationFact[];
 }): Promise<HumanizeResponse> {
   const {
@@ -74,7 +77,6 @@ async function runHumanizeStream(params: {
     jobDescription,
     sessionId,
     userId,
-    accessToken,
     jobTitle,
     onProgress,
     parentResumeId,
@@ -82,6 +84,7 @@ async function runHumanizeStream(params: {
     keywordsToWeave,
     promptPresetIds,
     preferences,
+    outputLanguage = "auto",
     elicitationFacts,
   } = params;
 
@@ -104,19 +107,20 @@ async function runHumanizeStream(params: {
   try {
     const response = await fetch("/api/humanize/stream", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         resume,
         jobDescription,
         sessionId,
         userId: userId ?? undefined,
-        accessToken: accessToken ?? undefined,
         jobTitle: jobTitle ?? undefined,
         parentResumeId: parentResumeId ?? undefined,
         customInstructions: customInstructions ?? undefined,
         keywordsToWeave: keywordsToWeave?.length ? keywordsToWeave : undefined,
         promptPresetIds: promptPresetIds?.length ? promptPresetIds : undefined,
         preferences,
+        outputLanguage,
         elicitationFacts: elicitationFacts?.length ? elicitationFacts : undefined,
       }),
       signal: controller.signal,
@@ -139,7 +143,7 @@ async function runHumanizeStream(params: {
     const reader = response.body?.getReader();
     if (!reader) throw new Error("No response body");
 
-    const decoder = new TextDecoder();
+    const decoder = new TextDecoder("utf-8");
     let buffer = "";
     let completeData: any = null;
 
@@ -279,7 +283,8 @@ export default function SplitScreenTailorView() {
   const prefillVersion = searchParams?.get("prefillVersion") ?? null;
   const useDefaultParam = searchParams?.get("useDefault") === "1";
   const defaultVersionIdParam = searchParams?.get("versionId") ?? null;
-  const { user, session } = useAuth();
+  const { user, accessInfo, remainingAudits } = useAuth();
+  const hasActivePass = Boolean(accessInfo?.hasAccess && !accessInfo.isExpired);
   const { design } = useTheme();
   const isPom = design === "pomegranate";
   const [resume, setResume] = useState("");
@@ -306,6 +311,11 @@ export default function SplitScreenTailorView() {
   const [showTierModal, setShowTierModal] = useState(false);
   const [limitAction, setLimitAction] = useState<LimitAction>(null);
   const [preferences, setPreferences] = useState<TailoringPreferences>(DEFAULT_PREFERENCES);
+  const [outputLanguage, setOutputLanguage] = useState<"auto" | "en" | "es">("auto");
+  const [elicitationFallbackReason, setElicitationFallbackReason] = useState<string | null>(null);
+  const [draftRestoredBanner, setDraftRestoredBanner] = useState<boolean>(false);
+  const [parseValidationWarnings, setParseValidationWarnings] = useState<string[]>([]);
+  const [lastAuditConfirmed, setLastAuditConfirmed] = useState(false);
   const [agentMessage, setAgentMessage] = useState<string>("");
   const [agentProgress, setAgentProgress] = useState<number | undefined>(undefined);
   const [agentTool, setAgentTool] = useState<string | undefined>(undefined);
@@ -333,13 +343,13 @@ export default function SplitScreenTailorView() {
   const keywordsToWeaveParam = searchParams?.get("keywordsToWeave") ?? null;
   const prefillId = prefillVersion ?? prefillResumeId;
   const prefillSwrKey =
-    prefillId && user?.id && session?.access_token
+    prefillId && user?.id
       ? (["resume", prefillId, user.id] as const)
       : null;
   const prefillFetcher = useCallback(
     ([, resumeId, userId]: readonly [string, string, string]) =>
-      fetchResumeById(resumeId, userId, session?.access_token ?? undefined),
-    [session?.access_token]
+      fetchResumeById(resumeId, userId),
+    []
   );
   const { data: prefillData } = useSWR(prefillSwrKey, prefillFetcher, {
     revalidateOnFocus: false,
@@ -422,10 +432,11 @@ export default function SplitScreenTailorView() {
     }
     setSessionId(sid);
 
-    const stored = loadResumeData();
+    const stored = loadResumeData(user?.id ?? null);
     if (stored) {
       if (stored.resumeText && !containsLockedPlaceholder(stored.resumeText)) {
         setResume(stored.resumeText);
+        setDraftRestoredBanner(true);
       }
       setJobDescription(stored.jobDescription || "");
       if (stored.results) {
@@ -437,8 +448,32 @@ export default function SplitScreenTailorView() {
           return;
         }
       }
+    } else {
+      const shared = loadSharedResumeDraft();
+      if (shared?.resumeText && !containsLockedPlaceholder(shared.resumeText)) {
+        setResume(shared.resumeText);
+        if (shared.jobDescription) setJobDescription(shared.jobDescription);
+        setDraftRestoredBanner(true);
+      }
     }
-  }, [router]);
+  }, [router, user?.id]);
+
+  useEffect(() => {
+    if (resume.trim().length >= 50) {
+      saveSharedResumeDraft(resume, jobDescription);
+    }
+    if (resume.trim().length >= 120) {
+      try {
+        const parsed = parseResume(resume);
+        const validation = validateParsedResume(resume, parsed);
+        setParseValidationWarnings(validation.flaggedFields.map((f) => f.message));
+      } catch {
+        setParseValidationWarnings([]);
+      }
+    } else {
+      setParseValidationWarnings([]);
+    }
+  }, [resume, jobDescription]);
 
   useEffect(() => {
     if (results && !loading && !user) {
@@ -468,7 +503,7 @@ export default function SplitScreenTailorView() {
 
   // Auto-load user's pinned Default Resume (or explicit ?versionId= from My Resume)
   useEffect(() => {
-    if (!user || !session?.access_token) return;
+    if (!user) return;
     if (prefillResumeId || prefillVersion) return;
     if (!useDefaultParam && (defaultAutoLoadedRef.current || resume.trim().length > 0)) return;
 
@@ -478,7 +513,7 @@ export default function SplitScreenTailorView() {
       : "/api/my-resume/default";
 
     fetch(url, {
-      headers: { Authorization: `Bearer ${session.access_token}` },
+      credentials: "same-origin",
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -495,7 +530,7 @@ export default function SplitScreenTailorView() {
     return () => {
       cancelled = true;
     };
-  }, [user, session?.access_token, prefillResumeId, prefillVersion, useDefaultParam, defaultVersionIdParam, resume]);
+  }, [user, prefillResumeId, prefillVersion, useDefaultParam, defaultVersionIdParam, resume]);
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
@@ -513,6 +548,20 @@ export default function SplitScreenTailorView() {
     if (jobDescription.trim().length < 100) {
       setError("Please provide a more detailed job description (minimum 100 characters).");
       return;
+    }
+
+    // 0. Up-front quota check BEFORE metric calibration so exhausted users never waste time answering questions (ART-003)
+    if (user && !hasActivePass && typeof remainingAudits === "number") {
+      if (remainingAudits <= 0) {
+        setError("You have used all free ATS audits. Your draft is saved—unlock an All-Access Pass to continue tailoring.");
+        setLimitAction("upgrade");
+        setErrorShakeKey((k) => k + 1);
+        setShowTierModal(true);
+        return;
+      }
+      if (remainingAudits === 1 && !lastAuditConfirmed) {
+        setLastAuditConfirmed(true);
+      }
     }
 
     const recordAgentStep = (progress: number, message: string, tool?: string) => {
@@ -547,9 +596,11 @@ export default function SplitScreenTailorView() {
     // we repopulate the answers and avoid re-asking them (instant 1-click tailoring!).
     if (!elicitationResolvedRef.current) {
       elicitationResolvedRef.current = true;
+      setElicitationFallbackReason(null);
       try {
         const res = await fetch("/api/elicitation/questions", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             resume: resume.trim(),
@@ -558,6 +609,9 @@ export default function SplitScreenTailorView() {
           }),
         });
         const data = await res.json().catch(() => null);
+        if (data?.fallback) {
+          setElicitationFallbackReason(data?.reason || "fallback_prompts");
+        }
         const questions: ElicitationQuestion[] = Array.isArray(data?.questions)
           ? data.questions
           : [];
@@ -617,7 +671,6 @@ export default function SplitScreenTailorView() {
         jobDescription: jobDescription.trim(),
         sessionId,
         userId: user?.id ?? null,
-        accessToken: session?.access_token ?? undefined,
         jobTitle: jobTitleToUse,
         onProgress: recordAgentStep,
         parentResumeId,
@@ -625,6 +678,7 @@ export default function SplitScreenTailorView() {
         keywordsToWeave: keywordsToWeave.length ? keywordsToWeave : undefined,
         promptPresetIds: promptPresetIds.length ? promptPresetIds : undefined,
         preferences,
+        outputLanguage,
         elicitationFacts: elicitationFactsRef.current.length ? elicitationFactsRef.current : undefined,
       });
 
@@ -695,7 +749,7 @@ export default function SplitScreenTailorView() {
     } finally {
       if (!didRedirect) setLoading(false);
     }
-  }, [resume, jobDescription, sessionId, user, session, router, prefillResumeId, detectedJobTitle, jobTitleFromHook, parentResumeId, customInstructions, keywordsToWeave, promptPresetIds, preferences]);
+  }, [resume, jobDescription, sessionId, user, hasActivePass, remainingAudits, lastAuditConfirmed, outputLanguage, router, prefillResumeId, detectedJobTitle, jobTitleFromHook, parentResumeId, customInstructions, keywordsToWeave, promptPresetIds, preferences]);
 
   // Resume tailoring after the elicitation screen: carry the user's own words into
   // the pipeline as user-supplied facts (empty when skipped -> behaves as today).
@@ -736,6 +790,7 @@ export default function SplitScreenTailorView() {
 
   const extractTextForFile = useCallback(async (file: File): Promise<string> => {
     if (file.type === "application/pdf") {
+      const { extractTextFromPDF } = await import("@/app/utils/pdfExtractor");
       const { text } = await extractTextFromPDF(file);
       return text;
     }
@@ -766,11 +821,10 @@ export default function SplitScreenTailorView() {
   return (
     <>
       <ParallaxBackground />
-      <ParallaxContainer className="container mx-auto px-4 sm:px-6 md:px-8 py-6 md:py-10 max-w-6xl space-y-8 md:space-y-12">
+      <ParallaxContainer className="container mx-auto px-4 sm:px-6 md:px-8 py-6 md:py-10 pb-28 md:pb-12 max-w-6xl space-y-8 md:space-y-12">
         {user && (
           <LaunchOfferBanner
-            userCreatedAt={user.created_at}
-            className="mt-2"
+            userCreatedAt={user.createdAt}
           />
         )}
         {/* Dual-Design Calm Hero (Modern & Classic) */}
@@ -789,18 +843,18 @@ export default function SplitScreenTailorView() {
                     isPom ? "font-pom-display" : "font-riso-serif"
                   }`}
                 >
-                  Tailor your resume to any job —{" "}
+                  Free AI Resume Tailor for ATS Jobs —{" "}
                   {isPom ? (
                     <span className="inline-block px-3 py-0.5 rounded-full bg-[#F7B93E] text-[#3A0C22] border-[2px] border-[#3A0C22] shadow-[0_3px_0_#3A0C22]">
                       in seconds.
                     </span>
                   ) : (
-                    <span className="italic text-[#2B6B5A]">in seconds.</span>
+                    <span className="italic text-[#2B6B5A]">honestly grounded.</span>
                   )}
                 </h1>
 
                 <p className="text-[15px] sm:text-base text-[var(--design-ink-muted)] max-w-lg leading-relaxed font-medium">
-                  Keep your 1-page fit, sharpen real achievements, and watch your ATS match jump live.
+                  Keep your 1-page fit, sharpen verified achievements with zero fabrication, and inspect your deterministic ATS match score before paying a dime.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -814,7 +868,7 @@ export default function SplitScreenTailorView() {
                       });
                       scrollToSection("tailorResume");
                     }}
-                    className={`neo-btn px-6 py-3 text-sm font-extrabold flex items-center gap-2 ${
+                    className={`neo-btn min-h-[44px] px-6 py-3 text-sm font-extrabold flex items-center gap-2 ${
                       isPom
                         ? "bg-[#EA375D] hover:bg-[#C9224A] text-white"
                         : "bg-[#2B6B5A] hover:bg-[#225648] text-[#FFFDF8]"
@@ -823,9 +877,15 @@ export default function SplitScreenTailorView() {
                     <span>Start Free Tailor →</span>
                   </button>
                   <Link
+                    href="/sample-result"
+                    className="min-h-[44px] px-4 py-3 rounded-full text-sm font-bold inline-flex items-center border border-[#1C2028]/30 bg-white text-[#1C2028] hover:bg-[#FAF7F0] transition-colors"
+                  >
+                    View Sample Result
+                  </Link>
+                  <Link
                     href="/futureproof"
                     onClick={() => playSfx("click")}
-                    className={`px-5 py-3 rounded-full text-sm font-bold transition-colors border ${
+                    className={`min-h-[44px] px-5 py-3 rounded-full text-sm font-bold inline-flex items-center transition-colors border ${
                       isPom
                         ? "bg-[#F6F1E4] hover:bg-[#FFFDF5] text-[#3A0C22] border-[1.75px] border-[#3A0C22]"
                         : "bg-[#FAEAE4] hover:bg-[#f6ddd4] text-[#B94726] border-[#D65A38]/25"
@@ -838,16 +898,22 @@ export default function SplitScreenTailorView() {
                 <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-[13px] font-semibold text-[var(--design-ink-muted)]">
                   <span className="flex items-center gap-1.5">
                     <span className="text-[var(--design-success)] font-bold">✓</span>
-                    {FREE_RESUME_LIMIT > 0 ? `First ${FREE_RESUME_LIMIT} free` : "Free ATS audit"}
+                    {hasActivePass
+                      ? `${accessInfo?.tierLabel || "All-Access Pass"} active`
+                      : user && typeof remainingAudits === "number"
+                      ? `${remainingAudits} of ${FREE_AUDIT_LIMIT} free audits remaining`
+                      : `${FREE_AUDIT_LIMIT} free ATS audits + 2–3 sample bullets`}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="text-[var(--design-success)] font-bold">✓</span>
-                    1-page fit preserved
+                    Zero auto-renewals · 24h guest auto-cleanup
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-[var(--design-success)] font-bold">✓</span>
-                    All-Access Pass from ${ENTRY_PRICE}
-                  </span>
+                  {!hasActivePass && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[var(--design-success)] font-bold">✓</span>
+                      Passes from ${ENTRY_PRICE}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1031,6 +1097,38 @@ export default function SplitScreenTailorView() {
             </div>
           )}
 
+          {draftRestoredBanner && (
+            <div className="p-3 rounded-lg bg-white border border-[#1C2028] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <span className="text-[#1C2028]">
+                ✓ Recovered your saved browser draft (auto-expires after 7 days; never auto-saved to an account).
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearResumeData();
+                  setResume("");
+                  setJobDescription("");
+                  setResults(null);
+                  setDraftRestoredBanner(false);
+                }}
+                className="underline font-bold text-[#B91C1C]"
+              >
+                Discard Draft
+              </button>
+            </div>
+          )}
+
+          {parseValidationWarnings.length > 0 && (
+            <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#F59E0B] text-xs font-sans text-[#92400E] space-y-1">
+              <p className="font-mono font-bold uppercase text-[11px]">Pre-Tailor Parse Confirmation</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {parseValidationWarnings.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {error && (
             <LimitNoticeAlert
               key={`action-error-${errorShakeKey}`}
@@ -1048,7 +1146,29 @@ export default function SplitScreenTailorView() {
             />
           )}
 
-          <div className="text-center space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-center gap-3 pb-1">
+            <label htmlFor="tailor-output-lang" className="text-xs font-mono font-bold uppercase text-[#1C2028]">
+              Output Language:
+            </label>
+            <select
+              id="tailor-output-lang"
+              value={outputLanguage}
+              onChange={(e) => setOutputLanguage(e.target.value as "auto" | "en" | "es")}
+              className="px-3 py-1.5 min-h-[38px] text-xs font-mono border border-[#1C2028] rounded-lg bg-white text-[#1C2028]"
+            >
+              <option value="auto">Auto-detect (English / Español)</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
+
+          <div
+            className={`text-center space-y-3 ${
+              resume.trim().length >= 100 && jobDescription.trim().length >= 100
+                ? "hidden md:block"
+                : ""
+            }`}
+          >
             <TailorButton
               loading={loading}
               statusText={agentTool ? `${agentTool}...` : undefined}
@@ -1273,6 +1393,7 @@ export default function SplitScreenTailorView() {
         isOpen={showElicitation}
         questions={elicitationQuestions}
         jobTitle={detectedJobTitle ?? jobTitleFromHook ?? null}
+        fallbackReason={elicitationFallbackReason}
         onComplete={handleElicitationComplete}
         onSkipAll={handleElicitationSkipAll}
       />

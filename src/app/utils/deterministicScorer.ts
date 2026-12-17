@@ -1,0 +1,386 @@
+import type { ResumeSuggestion } from "@/app/types/humanize";
+import {
+  enforceCandidateHonestyGate,
+  type SourceFactSet,
+} from "@/app/utils/honestyGrounding";
+
+export const RUBRIC_VERSION = "2026-12-17.v1";
+export const RUBRIC_CHANGELOG = [
+  "2026-12-17.v1: Deterministic rubric scoring (45 keyword alignment / 20 concrete impact / 20 role & section fit / 15 ATS cleanliness), filler-word stoplist, synonym normalization, floor guarantee & honesty gate.",
+];
+
+export const SCORE_FILLER_STOPLIST = new Set<string>([
+  "ability", "able", "about", "above", "across", "all", "also", "and", "another", "any", "are",
+  "available", "based", "been", "best", "between", "both", "build", "building", "business",
+  "can", "candidate", "candidates", "company", "core", "daily", "demonstrated", "desired",
+  "diverse", "driven", "duties", "dynamic", "effective", "efficient", "employer", "ensure",
+  "environment", "equal", "etc", "every", "excellent", "expected", "experience", "experienced", "fast",
+  "for", "from", "full", "good", "great", "growth", "have", "help", "high", "hiring",
+  "ideal", "impact", "including", "individual", "industry", "interpersonal", "into",
+  "job", "join", "key", "knowledge", "large", "level", "like", "looking", "maintain",
+  "make", "minimum", "more", "most", "multiple", "must", "need", "needs", "new", "not",
+  "opportunity", "other", "our", "out", "over", "own", "part", "paced", "passion",
+  "people", "perform", "plus", "position", "posted", "posting", "preferred", "prior",
+  "proven", "qualified", "qualifications", "quality", "range", "related", "relevant",
+  "required", "requirements", "responsibilities", "results", "role", "salary", "seeking",
+  "several", "should", "similar", "skill", "skills", "some", "strong", "success",
+  "successful", "such", "support", "team", "teams", "that", "the", "their", "them",
+  "this", "those", "through", "time", "tools", "using", "various", "verbal", "very",
+  "want", "well", "what", "when", "where", "which", "while", "who", "will", "with",
+  "within", "work", "working", "written", "year", "years", "you", "your",
+]);
+
+const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
+  "node.js": ["nodejs", "node js", "node"],
+  "react.js": ["reactjs", "react js", "react"],
+  "next.js": ["nextjs", "next js", "next"],
+  "typescript": ["ts"],
+  "javascript": ["js", "ecmascript"],
+  "postgresql": ["postgres", "psql"],
+  "ci/cd": ["cicd", "ci cd", "continuous integration"],
+  "kubernetes": ["k8s"],
+  "amazon web services": ["aws"],
+  "google cloud": ["gcp"],
+  "customer service": ["client service", "customer support", "client support"],
+  "project management": ["program management", "project coordination"],
+  "data analysis": ["data analytics", "analytics"],
+  "patient care": ["bedside care", "direct patient care"],
+  "inventory management": ["inventory control", "stock management"],
+  "classroom management": ["behavior management", "instructional leadership"],
+};
+
+export function normalizeKeywordTerm(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[^\w.+/#-\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function termAppearsInText(term: string, normalizedText: string): boolean {
+  const normTerm = normalizeKeywordTerm(term);
+  if (!normTerm) return false;
+
+  const variants = new Set<string>([
+    normTerm,
+    normTerm.replace(/\./g, ""),
+    normTerm.replace(/-/g, " "),
+  ]);
+  for (const [canonical, aliases] of Object.entries(SYNONYM_EQUIVALENCE)) {
+    if (normTerm === canonical || aliases.includes(normTerm)) {
+      variants.add(canonical);
+      aliases.forEach((a) => variants.add(a));
+    }
+  }
+
+  for (const v of variants) {
+    if (!v) continue;
+    const pattern = new RegExp(`(?:^|[^\\w])${escapeRegex(v)}(?:s|es|ed|ing)?(?=$|[^\\w])`, "i");
+    if (pattern.test(normalizedText)) return true;
+  }
+  return false;
+}
+
+const KNOWN_MULTIWORD_PHRASES = [
+  "react.js", "next.js", "node.js", "ci/cd", "rest api", "restful apis", "graphql",
+  "project management", "product management", "data analysis", "machine learning",
+  "distributed systems", "cloud architecture", "customer service", "patient care",
+  "lesson planning", "curriculum design", "Classroom Management", "special education",
+  "inventory management", "supply chain", "loss prevention", "point of sale",
+  "hipaa", "ehr", "electronic health records", "vital signs", "medication administration",
+  "sql", "python", "typescript", "javascript", "aws", "kubernetes", "docker", "terraform",
+  "salesforce", "zendesk", "excel", "tableau", "agile", "scrum", "osha", "forklift",
+];
+
+/**
+ * Deterministic keyword extraction & match panel computation (ART-042).
+ * Eliminates filler stoplist words, deduplicates variants case-insensitively,
+ * and never reports a term as "missing" if present verbatim or via normalized synonym.
+ */
+export function computeKeywordPanel(
+  resumeText: string,
+  jobDescription: string
+): {
+  foundInResume: string[];
+  missingKeywords: string[];
+  totalKeywords: number;
+  matchedCount: number;
+  matchPercent: number;
+} {
+  const normResume = normalizeKeywordTerm(resumeText || "");
+  const jdClean = (jobDescription || "").trim();
+  const normJd = normalizeKeywordTerm(jdClean);
+
+  const candidates = new Map<string, string>(); // lowerKey -> display label
+
+  // 1. Capture high-signal technical & domain multi-word phrases
+  for (const phrase of KNOWN_MULTIWORD_PHRASES) {
+    if (termAppearsInText(phrase, normJd)) {
+      const k = normalizeKeywordTerm(phrase);
+      if (!candidates.has(k)) {
+        candidates.set(k, phrase);
+      }
+    }
+  }
+
+  // 2. Capture capitalized / acronym / hyphenated domain tokens in JD (e.g. HIPAA, LMS, EHR, Figma, React, GAAP)
+  const rawTokens = jdClean.match(/\b[A-Za-z][A-Za-z0-9.+#/-]{1,28}\b/g) || [];
+  const freq = new Map<string, { display: string; count: number; isSpecial: boolean }>();
+
+  for (const tok of rawTokens) {
+    const clean = tok.replace(/[.,;:!?]+$/, "");
+    const lower = clean.toLowerCase();
+    if (lower.length < 2 || SCORE_FILLER_STOPLIST.has(lower)) continue;
+    if (/^\d+$/.test(clean)) continue;
+    const isSpecial =
+      /^[A-Z0-9]{2,8}$/.test(clean) || /[A-Z][a-z]+[A-Z]|[.+#/]/.test(clean);
+    const existing = freq.get(lower);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      freq.set(lower, { display: clean, count: 1, isSpecial });
+    }
+  }
+
+  const rankedTokens = Array.from(freq.entries())
+    .filter(([, meta]) => meta.isSpecial || meta.count >= 2)
+    .sort((a, b) => {
+      if (a[1].isSpecial !== b[1].isSpecial) return a[1].isSpecial ? -1 : 1;
+      return b[1].count - a[1].count;
+    });
+
+  for (const [lower, meta] of rankedTokens) {
+    if (candidates.size >= 18) break;
+    if (!candidates.has(lower)) {
+      candidates.set(lower, meta.display);
+    }
+  }
+
+  // 3. Ensure at least meaningful domain nouns when JD is short/plain
+  if (candidates.size < 6) {
+    for (const [lower, meta] of Array.from(freq.entries())) {
+      if (candidates.size >= 12) break;
+      if (!candidates.has(lower) && lower.length >= 4) {
+        candidates.set(lower, meta.display);
+      }
+    }
+  }
+
+  const foundInResume: string[] = [];
+  const missingKeywords: string[] = [];
+
+  for (const [, display] of candidates.entries()) {
+    if (termAppearsInText(display, normResume)) {
+      foundInResume.push(display);
+    } else {
+      missingKeywords.push(display);
+    }
+  }
+
+  const totalKeywords = foundInResume.length + missingKeywords.length;
+  const matchPercent =
+    totalKeywords > 0 ? Math.round((foundInResume.length / totalKeywords) * 100) : 0;
+
+  return {
+    foundInResume: foundInResume.slice(0, 12),
+    missingKeywords: missingKeywords.slice(0, 10),
+    totalKeywords,
+    matchedCount: foundInResume.length,
+    matchPercent,
+  };
+}
+
+export interface DeterministicScoreBreakdown {
+  score: number;
+  rubricVersion: string;
+  keywordScore: number;
+  evidenceScore: number;
+  structureScore: number;
+  cleanlinessScore: number;
+  keywordPanel: ReturnType<typeof computeKeywordPanel>;
+}
+
+const DOMAIN_SIGNAL_GROUPS: Array<{ name: string; terms: RegExp }> = [
+  { name: "engineering", terms: /\b(software|engineer|typescript|python|api|react|kubernetes|sql|aws|distributed)\b/gi },
+  { name: "education", terms: /\b(teacher|curriculum|classroom|lesson|student|instruction|pedagogy|grading|iep)\b/gi },
+  { name: "healthcare", terms: /\b(nurse|rn|patient|clinical|ehr|hipaa|triage|vital|care|med-?surg|hospital)\b/gi },
+  { name: "warehouse", terms: /\b(warehouse|logistics|forklift|osha|inventory|shipping|receiving|picking|packing|pallet)\b/gi },
+  { name: "retail_ops", terms: /\b(retail|merchandising|store|pos|customer|sales|cashier|scheduling|shrink)\b/gi },
+];
+
+function detectPrimaryDomain(text: string): string | null {
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const g of DOMAIN_SIGNAL_GROUPS) {
+    const matches = (text.match(g.terms) || []).length;
+    if (matches > bestCount) {
+      bestCount = matches;
+      best = g.name;
+    }
+  }
+  return bestCount >= 2 ? best : null;
+}
+
+/**
+ * Deterministic scoring rubric (ART-007 / ART-041 / ART-044).
+ * Pure function of inputs: zero sampling randomness, calibrated across professions,
+ * and directly sensitive to JD alignment quality.
+ */
+export function scoreResumeDeterministically(params: {
+  resumeText: string;
+  jobDescription: string;
+}): DeterministicScoreBreakdown {
+  const resume = (params.resumeText || "").trim();
+  const jd = (params.jobDescription || "").trim();
+  const keywordPanel = computeKeywordPanel(resume, jd);
+
+  // 1. Keyword alignment (0-45 points)
+  const kwRatio =
+    keywordPanel.totalKeywords > 0
+      ? keywordPanel.matchedCount / keywordPanel.totalKeywords
+      : 0;
+  const keywordScore = Math.round(kwRatio * 45);
+
+  // 2. Concrete evidence & action verbs (0-20 points)
+  const metricsCount = (resume.match(/\b\d+(?:\.\d+)?%|\$\d+[\d,.]*|\b\d+\+\b/g) || []).length;
+  const actionVerbCount = (
+    resume.match(
+      /\b(led|built|developed|architected|managed|coordinated|reduced|increased|improved|taught|delivered|administered|resolved|trained|automated|streamlined|saved|operated)\b/gi
+    ) || []
+  ).length;
+  const evidenceScore = Math.min(20, Math.min(10, metricsCount * 2) + Math.min(10, actionVerbCount));
+
+  // 3. Domain & structural alignment (0-20 points)
+  const resumeDomain = detectPrimaryDomain(resume);
+  const jdDomain = detectPrimaryDomain(jd);
+  const domainFit =
+    resumeDomain && jdDomain
+      ? resumeDomain === jdDomain
+        ? 16
+        : 2
+      : 7;
+
+  const sectionCount = [
+    /\b(experience|work history|employment)\b/i.test(resume),
+    /\b(skills|competencies|technologies)\b/i.test(resume),
+    /\b(education|degree|university|college|b\.?s\.?|b\.?a\.?)\b/i.test(resume),
+    /\b(summary|objective|profile)\b/i.test(resume),
+  ].filter(Boolean).length;
+  const structureScore = Math.min(24, domainFit + sectionCount * 2);
+
+  // 4. Cleanliness & ATS scannability (0-15 points)
+  const hasPlaceholder = /\[(?:X%?|Metric|Company|Number)\]/i.test(resume);
+  const hasReasonableLength = resume.length >= 200 && resume.length <= 25000;
+  const hasBullets = /(?:^|\n)\s*[-*•○●]/m.test(resume);
+  const cleanlinessScore =
+    (hasReasonableLength ? 7 : 3) + (hasBullets ? 5 : 2) + (hasPlaceholder ? 0 : 3);
+
+  const rawTotal = keywordScore + evidenceScore + structureScore + cleanlinessScore + (resumeDomain && resumeDomain === jdDomain ? 10 : 0);
+  // Calibrated ceiling (96 max unless 100% keyword + full evidence + domain match)
+  const boundedScore = Math.max(15, Math.min(95, rawTotal));
+
+  return {
+    score: boundedScore,
+    rubricVersion: RUBRIC_VERSION,
+    keywordScore,
+    evidenceScore,
+    structureScore,
+    cleanlinessScore,
+    keywordPanel,
+  };
+}
+
+export interface TailorCandidate {
+  tailoredResume: string;
+  suggestions: ResumeSuggestion[];
+  summaryText?: string;
+}
+
+/**
+ * Selects the highest-scoring honest candidate under the Best-of-N + honesty-gate + floor-guarantee pattern (ART-007 / ART-040 / ART-041).
+ */
+export function selectBestHonestCandidate(params: {
+  candidates: TailorCandidate[];
+  rawSourceResume: string;
+  jobDescription: string;
+  calibrationAnswers?: Array<{ question: string; answer: string }>;
+}): {
+  winner: TailorCandidate;
+  beforeScore: number;
+  afterScore: number;
+  beforeBreakdown: DeterministicScoreBreakdown;
+  afterBreakdown: DeterministicScoreBreakdown;
+  floorApplied: boolean;
+  honestyRejectedCount: number;
+} {
+  const beforeBreakdown = scoreResumeDeterministically({
+    resumeText: params.rawSourceResume,
+    jobDescription: params.jobDescription,
+  });
+
+  let honestyRejectedCount = 0;
+  const evaluated = params.candidates.map((cand, index) => {
+    const gated = enforceCandidateHonestyGate({
+      suggestions: cand.suggestions,
+      rawSourceResume: params.rawSourceResume,
+      calibrationAnswers: params.calibrationAnswers,
+    });
+    if (gated.violationCount > 0) {
+      honestyRejectedCount += 1;
+    }
+
+    const breakdown = scoreResumeDeterministically({
+      resumeText: cand.tailoredResume,
+      jobDescription: params.jobDescription,
+    });
+
+    return {
+      index,
+      cand: { ...cand, suggestions: gated.suggestions },
+      violationCount: gated.violationCount,
+      breakdown,
+    };
+  });
+
+  // Only clean (0-violation) candidates are eligible first; if all had violations, fallback to least violations + reverted bullets
+  const cleanPool = evaluated.filter((e) => e.violationCount === 0);
+  const pool = cleanPool.length > 0 ? cleanPool : evaluated;
+
+  pool.sort((a, b) => {
+    if (a.violationCount !== b.violationCount) return a.violationCount - b.violationCount;
+    if (b.breakdown.score !== a.breakdown.score) return b.breakdown.score - a.breakdown.score;
+    return a.index - b.index;
+  });
+
+  const chosen = pool[0];
+  if (!chosen || chosen.breakdown.score < beforeBreakdown.score) {
+    // Floor guarantee: never return a tailoring that scores lower than original
+    return {
+      winner: {
+        tailoredResume: params.rawSourceResume,
+        suggestions: [],
+      },
+      beforeScore: beforeBreakdown.score,
+      afterScore: beforeBreakdown.score,
+      beforeBreakdown,
+      afterBreakdown: beforeBreakdown,
+      floorApplied: true,
+      honestyRejectedCount,
+    };
+  }
+
+  return {
+    winner: chosen.cand,
+    beforeScore: beforeBreakdown.score,
+    afterScore: chosen.breakdown.score,
+    beforeBreakdown,
+    afterBreakdown: chosen.breakdown,
+    floorApplied: false,
+    honestyRejectedCount,
+  };
+}

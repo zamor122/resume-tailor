@@ -35,59 +35,48 @@ describe('accessManager utilities', () => {
     it('should return true when user has active access', async () => {
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + 1);
-      
-      (supabase.from as any).mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        gt: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({
-          data: { expires_at: futureDate.toISOString(), is_active: true },
-          error: null,
-        }),
-      });
-      
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            hasAccess: true,
+            tier: '2D',
+            tierLabel: '2 Days',
+            expiresAt: futureDate.toISOString(),
+            remainingTime: 86400000,
+            isExpired: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
       const result = await hasActiveAccess('user-id');
       expect(result).toBe(true);
+      fetchSpy.mockRestore();
     });
 
     it('should return false when access is expired', async () => {
-      const pastDate = new Date();
-      pastDate.setDate(pastDate.getDate() - 1);
-      
-      (supabase.from as any).mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        gt: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({
-          data: null,
-          error: { message: 'Not found' },
-        }),
-      });
-      
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({ hasAccess: false, isExpired: true }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
       const result = await hasActiveAccess('user-id');
       expect(result).toBe(false);
+      fetchSpy.mockRestore();
     });
 
     it('should handle errors gracefully', async () => {
-      (supabase.from as any).mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        gt: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockRejectedValue(new Error('Database error')),
-      });
-      
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
       const result = await hasActiveAccess('user-id');
-      
+
       expect(result).toBe(false);
       expect(consoleSpy).toHaveBeenCalled();
       consoleSpy.mockRestore();
+      fetchSpy.mockRestore();
     });
   });
 
@@ -100,31 +89,29 @@ describe('accessManager utilities', () => {
     it('should return access info when user has active access', async () => {
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + 1);
-      
+
       (getTierConfig as any).mockReturnValue({ label: '2 Days' });
-      
-      (supabase.from as any).mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        gt: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({
-          data: {
-            tier_purchased: '2D',
-            expires_at: futureDate.toISOString(),
-            is_active: true,
-          },
-          error: null,
-        }),
-      });
-      
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            hasAccess: true,
+            tier: '2D',
+            tierLabel: '2 Days',
+            expiresAt: futureDate.toISOString(),
+            remainingTime: 86400000,
+            isExpired: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
       const result = await getAccessInfo('user-id');
-      
+
       expect(result).not.toBeNull();
       expect(result?.hasAccess).toBe(true);
       expect(result?.tier).toBe('2D');
       expect(result?.isExpired).toBe(false);
+      fetchSpy.mockRestore();
     });
 
     it('should return expired access info when no active access', async () => {

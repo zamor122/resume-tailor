@@ -12,51 +12,27 @@ export interface AccessInfo {
 }
 
 /**
- * Check if user has active time-based access (client-side)
+ * Check if user has active time-based access (client-side via HttpOnly-cookie BFF endpoint)
  */
 export async function hasActiveAccess(userId: string): Promise<boolean> {
   if (!userId) return false;
-  
-  try {
-    const { data, error } = await supabase
-      .from('access_grants')
-      .select('expires_at, is_active')
-      .eq('user_id', userId)
-      .eq('is_active', true)
-      .gt('expires_at', new Date().toISOString())
-      .order('expires_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    
-    if (error || !data) {
-      return false;
-    }
-    
-    return new Date(data.expires_at) > new Date();
-  } catch (error) {
-    console.error("Error checking active access:", error);
-    return false;
-  }
+  const info = await getAccessInfo(userId);
+  return Boolean(info?.hasAccess && !info.isExpired);
 }
 
 /**
- * Get access information for a user (client-side)
+ * Get access information for a user (client-side via /api/access/status)
  */
 export async function getAccessInfo(userId: string): Promise<AccessInfo | null> {
   if (!userId) return null;
-  
+
   try {
-    const { data, error } = await supabase
-      .from('access_grants')
-      .select('tier_purchased, expires_at, is_active')
-      .eq('user_id', userId)
-      .eq('is_active', true)
-      .gt('expires_at', new Date().toISOString())
-      .order('expires_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    
-    if (error || !data) {
+    const res = await fetch("/api/access/status", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) {
       return {
         hasAccess: false,
         tier: null,
@@ -66,19 +42,27 @@ export async function getAccessInfo(userId: string): Promise<AccessInfo | null> 
         isExpired: true,
       };
     }
-    
-    const expiresAt = new Date(data.expires_at);
-    const now = new Date();
-    const remainingTime = expiresAt.getTime() - now.getTime();
-    const tierConfig = getTierConfig(data.tier_purchased as '2D' | '7D' | '30D');
-    
+    const data = await res.json();
+    if (!data?.hasAccess) {
+      return {
+        hasAccess: false,
+        tier: null,
+        tierLabel: null,
+        expiresAt: null,
+        remainingTime: null,
+        isExpired: true,
+      };
+    }
+
+    const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+    const tierConfig = data.tier ? getTierConfig(data.tier as Parameters<typeof getTierConfig>[0]) : null;
     return {
-      hasAccess: true,
-      tier: data.tier_purchased,
-      tierLabel: tierConfig?.label || null,
-      expiresAt: expiresAt,
-      remainingTime: remainingTime > 0 ? remainingTime : 0,
-      isExpired: expiresAt <= now,
+      hasAccess: Boolean(data.hasAccess && !data.isExpired),
+      tier: data.tier ?? null,
+      tierLabel: data.tierLabel ?? tierConfig?.label ?? null,
+      expiresAt,
+      remainingTime: data.remainingTime ?? (expiresAt ? Math.max(0, expiresAt.getTime() - Date.now()) : null),
+      isExpired: Boolean(data.isExpired),
     };
   } catch (error) {
     console.error("Error getting access info:", error);

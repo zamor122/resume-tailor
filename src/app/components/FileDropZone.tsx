@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback } from "react";
 import { analytics } from "@/app/services/analytics";
+import { MAX_UPLOAD_BYTES, validateUploadedFileBytes } from "@/app/utils/uploadValidator";
 
 interface FileDropZoneProps {
   onFileAccepted: (text: string) => void;
@@ -27,7 +28,25 @@ export default function FileDropZone({
       const isTxt = file.type === "text/plain" || file.name.endsWith(".txt");
       const fileType = isPdf ? "pdf" : isTxt ? "txt" : "other";
 
-      if (!isPdf && !isTxt) {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        onError?.("File exceeds the 5 MB upload limit. Please upload a smaller PDF or TXT file.");
+        return;
+      }
+
+      if (typeof file.arrayBuffer === "function") {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const magicCheck = validateUploadedFileBytes(bytes, file.name, file.type);
+        if (!magicCheck.valid) {
+          analytics.trackEvent(analytics.events.UPLOAD_ERROR, {
+            ...analytics.getTrackingContext({ section: "tailorResume", element: "file_drop" }),
+            source: "file",
+            fileType,
+            errorMessage: magicCheck.error || "Invalid file",
+          });
+          onError?.(magicCheck.error || "Invalid file format.");
+          return;
+        }
+      } else if (!isPdf && !isTxt) {
         analytics.trackEvent(analytics.events.UPLOAD_ERROR, {
           ...analytics.getTrackingContext({ section: "tailorResume", element: "file_drop" }),
           source: "file",
@@ -219,7 +238,7 @@ export default function FileDropZone({
                 DRAG PDF OR CLICK TO UPLOAD
               </p>
               <p className="text-xs font-mono text-gray-500">
-                Supports .pdf and .txt • +20 XP on load
+                Supports .pdf and .txt (max 5 MB, 10 pages)
               </p>
             </>
           )}

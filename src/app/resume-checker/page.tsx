@@ -115,6 +115,36 @@ export default function ResumeCheckerPage() {
         </div>
       </div>
 
+      {/* Detailed Guide (>= 400 editorial words for users & search quality — ART-055) */}
+      <article className="p-6 sm:p-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 space-y-4 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+          How Applicant Tracking Systems Score &amp; Parse Your Resume in 2026
+        </h2>
+        <p>
+          Enterprise hiring platforms such as Workday, Greenhouse, Lever, iCIMS, and Taleo extract resume text top-to-bottom into structured candidate profiles before recruiters run keyword filters. Even strong candidates regularly get filtered out when design-heavy multi-column exports scramble dates, split phone numbers across lines, or tuck certifications inside Education headings.
+        </p>
+        <p>
+          Our deterministic ATS resume checker runs the exact same diagnostic passes used across our tailoring pipeline: verifying contact-line integrity, separating work chronology cleanly, scoring role-specific keyword coverage, flagging unsupported placeholder patterns, and checking measurable achievement density without altering your truth.
+        </p>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 pt-2">
+          Four Signals Every Recruiter &amp; ATS System Checks
+        </h3>
+        <ul className="list-disc pl-5 space-y-1.5">
+          <li><strong>Role-Aligned Keyword Match:</strong> Hard skills, domain tools, and methodologies matched deterministically alongside natural synonyms rather than robotic repetition.</li>
+          <li><strong>Verified Impact Evidence:</strong> Concise action-result bullets pairing real metrics you achieved with clear context.</li>
+          <li><strong>Clean Single-Column Structure:</strong> Machine-readable PDF or Microsoft Word (<code>.docx</code>) layouts with zero hidden tables, text boxes, or unparsed icons.</li>
+          <li><strong>Zero Fabrication Integrity:</strong> No synthetic skills or unverified buzzwords inserted automatically into your career history.</li>
+        </ul>
+        <div className="pt-2 flex flex-wrap gap-3">
+          <Link href="/ats-format-guide" className="font-bold underline text-cyan-700 dark:text-cyan-400">
+            Read the full ATS Format Guide →
+          </Link>
+          <Link href="/sample-result" className="font-bold underline text-cyan-700 dark:text-cyan-400">
+            Inspect a sample tailored resume →
+          </Link>
+        </div>
+      </article>
+
       {/* FAQ Section */}
       <div className="border-t border-gray-200 dark:border-gray-800 pt-10 space-y-6">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 text-center">

@@ -39,7 +39,7 @@ export async function GET(
     }
 
     if (row.user_id !== userId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "Resume not found" }, { status: 404 });
     }
 
     const rootId = row.root_resume_id ?? row.id;
