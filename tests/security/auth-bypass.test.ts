@@ -31,7 +31,7 @@ vi.mock('@/app/lib/supabase/server', () => ({
   },
 }));
 
-vi.mock('@/app/utils/accessManager', () => ({
+vi.mock('@/app/utils/accessManagerServer', () => ({
   getFreeResumeIdsServer: vi.fn().mockResolvedValue([]),
   getAccessInfoServer: vi.fn().mockResolvedValue({ hasAccess: false }),
   isWithinFreeResumeLimitServer: vi.fn().mockResolvedValue(false),

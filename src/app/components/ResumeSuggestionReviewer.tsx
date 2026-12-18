@@ -263,10 +263,10 @@ export default function ResumeSuggestionReviewer({
 
     try {
       const escaped = valid.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-      const regex = new RegExp(`(${escaped.join("|")})`, "gi");
+      const regex = new RegExp(`(?<![\\p{L}\\p{N}_])(${escaped.join("|")})(?![\\p{L}\\p{N}_])`, "giu");
       const parts = text.split(regex);
       return parts.map((part, i) => {
-        const isKw = valid.some((k) => k.toLowerCase() === part.toLowerCase());
+        const isKw = i % 2 === 1 && valid.some((k) => k.toLowerCase() === part.toLowerCase());
         if (isKw) {
           return (
             <mark
@@ -791,7 +791,7 @@ export default function ResumeSuggestionReviewer({
                   <button
                     type="button"
                     onClick={() => onUnlockRequest?.()}
-                    className="neo-btn px-4 py-2 text-xs font-mono font-bold rounded-xl bg-[#FF5722] hover:bg-[#F4511E] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] flex items-center gap-1.5 active:scale-95 transition-all"
+                    className="neo-btn min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold rounded-xl bg-[#FF5722] hover:bg-[#F4511E] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] flex items-center gap-1.5 active:scale-95 transition-all"
                   >
                     <span>🔒</span>
                     <span>UNLOCK PLAN TO APPLY</span>
@@ -800,7 +800,7 @@ export default function ResumeSuggestionReviewer({
                   <button
                     type="button"
                     onClick={() => handleAcceptChange(currentSuggestion.id)}
-                    className={`neo-btn px-4 py-2 text-xs font-mono font-bold rounded-xl border-2 border-[#1C2028] transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#1C2028] active:scale-95 ${
+                    className={`neo-btn min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold rounded-xl border-2 border-[#1C2028] transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#1C2028] active:scale-95 ${
                       isAcc
                         ? "bg-[#10B981] text-white"
                         : "bg-[#FF5722] hover:bg-[#F4511E] text-white"
@@ -819,7 +819,7 @@ export default function ResumeSuggestionReviewer({
                 <button
                   type="button"
                   onClick={() => handleKeepOriginal(currentSuggestion.id)}
-                  className={`neo-btn px-4 py-2 text-xs font-mono font-bold rounded-xl border-2 border-[#1C2028] transition-all flex items-center gap-1.5 active:scale-95 shadow-[2px_2px_0px_#1C2028] ${
+                  className={`neo-btn min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold rounded-xl border-2 border-[#1C2028] transition-all flex items-center gap-1.5 active:scale-95 shadow-[2px_2px_0px_#1C2028] ${
                     isRej
                       ? "bg-[#EF4444] text-white"
                       : "bg-white text-[#1C2028] hover:bg-[#F4F1EA]"
@@ -839,7 +839,7 @@ export default function ResumeSuggestionReviewer({
                 <button
                   type="button"
                   onClick={() => handleSelectIndex(activeIndex + 1)}
-                  className="neo-btn px-3.5 py-2 text-xs font-mono font-bold text-[#1C2028] bg-white hover:bg-[#F4F1EA] rounded-xl transition-colors flex items-center gap-1.5 ml-auto border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+                  className="neo-btn min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold text-[#1C2028] bg-white hover:bg-[#F4F1EA] rounded-xl transition-colors flex items-center gap-1.5 ml-auto border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
                 >
                   <span>NEXT CHANGE</span>
                   <span>→</span>
@@ -849,7 +849,7 @@ export default function ResumeSuggestionReviewer({
                   <button
                     type="button"
                     onClick={onFinalize}
-                    className="neo-btn px-4 py-2 text-xs font-mono font-bold text-white bg-[#10B981] hover:bg-[#059669] rounded-xl border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-all ml-auto"
+                    className="neo-btn min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold text-white bg-[#10B981] hover:bg-[#059669] rounded-xl border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-all ml-auto"
                   >
                     FINISH REVIEW →
                   </button>

@@ -201,7 +201,7 @@ export default function TierSelectionModal({
               playSfx("boop");
               onClose();
             }}
-            className="p-2 rounded-sm border border-[#1C2028] bg-white hover:bg-[#F4F1EA] text-[#1C2028] transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-sm border border-[#1C2028] bg-white hover:bg-[#F4F1EA] text-[#1C2028] transition-colors"
             aria-label="Close modal"
           >
             <XIcon size={18} />

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import {
   UnknownFutureproofToolError,
   computeFutureproofHash,
@@ -352,7 +352,9 @@ export async function POST(req: NextRequest) {
     (!isVitestDefaultJson && wantStreamParam !== false && acceptHeader !== "application/json");
 
   const fpCacheKey = `fp:gen:${isUnlocked ? "unlocked" : "locked"}:${runSignatureHash}`;
-  const getOrGenerateFutureproof = async () => {
+  const getOrGenerateFutureproof = async (
+    onProgress?: (stage: "analyzing" | "generating" | "finalizing", message: string) => void
+  ) => {
     const cached = await getSharedJsonCache<Record<string, unknown>>(fpCacheKey);
     if (cached) {
       return { ...cached, cached: true, remainingGenerations };
@@ -368,6 +370,7 @@ export async function POST(req: NextRequest) {
       detectedRoles,
       calibrationNote,
       isUnlocked,
+      onProgress,
     });
     await setSharedJsonCache(fpCacheKey, generated);
     return { ...generated, remainingGenerations };
@@ -384,6 +387,7 @@ export async function POST(req: NextRequest) {
             );
           } catch {}
         };
+        const flushChunk = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
         const heartbeat = setInterval(() => {
           try {
             controller.enqueue(encoder.encode(": keepalive\n\n"));
@@ -395,21 +399,29 @@ export async function POST(req: NextRequest) {
             stage: "started",
             message: "Checking tool attestations and resume timeline...",
           });
+          await flushChunk();
+
           send("progress", {
             stage: "analyzing",
             message: "Mapping your attested workflows to your actual duties...",
           });
-          send("progress", {
-            stage: "generating",
-            message: "Writing grounded, interview-ready bullets...",
+          await flushChunk();
+
+          let lastEmittedStage: string = "analyzing";
+          const safeResponse = await getOrGenerateFutureproof((stage, message) => {
+            if (stage !== lastEmittedStage) {
+              lastEmittedStage = stage;
+              send("progress", { stage, message });
+            }
           });
 
-          const safeResponse = await getOrGenerateFutureproof();
-
-          send("progress", {
-            stage: "finalizing",
-            message: "Verifying timeline alignment and privacy guardrails...",
-          });
+          if (lastEmittedStage !== "finalizing") {
+            send("progress", {
+              stage: "finalizing",
+              message: "Verifying timeline alignment and privacy guardrails...",
+            });
+            await flushChunk();
+          }
           send("complete", safeResponse);
         } catch (error) {
           const msg =
@@ -439,7 +451,9 @@ export async function POST(req: NextRequest) {
     const res = new NextResponse(sseStream, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+        "Content-Encoding": "none",
         Connection: "keep-alive",
       },
     });

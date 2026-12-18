@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
-import { getPostBySlug, getRelatedPosts } from "@/app/utils/blog";
+import { getAllPosts, getPostBySlug, getRelatedPosts } from "@/app/utils/blog";
 import { extractFaqItemsFromMarkdown } from "@/app/utils/blogPostParser";
 import { BlogArticleStructuredData } from "@/app/components/StructuredData";
 import { safeJsonLd } from "@/app/utils/safeJsonLd";
@@ -10,6 +10,11 @@ import ArticleReadTracker from "@/app/components/ArticleReadTracker";
 import type { Metadata } from "next";
 
 export const revalidate = 300;
+
+export async function generateStaticParams() {
+  const posts = await getAllPosts().catch(() => []);
+  return posts.map((p) => ({ slug: p.slug }));
+}
 
 const SITE_URL = "https://airesumetailor.com";
 

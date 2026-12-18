@@ -28,7 +28,7 @@ import type { TailoringPreferences } from "@/app/types/tailoringPreferences";
 import { DEFAULT_PREFERENCES } from "@/app/types/tailoringPreferences";
 import type { ElicitationFact } from "@/app/types/elicitation";
 import type { AgentState } from "@/app/agent/state";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from "@/app/config/pricing";
 import { runWithProgressEmitter } from "@/app/utils/agentProgressEmitter";
 import { containsLockedPlaceholder } from "@/app/utils/gatingSanitizer";
@@ -530,52 +530,56 @@ export async function POST(req: NextRequest) {
       } catch (cacheInsertErr) {
         console.warn("[Stream API] Failed to persist cache-hit resume row:", cacheInsertErr);
       }
-      if (!authenticatedUserId && anonymousHashedIP) {
-        await recordAnonymousTailorUsage(anonymousHashedIP);
-      }
     }
-
     const enc = new TextEncoder();
+    let cachedCompleteEnqueued = false;
     const cachedStream = new ReadableStream({
       start(controller) {
-        controller.enqueue(
-          enc.encode(
-            `event: complete\ndata: ${JSON.stringify({
-              tailoredResume: serializedCache.tailoredResume,
-              obfuscatedResume: serializedCache.obfuscatedResume,
-              segments: serializedCache.segments,
-              sampleBullets: serializedCache.sampleBullets,
-              suggestions: serializedCache.suggestions,
-              sectionGroups: serializedCache.sectionGroups,
-              resumeAST: serializedCache.resumeAST,
-              improvementMetrics: {
-                ...(cachedWinner.improvementMetrics || {}),
-                scoreImprovement: cacheScoreDelta,
-              },
-              matchScore: cachedWinner.afterScore,
-              beforeScore: cachedWinner.beforeScore,
-              scoreIsProjected: !isUnlockedCache,
-              scoreLabel: isUnlockedCache
-                ? "Final tailored match score"
-                : "Projected match score if you unlock all changes",
-              keywordGap: finalCacheKeywordGap,
-              validationResult: null,
-              contentMap: serializedCache.contentMap,
-              freeReveal: serializedCache.freeReveal,
-              isUnlocked: isUnlockedCache,
-              isGuestRun: !authenticatedUserId,
-              resumeId: cachedResumeId || undefined,
-              rubricVersion: cachedWinner.rubricVersion,
-              modelVersion: cachedWinner.modelVersion,
-              cached: true,
-              remainingAudits: remainingAuditsBeforeRun,
-              progress: 100,
-            })}\n\n`
-          )
-        );
-        controller.close();
+        try {
+          controller.enqueue(
+            enc.encode(
+              `event: complete\ndata: ${JSON.stringify({
+                tailoredResume: serializedCache.tailoredResume,
+                obfuscatedResume: serializedCache.obfuscatedResume,
+                segments: serializedCache.segments,
+                sampleBullets: serializedCache.sampleBullets,
+                suggestions: serializedCache.suggestions,
+                sectionGroups: serializedCache.sectionGroups,
+                resumeAST: serializedCache.resumeAST,
+                improvementMetrics: {
+                  ...(cachedWinner.improvementMetrics || {}),
+                  scoreImprovement: cacheScoreDelta,
+                },
+                matchScore: cachedWinner.afterScore,
+                beforeScore: cachedWinner.beforeScore,
+                scoreIsProjected: !isUnlockedCache,
+                scoreLabel: isUnlockedCache
+                  ? "Final tailored match score"
+                  : "Projected match score if you unlock all changes",
+                keywordGap: finalCacheKeywordGap,
+                validationResult: null,
+                contentMap: serializedCache.contentMap,
+                freeReveal: serializedCache.freeReveal,
+                isUnlocked: isUnlockedCache,
+                isGuestRun: !authenticatedUserId,
+                resumeId: cachedResumeId || undefined,
+                rubricVersion: cachedWinner.rubricVersion,
+                modelVersion: cachedWinner.modelVersion,
+                cached: true,
+                remainingAudits: remainingAuditsBeforeRun,
+                progress: 100,
+              })}\n\n`
+            )
+          );
+          cachedCompleteEnqueued = true;
+        } finally {
+          controller.close();
+        }
       },
     });
+    if (!existingOwnerResumeId && cachedCompleteEnqueued && !authenticatedUserId && anonymousHashedIP) {
+      await recordAnonymousTailorUsage(anonymousHashedIP);
+    }
     const cachedResponse = new NextResponse(cachedStream, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
@@ -830,24 +834,7 @@ export async function POST(req: NextRequest) {
           calibrationAnswers: userSuppliedFacts,
         });
 
-        // Stream sections (best-effort progressive rendering)
-        try {
-          const sections = tailoredResume.split(/\n(?=#|\n)/);
-          sections.forEach((section: string, index: number) => {
-            if (section.trim() && !streamClosed) {
-              sendSSE(controller, "section", {
-                index: index + 1,
-                total: sections.length,
-                content: section.trim(),
-                sectionName: section.split("\n")[0].replace(/^#+\s*/, ""),
-              });
-            }
-          });
-        } catch (e) {
-          console.warn("[Stream API] Section progressive streaming error (continuing to complete payload):", e);
-        }
-
-        // Obfuscate for unauthorized / teaser view & persist canonical run
+        // Obfuscate for unauthorized / teaser view & persist canonical run (defer section streaming until isUnlocked is resolved — ART-022)
         const obfuscationResult = obfuscateResume(resume, tailoredResume);
 
         // Cache deterministic winning result keyed by normalized inputs + model/rubric version
@@ -998,13 +985,27 @@ export async function POST(req: NextRequest) {
         const safeResumeAST = serialized.resumeAST;
         const safeContentMap = serialized.contentMap;
 
-        // Charge the anonymous free preview ONLY now that a result is actually being delivered
-        if (!authenticatedUserId && anonymousHashedIP) {
-          await recordAnonymousTailorUsage(anonymousHashedIP);
+        // ART-022: Stream section events ONLY when server-side access is unlocked
+        if (isUnlocked && !streamClosed) {
+          try {
+            const sections = tailoredResume.split(/\n(?=#|\n)/);
+            sections.forEach((section: string, index: number) => {
+              if (section.trim() && !streamClosed) {
+                sendSSE(controller, "section", {
+                  index: index + 1,
+                  total: sections.length,
+                  content: section.trim(),
+                  sectionName: section.split("\n")[0].replace(/^#+\s*/, ""),
+                });
+              }
+            });
+          } catch (e) {
+            console.warn("[Stream API] Unlocked section streaming warning:", e);
+          }
         }
 
-        // Final completion event
-        streamClosed = !sendSSE(controller, "complete", {
+        // Final completion event FIRST — consume guest preview quota ONLY if `complete` actually succeeded (ART-116)
+        const deliveredComplete = sendSSE(controller, "complete", {
           tailoredResume: safeTailoredResume,
           obfuscatedResume: serialized.obfuscatedResume,
           segments: serialized.segments,
@@ -1042,6 +1043,11 @@ export async function POST(req: NextRequest) {
           discoveredJobs: agentResult.discoveredJobs,
           progress: 100,
         });
+        streamClosed = !deliveredComplete;
+
+        if (deliveredComplete && !authenticatedUserId && anonymousHashedIP) {
+          await recordAnonymousTailorUsage(anonymousHashedIP);
+        }
 
         if (streamClosed) return;
         streamClosed = true;

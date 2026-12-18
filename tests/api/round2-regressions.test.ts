@@ -40,17 +40,27 @@ describe("Round 2 Regressions — Security, Quota, Serialization & Protocol Cont
     expect(extractRateLimitActorIp(req)).toBe("2607:fb90:4a12::/48");
   });
 
-  it("ART-035 / ART-026: verifyTurnstileToken fails CLOSED outside Vitest when TURNSTILE_SECRET_KEY is missing", async () => {
+  it("ART-112 / ART-035: verifyTurnstileToken fails CLOSED when configured, and disables only when keys are missing", async () => {
     const prevVitest = process.env.VITEST;
     const prevSecret = process.env.TURNSTILE_SECRET_KEY;
+    const prevSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
     try {
       delete process.env.TURNSTILE_SECRET_KEY;
+      delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
       delete process.env.VITEST;
-      const result = await verifyTurnstileToken("dummy-token");
-      expect(result.ok).toBe(false);
+      const bypassed = await verifyTurnstileToken(undefined, "1.2.3.4");
+      expect(bypassed.ok).toBe(true);
+
+      process.env.TURNSTILE_SECRET_KEY = "configured-secret";
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "configured-sitekey";
+      const missingToken = await verifyTurnstileToken(undefined, "1.2.3.4");
+      expect(missingToken.ok).toBe(false);
     } finally {
       if (prevVitest !== undefined) process.env.VITEST = prevVitest;
       if (prevSecret !== undefined) process.env.TURNSTILE_SECRET_KEY = prevSecret;
+      else delete process.env.TURNSTILE_SECRET_KEY;
+      if (prevSiteKey !== undefined) process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = prevSiteKey;
+      else delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
     }
   });
 

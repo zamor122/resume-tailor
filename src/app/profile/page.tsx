@@ -282,6 +282,9 @@ export default function ProfilePage() {
     return (
       <div className="container mx-auto px-4 py-16">
         <div className="flex flex-col items-center justify-center gap-3 text-center">
+          <h1 className="text-2xl md:text-4xl font-extrabold text-[var(--design-ink)] tracking-tight mb-2">
+            My Account
+          </h1>
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C2028]"></div>
           <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#1C2028]">
             {authLoading ? "Verifying your session..." : "Loading your tailored resumes & ATS scores..."}

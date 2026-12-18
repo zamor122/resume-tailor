@@ -58,7 +58,7 @@ export default function AffiliatesPage() {
               Link directly to <code className="bg-[#FAF7F0] px-1.5 py-0.5 rounded border border-gray-300">https://airesumetailor.com/?ref=YOUR_CODE</code>. Our checkout automatically preserves your attribution code across Stripe Checkout and records qualifying 50% net commissions after our 7-day refund hold window.
             </p>
             <ul className="list-disc pl-5 text-sm font-sans text-[#374151] space-y-1">
-              <li><strong>Payout Threshold &amp; Schedule:</strong> Verified balances of <strong>$25 USD or more</strong> pay out monthly on the 1st business day (Net-15 after clearing the 7-day refund window).</li>
+              <li><strong>Payout Threshold &amp; Schedule:</strong> Verified balances of <strong>$25 USD or more</strong> pay out monthly on the 1st business day after transactions clear the 7-day refund window.</li>
               <li><strong>Link vs. Coupon Precedence:</strong> Partner promo codes and <code>?ref=</code> URL attribution preserve your tracking in Stripe checkout; if both link and a separate coupon exist, last-touch creator code takes priority.</li>
               <li><strong>Prohibited Methods:</strong> Paid search ads bidding on &ldquo;AI Resume Tailor&rdquo; brand terms, coupon-aggregator extension injection, self-referrals (blocked automatically), and fake claims are ineligible for payouts.</li>
             </ul>

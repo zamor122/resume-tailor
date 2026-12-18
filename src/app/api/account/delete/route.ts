@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
 import { z } from "zod";
 import { clearAuthCookies } from "@/app/lib/authCookies";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
-import { requireAuthWithEmail } from "@/app/utils/auth";
+import { extractAuthToken, requireAuthWithEmail } from "@/app/utils/auth";
 import {
   apiErrorResponse,
   isTrustedSameOriginMutation,
@@ -59,6 +60,19 @@ export async function POST(req: NextRequest) {
         .eq("user_id", userId),
     ]);
 
+    const rawToken = extractAuthToken(req, { accessToken: parsed.data.accessToken });
+    if (rawToken) {
+      const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+      await supabaseAdmin
+        .rpc("revoke_auth_token", {
+          p_token_hash: tokenHash,
+          p_user_id: userId,
+          p_expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+        })
+        .then(() => {}, () => {});
+      await supabaseAdmin.auth.admin.signOut(rawToken, "global").catch(() => {});
+    }
+
     // Delete auth user via service-role admin client
     const { error: deleteErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (deleteErr) {
@@ -72,10 +86,9 @@ export async function POST(req: NextRequest) {
     }
 
     await supabaseAdmin
-      .from("account_deletions_audit")
-      .insert({
-        deleted_user_id: userId,
-        reason: parsed.data.reason || "user_requested",
+      .rpc("log_account_deletion", {
+        p_deleted_user_id: userId,
+        p_reason: parsed.data.reason || "user_requested",
       })
       .then(() => {}, () => {});
 

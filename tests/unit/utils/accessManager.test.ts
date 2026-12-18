@@ -2,12 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   hasActiveAccess,
   getAccessInfo,
-  getAccessInfoServer,
   formatRemainingTime,
   isAccessExpired,
+} from '@/app/utils/accessManager';
+import {
+  getAccessInfoServer,
   getFreeResumeIdsServer,
   isWithinFreeResumeLimitServer,
-} from '@/app/utils/accessManager';
+} from '@/app/utils/accessManagerServer';
 import { supabase } from '@/app/lib/supabase/client';
 import { supabaseAdmin } from '@/app/lib/supabase/server';
 import { getTierConfig } from '@/app/config/pricing';

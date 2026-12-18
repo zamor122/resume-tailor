@@ -5,31 +5,39 @@ import {
   type SourceFactSet,
 } from "@/app/utils/honestyGrounding";
 
-export const RUBRIC_VERSION = "2026-12-17.v2";
+export const RUBRIC_VERSION = "2026-12-17.v3";
 export const RUBRIC_CHANGELOG = [
+  "2026-12-17.v3: Unicode-preserving tokenization for Spanish accents, expanded English/Spanish filler stoplists, clinical priority tokens, and removal of bare 'lead'->'leadership' overmatch.",
   "2026-12-17.v2: Expanded filler/function-word stoplist (requires/to/grow/drive/staff/capability), calibrated 100-pt band (removed +10 double-dip bonus), and enforced full-resume line honesty guard.",
   "2026-12-17.v1: Deterministic rubric scoring (45 keyword alignment / 20 concrete impact / 20 role & section fit / 15 ATS cleanliness), filler-word stoplist, synonym normalization, floor guarantee & honesty gate.",
 ];
 
 export const SCORE_FILLER_STOPLIST = new Set<string>([
-  "ability", "able", "about", "above", "across", "all", "also", "an", "and", "another", "any", "are",
-  "as", "at", "available", "based", "be", "been", "best", "between", "both", "build", "building", "business", "by",
+  "ability", "able", "about", "above", "accelerate", "accelerating", "across", "all", "also", "an", "and", "another", "any", "are",
+  "as", "at", "available", "based", "be", "been", "best", "between", "book", "both", "build", "building", "business", "by",
   "can", "candidate", "candidates", "capability", "capabilities", "company", "core", "cost", "daily", "demonstrated", "desired",
-  "diverse", "do", "drive", "driven", "duties", "dynamic", "effective", "efficient", "employer", "ensure",
+  "diverse", "do", "drive", "driven", "driving", "duties", "dynamic", "effective", "efficient", "employer", "ensure", "ensuring",
   "environment", "equal", "etc", "every", "excellent", "expected", "experience", "experienced", "fast",
-  "for", "from", "full", "good", "great", "grow", "growth", "have", "help", "high", "hiring",
+  "for", "from", "full", "good", "great", "grow", "growing", "growth", "have", "help", "high", "hiring",
   "ideal", "if", "impact", "in", "include", "includes", "including", "individual", "industry", "interpersonal", "into", "is", "it",
   "job", "join", "key", "knowledge", "large", "level", "like", "looking", "maintain",
-  "make", "minimum", "more", "most", "multiple", "must", "need", "needed", "needs", "new", "no", "not",
+  "make", "manage", "managing", "minimum", "monitor", "monitoring", "more", "most", "multiple", "must", "need", "needed", "needs", "new", "no", "not",
   "of", "on", "opportunity", "or", "other", "our", "out", "over", "own", "part", "paced", "passion",
   "people", "perform", "plus", "position", "posted", "posting", "preferred", "prior", "provide", "provides",
-  "proven", "qualified", "qualifications", "quality", "range", "related", "relevant",
+  "proven", "qualified", "qualifications", "quality", "range", "reduce", "reduced", "reducing", "related", "relevant",
   "require", "required", "requirements", "requires", "requiring", "results", "role", "salary", "seeking",
   "several", "should", "similar", "skill", "skills", "so", "some", "staff", "strong", "success",
-  "successful", "such", "support", "team", "teams", "that", "the", "their", "them",
+  "successful", "such", "support", "supporting", "team", "teams", "that", "the", "their", "them",
   "this", "those", "through", "time", "to", "tools", "under", "up", "us", "use", "used", "using", "various", "verbal", "very",
   "want", "we", "well", "what", "when", "where", "which", "while", "who", "will", "with",
   "within", "work", "worked", "working", "works", "written", "year", "years", "you", "your",
+  // Spanish function words & job-posting filler verbs/nouns (ART-088)
+  "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "en", "con", "por", "para", "sin", "sobre",
+  "entre", "hacia", "desde", "hasta", "que", "como", "más", "mas", "menos", "este", "esta", "estos", "estas",
+  "su", "sus", "nos", "al", "lo", "se", "buscamos", "requisito", "requisitos", "empresa", "experiencia", "trabajo",
+  "equipo", "cliente", "clientes", "puesto", "cargo", "área", "area", "año", "años", "ano", "anos", "buen",
+  "buena", "alta", "alto", "nivel", "uso", "manejo", "conocimiento", "conocimientos", "capacidad", "habilidades",
+  "funciones", "responsabilidades", "disponibilidad", "jornada", "tiempo", "completo", "oferta", "salario", "perfil",
 ]);
 
 const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
@@ -48,7 +56,7 @@ const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
   "data analysis": ["data analytics", "analytics"],
   "patient care": ["bedside care", "direct patient care"],
   "inventory management": ["inventory control", "stock management"],
-  "team leadership": ["leadership", "team lead", "lead"],
+  "team leadership": ["leadership"],
   "classroom management": ["behavior management", "instructional leadership"],
   "engineering": ["software engineering", "systems engineering"],
   "reliability": ["reliable", "sla adherence", "uptime"],
@@ -58,7 +66,7 @@ export function normalizeKeywordTerm(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/[’']/g, "'")
-    .replace(/[^\w.+/#-\s]/g, " ")
+    .replace(/[^\p{L}\p{N}.+/#\s-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -85,7 +93,10 @@ function termAppearsInText(term: string, normalizedText: string): boolean {
 
   for (const v of variants) {
     if (!v) continue;
-    const pattern = new RegExp(`(?:^|[^\\w])${escapeRegex(v)}(?:s|es|ed|ing)?(?=$|[^\\w])`, "i");
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}_])${escapeRegex(v)}(?:s|es|ed|ing)?(?![\\p{L}\\p{N}_])`,
+      "iu"
+    );
     if (pattern.test(normalizedText)) return true;
   }
   return false;
@@ -98,6 +109,8 @@ const KNOWN_MULTIWORD_PHRASES = [
   "lesson planning", "curriculum design", "Classroom Management", "special education",
   "inventory management", "supply chain", "loss prevention", "point of sale",
   "hipaa", "ehr", "electronic health records", "vital signs", "medication administration",
+  "heparin", "insulin", "step-down", "ventilator", "telemetry", "icu", "bcls", "acls",
+  "atención al cliente", "gestión de inventario", "análisis de datos",
   "sql", "python", "typescript", "javascript", "aws", "kubernetes", "docker", "terraform",
   "salesforce", "zendesk", "excel", "tableau", "agile", "scrum", "osha", "forklift",
 ];
@@ -133,8 +146,8 @@ export function computeKeywordPanel(
     }
   }
 
-  // 2. Capture capitalized / acronym / hyphenated domain tokens in JD (e.g. HIPAA, LMS, EHR, Figma, React, GAAP)
-  const rawTokens = jdClean.match(/\b[A-Za-z][A-Za-z0-9.+#/-]{1,28}\b/g) || [];
+  // 2. Capture capitalized / acronym / hyphenated domain tokens in JD (Unicode-safe for Spanish & accents)
+  const rawTokens = jdClean.match(/\p{L}[\p{L}\p{N}.+#/-]{1,28}/gu) || [];
   const freq = new Map<string, { display: string; count: number; isSpecial: boolean }>();
 
   for (const tok of rawTokens) {

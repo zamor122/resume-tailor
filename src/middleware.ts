@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { applyCorsHeaders } from "@/app/utils/cors";
+import cspHashesJson from "@/generated/csp-hashes.json";
+
+const STATIC_CSP_HASHES = cspHashesJson as Record<string, string[]>;
 
 /**
  * Central abuse backstop for the API surface.
@@ -87,21 +90,33 @@ function generateCspNonce(): string {
   }
 }
 
-export function buildContentSecurityPolicy(nonce: string): string {
+export function buildContentSecurityPolicy(
+  nonce: string,
+  staticHashes: string[] = []
+): string {
+  const scriptTokenDirective =
+    staticHashes.length > 0
+      ? staticHashes.join(" ")
+      : `'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH}`;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is https://pagead2.googlesyndication.com https://*.adtrafficquality.google`,
+    `script-src 'self' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is https://pagead2.googlesyndication.com https://*.adtrafficquality.google",
-    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google https://www.google.com",
+    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is",
+    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://checkout.stripe.com",
     "frame-ancestors 'none'",
     "report-uri /api/csp-report",
   ].join("; ");
+}
+
+function resolveStaticHashesForPath(pathname: string): string[] {
+  const normalized = pathname !== "/" ? pathname.replace(/\/+$/, "") : "/";
+  return STATIC_CSP_HASHES[normalized] || [];
 }
 
 function finalizeResponse(
@@ -140,7 +155,8 @@ function finalizeResponse(
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const nonce = generateCspNonce();
-  const csp = buildContentSecurityPolicy(nonce);
+  const staticHashes = resolveStaticHashesForPath(pathname);
+  const csp = buildContentSecurityPolicy(nonce, staticHashes);
 
   if (pathname.startsWith("/api/") && req.method === "OPTIONS") {
     const preflight = new NextResponse(null, { status: 204 });

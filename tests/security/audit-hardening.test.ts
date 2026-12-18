@@ -37,7 +37,7 @@ vi.mock("@/app/services/emailService", () => ({
   sendEmail: (...args: unknown[]) => mockSendEmail(...args),
 }));
 
-vi.mock("@/app/utils/accessManager", () => ({
+vi.mock("@/app/utils/accessManagerServer", () => ({
   getAccessInfoServer: vi.fn().mockResolvedValue({ hasAccess: false }),
   isWithinFreeResumeLimitServer: vi.fn().mockResolvedValue(false),
 }));

@@ -122,6 +122,7 @@ export interface GenerateFutureproofInput {
   hasRecentRoles?: boolean;
   isUnlocked?: boolean;
   calibrationNote?: string;
+  onProgress?: (stage: "analyzing" | "generating" | "finalizing", message: string) => void;
 }
 
 /**
@@ -145,7 +146,10 @@ export function formatToolFitReason(
   tool: AiToolEntry
 ): string {
   const candidate = (rawLlmReason || "").replace(/\s+/g, " ").trim();
-  if (candidate.length >= 12) {
+  const isContradictory = /\b(?:less\s+relevant|not\s+(?:directly\s+)?relevant|unrelated|poor\s+fit)\b/i.test(
+    candidate
+  );
+  if (candidate.length >= 12 && !isContradictory) {
     return clampConciseText(candidate, 105);
   }
   const fallbackUseCase = tool.workflowUseCases[0] || tool.shortDescription;
@@ -337,6 +341,7 @@ export async function analyzeResumeForFutureproof(
   const baseline = getRecommendedToolsForResume({
     resumeText: boundedResume,
     industry: input.industryOverride,
+    hasExplicitIndustry: Boolean(input.industryOverride),
     comfortLevel,
     limit: 6,
   });
@@ -445,6 +450,7 @@ Rules:
   const finalRecommendation = getRecommendedToolsForResume({
     resumeText: boundedResume,
     industry: effectiveIndustry,
+    hasExplicitIndustry: Boolean(input.industryOverride),
     comfortLevel,
     limit: 6,
   });
@@ -452,6 +458,9 @@ Rules:
   const detectedRoles = cachedClassification.detectedRoles;
   const hasRecentRoles =
     detectedRoles.length === 0 || detectedRoles.some((r) => r.isRecentForAi);
+  const overrideChangedIndustry = Boolean(
+    input.industryOverride && input.industryOverride !== cachedClassification.industry
+  );
 
   const recommendedTools: RecommendedToolView[] = finalRecommendation.tools.map(
     (tool) => ({
@@ -465,7 +474,10 @@ Rules:
       preselected: false, // ART-013: never pre-select tools
       mentionedInResume: tool.mentionedInResume,
       shortDescription: tool.shortDescription,
-      fitReason: formatToolFitReason(cachedClassification?.fitReasons?.[tool.id], tool),
+      fitReason: formatToolFitReason(
+        overrideChangedIndustry ? undefined : cachedClassification?.fitReasons?.[tool.id],
+        tool
+      ),
     })
   );
 
@@ -762,6 +774,12 @@ Return ONLY valid JSON with this exact shape:
 
   for (let attempt = 0; attempt < attemptModels.length; attempt++) {
     const { primary, fallbacks } = attemptModels[attempt];
+    input.onProgress?.(
+      "generating",
+      attempt === 0
+        ? "Drafting grounded AI resume bullets from your attested workflows..."
+        : "Validating structured JSON output for your resume bullets..."
+    );
     const llmRes = await generateContentWithFallback(
       prompt,
       primary,
@@ -790,6 +808,7 @@ Return ONLY valid JSON with this exact shape:
       ? lastParseErr
       : new Error("Model did not return valid JSON for Futureproof generation.");
   }
+  input.onProgress?.("finalizing", "Verifying timeline alignment and privacy guardrails...");
   const validToolById = new Map(resolved.tools.map((t) => [t.id, t]));
   const attestedToolNamesLower = new Set(resolved.tools.map((t) => t.name.toLowerCase()));
   const forbiddenCanonicalTools = AI_TOOL_REGISTRY.filter(

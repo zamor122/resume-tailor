@@ -3,10 +3,13 @@
  * Verifies Supabase JWT from HttpOnly cookie, Authorization header, or body.accessToken.
  */
 
+import "server-only";
+import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { ACCESS_TOKEN_COOKIE } from "@/app/lib/authCookies";
 import { isTrustedSameOriginMutation } from "@/app/utils/apiSecurity";
+import { supabaseAdmin } from "@/app/lib/supabase/server";
 
 /**
  * Extract Bearer token from request.
@@ -60,6 +63,19 @@ export async function getAuthenticatedUserDetailed(
   }
 
   try {
+    // Reject tokens explicitly revoked via /api/auth/signout (ART-114)
+    if (!rawUrl.includes("placeholder") && !rawUrl.includes("test.supabase.co")) {
+      try {
+        const tokenHash = createHash("sha256").update(token).digest("hex");
+        const { data: revoked } = await supabaseAdmin.rpc("is_auth_token_revoked", {
+          p_token_hash: tokenHash,
+        });
+        if (revoked === true) return null;
+      } catch {
+        // Non-fatal if revocation RPC unavailable
+      }
+    }
+
     const supabase = createClient(rawUrl, supabaseAnonKey);
     const {
       data: { user },

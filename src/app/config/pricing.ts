@@ -153,12 +153,17 @@ export function getDefaultTier(): TimeBasedTier {
   return TIME_BASED_TIERS.find((t) => t.popular) || TIME_BASED_TIERS[1];
 }
 
-export function formatPassEndDate(durationDays: number, fromDate: Date = new Date()): string {
+export function formatPassEndDate(
+  durationDays: number,
+  fromDate: Date = new Date(),
+  timeZone?: string
+): string {
   const end = new Date(fromDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
   const formatted = end.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    ...(timeZone ? { timeZone } : {}),
   });
   return `Ends ${formatted} — nothing to cancel, no auto-renew`;
 }

@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import { FAQStructuredData } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Free ATS Resume Checker & Scanner (Instant 2026 Score)",
+  title: "Free ATS Resume Checker & 2026 Score",
   description:
-    "Check your resume against Applicant Tracking Systems (ATS) for free. Get instant ATS compatibility score, formatting analysis, missing keyword detection, and action verb strength.",
+    "Check your resume against Applicant Tracking Systems (ATS) for free. Get an instant match score, format check, missing keywords, and X-Y-Z fixes.",
   keywords: [
     "free ats resume checker",
     "ats resume scanner",
@@ -18,6 +18,13 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: "https://airesumetailor.com/resume-checker",
+  },
+  openGraph: {
+    title: "Free ATS Resume Checker & 2026 Score",
+    description:
+      "Get an instant ATS compatibility score, formatting check, and grounded missing-keyword audit for free.",
+    url: "https://airesumetailor.com/resume-checker",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

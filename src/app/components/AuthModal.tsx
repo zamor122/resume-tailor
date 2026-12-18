@@ -159,14 +159,30 @@ export default function AuthModal({
           setLoading(false);
           return;
         }
-        const { error, message: serverMsg } = await signUp(email, password, captchaToken || undefined);
+        const { error, message: serverMsg, requiresConfirmation } = (await signUp(
+          email,
+          password,
+          captchaToken || undefined
+        )) as {
+          error: { message: string } | null;
+          message?: string;
+          requiresConfirmation?: boolean;
+        };
         if (error) {
           setError(error.message);
           setCaptchaToken("");
           playSfx("alert");
         } else {
-          setMessage(serverMsg || "Check your email to confirm your account and continue.");
+          setMessage(
+            serverMsg ||
+              (requiresConfirmation === false
+                ? "Account created and signed in!"
+                : "Check your email to confirm your account and continue.")
+          );
           playSfx("success");
+          if (requiresConfirmation === false) {
+            onSuccess?.();
+          }
         }
       } else {
         if (TURNSTILE_SITE_KEY && !captchaToken) {
@@ -223,7 +239,7 @@ export default function AuthModal({
         <button
           onClick={handleClose}
           aria-label="Close"
-          className="absolute top-4 right-4 p-1 rounded-sm border border-[#1C2028] bg-white hover:bg-[#F4F1EA] text-[#1C2028] transition-colors"
+          className="absolute top-3 right-3 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-sm border border-[#1C2028] bg-white hover:bg-[#F4F1EA] text-[#1C2028] transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />

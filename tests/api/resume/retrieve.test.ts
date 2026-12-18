@@ -9,7 +9,7 @@ const mockGetAccessInfoServer = vi.fn();
 const mockIsWithinFreeResumeLimitServer = vi.fn();
 const mockFrom = vi.fn();
 
-vi.mock('@/app/utils/accessManager', () => ({
+vi.mock('@/app/utils/accessManagerServer', () => ({
   getAccessInfoServer: (...args: unknown[]) => mockGetAccessInfoServer(...args),
   isWithinFreeResumeLimitServer: (...args: unknown[]) => mockIsWithinFreeResumeLimitServer(...args),
 }));

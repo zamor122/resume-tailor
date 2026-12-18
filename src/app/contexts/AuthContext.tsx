@@ -192,7 +192,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       purgeLegacyLocalTokens();
       await refreshSession();
-      return { error: null, message: data?.message };
+      return {
+        error: null,
+        message: data?.message,
+        requiresConfirmation: Boolean(data?.requiresConfirmation),
+      };
     } catch {
       return { error: { message: "Network error while creating account." } };
     }

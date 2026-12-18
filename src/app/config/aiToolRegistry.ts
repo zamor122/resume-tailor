@@ -425,6 +425,7 @@ export const AI_TOOL_REGISTRY: AiToolEntry[] = [
     name: "Harvey AI",
     vendor: "Harvey",
     category: "legal_compliance",
+    aliases: ["harvey ai", "harvey"],
     subRoles: ["attorney", "lawyer", "counsel", "paralegal", "legal", "compliance"],
     isIndustryStandard: true,
     comfortTier: "everyday",
@@ -966,8 +967,24 @@ export function isRoleRecentForAi(dateRange?: string | null): boolean {
   return maxYear >= 2023;
 }
 
+const NEGATED_CLAUSE_STRIP_RE =
+  /\b(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai)\b[^.;!?\n]*/gi;
+
+const CLAUSE_NEGATION_RE =
+  /\b(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai)\b[^.;!?,\n]*(?=$)/i;
+
+function getClauseBeforeMatch(lowerText: string, matchIndex: number): string {
+  const windowStart = Math.max(0, matchIndex - 80);
+  const rawWindow = lowerText.slice(windowStart, matchIndex);
+  // Scope strictly to the innermost clause separated by sentence/clause boundaries or conjunctions (ART-117)
+  const parts = rawWindow.split(/[.;!?,\n]|\b(?:but|however|while|although|though|whereas|except)\b/);
+  return (parts[parts.length - 1] || "").trim();
+}
+
 export function detectFutureproofIndustry(resumeText: string): IndustryCategory {
-  const lower = resumeText.toLowerCase();
+  // Strip negated claims ("never used Harvey AI") before classifying domain (ART-117)
+  const cleanedText = (resumeText || "").replace(NEGATED_CLAUSE_STRIP_RE, " ");
+  const lower = cleanedText.toLowerCase();
   const hasClinicalSignals =
     /\b(patient|patients|clinical|hospital|ehr|epic|hipaa|rn|bsn|physician|doctor|md|nurse|pharmacy|medical center)\b/.test(
       lower
@@ -1004,15 +1021,40 @@ export function detectFutureproofIndustry(resumeText: string): IndustryCategory 
     return "operations_logistics";
   }
 
-  return detectIndustryCategory("", resumeText);
+  return detectIndustryCategory("", cleanedText);
 }
 
-const NEGATION_PREFIX_RE =
-  /(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai)\s+[^.!?\n]{0,40}$/i;
+/**
+ * Extract tool IDs explicitly negated by the candidate ("never used Harvey AI") so
+ * Futureproof never credits or prioritizes rejected tools (ART-117).
+ */
+export function extractNegatedToolIdsFromResume(resumeText: string): Set<string> {
+  const lower = (resumeText || "").toLowerCase();
+  const negated = new Set<string>();
+
+  for (const tool of AI_TOOL_REGISTRY) {
+    const aliases = tool.aliases?.length ? tool.aliases : [tool.name.toLowerCase()];
+    for (const alias of aliases) {
+      const escaped = alias.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const extraBoundary = tool.id === "claude-consumer" ? "(?!\\s+enterprise)" : "";
+      const re = new RegExp(`\\b${escaped}${extraBoundary}\\b`, "ig");
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(lower)) !== null) {
+        const clauseBefore = getClauseBeforeMatch(lower, m.index);
+        if (CLAUSE_NEGATION_RE.test(clauseBefore)) {
+          negated.add(tool.id);
+        }
+      }
+    }
+  }
+
+  return negated;
+}
 
 /**
- * Extract AI tools the candidate ALREADY named in their resume verbatim (ART-014).
- * Ignores negated phrases ("never used ChatGPT") and never upgrades consumer tools to enterprise variants.
+ * Extract AI tools the candidate ALREADY named in their resume verbatim (ART-014 / ART-117).
+ * Uses clause-scoped negation so "never used Harvey AI; occasionally use ChatGPT" excludes Harvey AI
+ * and preserves ChatGPT.
  */
 export function extractMentionedToolsFromResume(resumeText: string): Array<{
   id: string;
@@ -1033,10 +1075,10 @@ export function extractMentionedToolsFromResume(resumeText: string): Array<{
       const extraBoundary =
         tool.id === "claude-consumer" ? "(?!\\s+enterprise)" : "";
       const re = new RegExp(`\\b${escaped}${extraBoundary}\\b`, "ig");
-      const m = re.exec(lower);
-      if (m) {
-        const before = lower.slice(Math.max(0, m.index - 50), m.index);
-        if (NEGATION_PREFIX_RE.test(before)) {
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(lower)) !== null) {
+        const clauseBefore = getClauseBeforeMatch(lower, m.index);
+        if (CLAUSE_NEGATION_RE.test(clauseBefore)) {
           continue;
         }
         if (!seenIds.has(tool.id)) {
@@ -1059,11 +1101,13 @@ export function extractMentionedToolsFromResume(resumeText: string): Array<{
 /**
  * Score and return curated AI tools matched to the user's detected industry and role.
  * ART-013: NEVER pre-selects any tool at any comfort level (every tool starts un-attested).
- * ART-019: Distinguishes consumer vs enterprise plausibility and matches role domain accurately.
+ * ART-019 / ART-117 / ART-118 / ART-119: Respects industryOverride, excludes negated tools,
+ * and gates retail POS tools strictly away from non-retail/warehouse resumes.
  */
 export function getRecommendedToolsForResume(params: {
   resumeText: string;
   industry?: IndustryCategory;
+  hasExplicitIndustry?: boolean;
   comfortLevel?: ComfortLevel;
   limit?: number;
 }): {
@@ -1074,27 +1118,46 @@ export function getRecommendedToolsForResume(params: {
 } {
   const { resumeText, comfortLevel = "everyday", limit = 6 } = params;
   const industry = params.industry ?? detectFutureproofIndustry(resumeText);
+  const hasExplicitIndustry = Boolean(params.hasExplicitIndustry && params.industry);
   const taxonomy = getDomainTaxonomy(industry);
   const lowerResume = resumeText.toLowerCase();
+  const negatedIds = extractNegatedToolIdsFromResume(resumeText);
   const mentionedTools = extractMentionedToolsFromResume(resumeText);
   const mentionedIds = new Set(mentionedTools.map((m) => m.id));
 
-  // Primary pool: tools in the detected industry (plus domain-matched retail/store tools when relevant, ART-019)
-  const isRetailContext = /\b(retail|store manager|assistant manager|merchandising|cashier|floor associate|home goods|pos)\b/i.test(
-    lowerResume
-  );
-  const primaryPool = AI_TOOL_REGISTRY.filter(
-    (t) =>
-      t.category === industry ||
-      (isRetailContext && (t.id === "shopify-magic-retail" || t.id === "square-pos-insights"))
-  );
+  const isRetailStorefront =
+    /\b(retail|store manager|assistant manager|merchandising|cashier|floor associate|home goods|point of sale|pos|ecommerce|storefront)\b/i.test(
+      lowerResume
+    );
+  const isWarehouseLogistics =
+    /\b(warehouse|logistics|forklift|fulfillment|freight|supply chain|shipping|receiving|pallet|distribution)\b/i.test(
+      lowerResume
+    ) && !/\b(retail store|cashier|point of sale|pos|storefront|ecommerce)\b/i.test(lowerResume);
 
-  // Consumer tools or universal helpers always available ahead of heavyweight enterprise suites at Everyday tier (ART-015 / ART-019)
+  const RETAIL_POS_TOOL_IDS = new Set(["shopify-magic-retail", "square-pos-insights"]);
+
+  // ART-118 & ART-119: Never leak retail POS tools when user explicitly overrode industry (e.g. healthcare)
+  // or when candidate is in warehouse/freight logistics without storefront POS signals.
+  const primaryPool = AI_TOOL_REGISTRY.filter((t) => {
+    if (negatedIds.has(t.id)) return false;
+    if (RETAIL_POS_TOOL_IDS.has(t.id)) {
+      if (hasExplicitIndustry && industry !== "operations_logistics" && industry !== "sales_marketing") {
+        return false;
+      }
+      if (isWarehouseLogistics || !isRetailStorefront) {
+        return false;
+      }
+    }
+    return t.category === industry;
+  });
+
+  // Consumer tools or universal helpers always available ahead of heavyweight enterprise suites at Everyday tier
   const secondaryPool =
     industry === "general_business"
       ? []
       : AI_TOOL_REGISTRY.filter(
           (t) =>
+            !negatedIds.has(t.id) &&
             t.category === "general_business" &&
             (mentionedIds.has(t.id) ||
               t.toolTier === "consumer" ||
@@ -1109,7 +1172,7 @@ export function getRecommendedToolsForResume(params: {
     );
 
   const scoreTool = (tool: AiToolEntry, isPrimary: boolean): number => {
-    let score = isPrimary ? 100 : 55;
+    let score = isPrimary ? 105 : 55;
     if (mentionedIds.has(tool.id)) score += 180;
     const effectiveTier: ToolTier =
       tool.toolTier || (tool.comfortTier === "automator" ? "enterprise" : "consumer");
@@ -1122,9 +1185,8 @@ export function getRecommendedToolsForResume(params: {
     }
 
     if (comfortLevel === "everyday") {
-      // ART-015 / ART-019: Everyday mode prioritizes consumer/accessible tools and avoids leading with enterprise platforms
       if (effectiveTier === "enterprise" && !mentionedIds.has(tool.id)) {
-        score -= isExecutiveAdmin && subRoleHits > 0 ? 15 : 95;
+        score -= isExecutiveAdmin && subRoleHits > 0 ? 15 : 85;
       } else if (effectiveTier === "consumer") {
         score += 40;
       }
@@ -1139,7 +1201,7 @@ export function getRecommendedToolsForResume(params: {
   };
 
   const seenToolIds = new Set<string>();
-  const combined = [...primaryPool.map((t) => ({ tool: t, p: true })), ...secondaryPool.map((t) => ({ tool: t, p: false }))]
+  const scoredAll = [...primaryPool.map((t) => ({ tool: t, p: true })), ...secondaryPool.map((t) => ({ tool: t, p: false }))]
     .filter(({ tool }) => {
       if (seenToolIds.has(tool.id)) return false;
       seenToolIds.add(tool.id);
@@ -1148,7 +1210,10 @@ export function getRecommendedToolsForResume(params: {
     .map(({ tool, p }) => ({ tool, score: scoreTool(tool, p) }))
     .sort((a, b) => b.score - a.score);
 
-  const topTools = combined.slice(0, limit).map((item) => item.tool);
+  // Drop weak-fit tools rather than padding irrelevant suggestions (ART-119)
+  const relevantFiltered = scoredAll.filter((item) => item.score >= 55);
+  const topPool = relevantFiltered.length >= 2 ? relevantFiltered : scoredAll;
+  const topTools = topPool.slice(0, limit).map((item) => item.tool);
 
   // ART-013: ZERO preselected tools at every comfort level
   const tools = topTools.map((tool) => ({

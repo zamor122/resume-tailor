@@ -21,7 +21,7 @@ vi.mock("@/app/utils/auth", () => ({
   getAuthenticatedUser: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@/app/utils/accessManager", () => ({
+vi.mock("@/app/utils/accessManagerServer", () => ({
   getAccessInfoServer: vi.fn().mockResolvedValue({ hasAccess: false, isExpired: true }),
 }));
 

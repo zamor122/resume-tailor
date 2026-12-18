@@ -101,21 +101,31 @@ export function getGuestTokenFromRequest(req: NextRequest, fallbackToken?: strin
   return null;
 }
 
+export function isTurnstileConfigured(): boolean {
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  return Boolean(secret && siteKey);
+}
+
+let loggedMissingTurnstileWarning = false;
+
 export async function verifyTurnstileToken(
   captchaToken: string | undefined | null,
   remoteIp: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; bypassed?: boolean }> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
-  if (!secret) {
-    // Rule 4 (ART-035 / ART-026): fail closed when CAPTCHA config is missing in runtime/production.
-    // Vitest unit suites mock Turnstile / run offline without Cloudflare secrets.
-    if (process.env.VITEST === "true") {
-      return { ok: true };
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  if (!secret || !siteKey) {
+    // ART-112: When Turnstile keys are not both configured in the deployment env,
+    // client browsers cannot render the widget — do not hard-brick email signup/signin/reset.
+    // Enforce strictly as soon as TURNSTILE_SECRET_KEY + NEXT_PUBLIC_TURNSTILE_SITE_KEY are present.
+    if (!loggedMissingTurnstileWarning && process.env.VITEST !== "true") {
+      loggedMissingTurnstileWarning = true;
+      console.warn(
+        "[authCookies] Turnstile challenge bypassed because TURNSTILE_SECRET_KEY or NEXT_PUBLIC_TURNSTILE_SITE_KEY is unset."
+      );
     }
-    return {
-      ok: false,
-      error: "Bot protection verification is not configured on this server. Please contact support or complete verification setup.",
-    };
+    return { ok: true, bypassed: true };
   }
 
   if (!captchaToken || !captchaToken.trim()) {

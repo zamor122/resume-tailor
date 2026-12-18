@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
-import { getFreeResumeIdsServer } from "@/app/utils/accessManager";
+import { getFreeResumeIdsServer } from "@/app/utils/accessManagerServer";
 import { getGuestTokenFromRequest } from "@/app/lib/authCookies";
 import {
   hashGuestToken,

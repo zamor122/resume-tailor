@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateWithFallback } from "@/app/services/model-fallback";
 import { getExperienceBulletsPrompt } from "@/app/prompts/tailoringSection";
 import { requireAuth } from "@/app/utils/auth";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import type { ResumeSectionGroup, ResumeSuggestion } from "@/app/agent/state";
 import type { TailoringPreferences } from "@/app/types/tailoringPreferences";
 
