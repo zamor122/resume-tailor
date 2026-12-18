@@ -100,11 +100,11 @@ export function buildContentSecurityPolicy(
       : `'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH}`;
   return [
     "default-src 'self'",
-    `script-src 'self' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is`,
+    `script-src 'self' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com https://cloud.umami.is https://analytics.umami.is`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is",
     "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
