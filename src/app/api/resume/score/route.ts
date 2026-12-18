@@ -59,6 +59,12 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     score: breakdown.score,
     rubricVersion: RUBRIC_VERSION,
+    ...(breakdown.keywordStuffingDetected
+      ? {
+          keywordStuffingDetected: true,
+          stuffedKeywordWarning: breakdown.stuffedKeywordWarning,
+        }
+      : {}),
     breakdown: {
       keywordScore: breakdown.keywordScore,
       evidenceScore: breakdown.evidenceScore,
