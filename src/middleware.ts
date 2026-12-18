@@ -90,12 +90,12 @@ function generateCspNonce(): string {
 export function buildContentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is https://pagead2.googlesyndication.com`,
+    `script-src 'self' 'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is https://pagead2.googlesyndication.com https://*.adtrafficquality.google`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com https://pagead2.googlesyndication.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is https://pagead2.googlesyndication.com",
-    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com",
+    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is https://pagead2.googlesyndication.com https://*.adtrafficquality.google",
+    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://checkout.stripe.com",

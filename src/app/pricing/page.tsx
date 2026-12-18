@@ -72,10 +72,15 @@ export default function PricingPage() {
   const [includeCoverLetterBump, setIncludeCoverLetterBump] = useState(false);
   const [guestEmail, setGuestEmail] = useState("");
   const [pendingTier, setPendingTier] = useState<AccessTierCode | null>(null);
+  const [hasMounted, setHasMounted] = useState(false);
   const [activePass, setActivePass] = useState<{
     tierLabel: string | null;
     expiresAt: Date | null;
   } | null>(null);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!user?.id) {
@@ -392,7 +397,7 @@ export default function PricingPage() {
                 includeCoverLetterBump && tier.tier !== "BUNDLE"
                   ? tier.price + COVER_LETTER_BUMP.price
                   : tier.price;
-              const passEndDate = formatPassEndDate(tier.durationDays);
+              const passEndDate = hasMounted ? formatPassEndDate(tier.durationDays) : null;
               return (
               <div
                 key={tier.tier}
@@ -429,7 +434,7 @@ export default function PricingPage() {
                     </span>
                   </div>
                   <p className="text-xs font-mono font-semibold text-[#065F46] mb-3">
-                    Active through {passEndDate}
+                    {passEndDate ? `Active through ${passEndDate}` : `Full ${tier.durationLabel} pass · zero auto-renewal`}
                   </p>
                   <p className="text-[#374151] font-sans text-sm mb-5 leading-relaxed">{tier.description}</p>
 
