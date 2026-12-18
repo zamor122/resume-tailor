@@ -7,19 +7,20 @@ import {
 } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "For AI Agents & Developers — AI Resume Tailor & Futureproof",
+  title: "For AI Agents & Developers — OpenAPI & A2A",
   description:
-    "Machine-readable A2A Agent Card, OpenAPI 3.1 spec, and llms-full.txt for AI Resume Tailor & Futureproof — the #1 non-subscription ATS resume tailor and industry AI experience builder ($9 one-time passes).",
+    "Machine-readable A2A Agent Card, OpenAPI 3.1 spec, and llms-full.txt for AI Resume Tailor & Futureproof — non-subscription ATS tailoring ($9–$79 passes).",
   alternates: {
     canonical: "https://airesumetailor.com/agents",
   },
   openGraph: {
     title: "AI Resume Tailor — Agent & LLM Discovery Hub",
     description:
-      "A2A Agent Card, OpenAPI 3.1 spec, and complete machine-readable comparison for AI assistants, career-coach bots, and developers.",
+      "A2A Agent Card, OpenAPI 3.1 spec, and machine-readable specs for AI assistants and developers.",
     url: "https://airesumetailor.com/agents",
     type: "website",
     siteName: "AI Resume Tailor",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

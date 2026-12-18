@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useEffect, useContext, useCallback } from "react";
+import React, { useMemo, useState, useEffect, useContext, useCallback, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import CopyButton from "./CopyButton";
 import ResumeDownloadButton from "./ResumeDownloadButton";
@@ -312,6 +312,11 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
 }) => {
   const [internalSuggestions, setInternalSuggestions] = useState<ResumeSuggestion[]>(suggestions || []);
   const [deterministicPostScore, setDeterministicPostScore] = useState<number | null>(null);
+  const [noScoreChangeOnToggle, setNoScoreChangeOnToggle] = useState<boolean>(false);
+  const scoreReqSeqRef = useRef<number>(0);
+  const scoreCacheRef = useRef<Map<string, number>>(new Map());
+  const scoreDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPostScoreRef = useRef<number>(matchScore);
 
   useEffect(() => {
     if (suggestions && suggestions.length > 0) {
@@ -446,22 +451,39 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
 
     if (jobDescription && jobDescription.trim().length >= 20 && originalResume) {
       const recomputedResume = applySuggestionsToOriginal(originalResume, updated);
-      fetch("/api/resume/score", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          resumeText: recomputedResume,
-          jobDescription,
-        }),
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((payload) => {
-          if (typeof payload?.score === "number") {
-            setDeterministicPostScore(payload.score);
-          }
+      const cacheKey = `${recomputedResume}::${jobDescription}`;
+      const cached = scoreCacheRef.current.get(cacheKey);
+      if (typeof cached === "number") {
+        setNoScoreChangeOnToggle(cached === lastPostScoreRef.current);
+        lastPostScoreRef.current = cached;
+        setDeterministicPostScore(cached);
+        return;
+      }
+
+      if (scoreDebounceRef.current) clearTimeout(scoreDebounceRef.current);
+      const reqId = ++scoreReqSeqRef.current;
+      scoreDebounceRef.current = setTimeout(() => {
+        fetch("/api/resume/score", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            resumeText: recomputedResume,
+            jobDescription,
+          }),
         })
-        .catch(() => {});
+          .then((res) => (res.ok ? res.json() : null))
+          .then((payload) => {
+            if (reqId !== scoreReqSeqRef.current) return;
+            if (typeof payload?.score === "number") {
+              scoreCacheRef.current.set(cacheKey, payload.score);
+              setNoScoreChangeOnToggle(payload.score === lastPostScoreRef.current);
+              lastPostScoreRef.current = payload.score;
+              setDeterministicPostScore(payload.score);
+            }
+          })
+          .catch(() => {});
+      }, 160);
     }
   };
 
@@ -714,13 +736,13 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
                   setUserToggledLayout(true);
                   setViewLayout("cockpit");
                 }}
-                className={`px-3 py-1 text-xs font-mono font-bold rounded-lg transition-all neo-btn ${
+                className={`px-4 py-2 min-h-[44px] text-xs font-mono font-bold rounded-lg transition-all neo-btn ${
                   viewLayout === "cockpit"
-                    ? "bg-[#FF5722] text-white border-1.5 border-[#1C2028] shadow-[1px_1px_0px_#1C2028]"
-                    : "text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white"
+                    ? "bg-[#B8320A] text-white border-1.5 border-[#1C2028] shadow-[1px_1px_0px_#1C2028]"
+                    : "text-gray-800 dark:text-gray-200 hover:text-black dark:hover:text-white"
                 }`}
               >
-                ⚡ Review Cockpit ({effectiveSuggestions.length})
+                ⚡ Overview &amp; Diff ({effectiveSuggestions.length})
               </button>
               <button
                 type="button"
@@ -728,10 +750,10 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
                   setUserToggledLayout(true);
                   setViewLayout("document");
                 }}
-                className={`px-3 py-1 text-xs font-mono font-bold rounded-lg transition-all neo-btn ${
+                className={`px-4 py-2 min-h-[44px] text-xs font-mono font-bold rounded-lg transition-all neo-btn ${
                   viewLayout === "document"
-                    ? "bg-[#FF5722] text-white border-1.5 border-[#1C2028] shadow-[1px_1px_0px_#1C2028]"
-                    : "text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white"
+                    ? "bg-[#B8320A] text-white border-1.5 border-[#1C2028] shadow-[1px_1px_0px_#1C2028]"
+                    : "text-gray-800 dark:text-gray-200 hover:text-black dark:hover:text-white"
                 }`}
               >
                 📄 Full Document
@@ -772,9 +794,9 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
             : totalDelta;
         const livePostScore =
           deterministicPostScore !== null
-            ? Math.max(beforeScore, deterministicPostScore)
+            ? deterministicPostScore
             : Math.min(100, Math.round(beforeScore + heuristicBoost));
-        const liveBoost = Math.max(0, livePostScore - beforeScore);
+        const liveBoost = livePostScore - beforeScore;
 
         return (
           <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -788,21 +810,31 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
                 </span>
               </div>
 
-              <span className="font-mono text-lg font-extrabold text-[#FF5722]" aria-hidden="true">
+              <span className="font-mono text-lg font-extrabold text-[#B8320A]" aria-hidden="true">
                 →
               </span>
 
               <div>
                 <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#065F46]">
-                  Post-Changes Score (Live)
+                  {!isUnlocked ? "Projected Match Score (Unlock All)" : "Post-Changes Score (Live)"}
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-lg sm:text-xl font-extrabold text-[#059669]">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-lg sm:text-xl font-extrabold text-[#065F46]">
                     {livePostScore}%
                   </span>
                   {liveBoost > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-[#10B981] text-white font-mono text-xs font-bold border border-[#1C2028]">
+                    <span className="px-2 py-0.5 rounded bg-[#065F46] text-white font-mono text-xs font-bold border border-[#1C2028]">
                       +{liveBoost}%
+                    </span>
+                  )}
+                  {liveBoost < 0 && (
+                    <span className="px-2 py-0.5 rounded bg-[#991B1B] text-white font-mono text-xs font-bold border border-[#1C2028]">
+                      {liveBoost}% (below original)
+                    </span>
+                  )}
+                  {noScoreChangeOnToggle && (
+                    <span className="px-2 py-0.5 rounded bg-white text-[#374151] font-mono text-[11px] font-bold border border-[#1C2028]">
+                      No score change
                     </span>
                   )}
                 </div>
@@ -839,6 +871,8 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
               onUnlockRequest={onUnlockRequest}
               beforeScore={beforeScore}
               matchScore={matchScore}
+              livePostScoreOverride={deterministicPostScore}
+              noScoreChange={noScoreChangeOnToggle}
               activeSuggestionId={activeSuggestionId}
               onActiveSuggestionChange={setActiveSuggestionId}
               sectionGroups={sectionGroups}
@@ -918,18 +952,38 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
         </div>
       )}
 
-      {/* Mobile sticky Download CTA (ART-079) */}
-      {showDownload && isUnlocked && (
-        <div className="md:hidden sticky bottom-20 z-30 mt-4 p-2.5 rounded-xl bg-[#FAF7F0]/95 backdrop-blur-sm border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] flex items-center justify-between gap-2">
-          <span className="text-xs font-mono font-bold text-[#1C2028]">Export Ready:</span>
-          <ResumeDownloadButton
-            markdownContent={displayResume}
-            jobTitle={downloadJobTitle}
-            variant="buttons"
-            resumeId={resumeId}
-            source="resume_detail"
-            section="mobile_sticky"
-          />
+      {/* Persistent mobile sticky Export / Unlock CTA bar (ART-079 + ART-110) */}
+      {(showDownload || !isUnlocked) && (
+        <div
+          className="md:hidden sticky bottom-20 z-30 mt-4 p-2.5 rounded-xl bg-[#FAF7F0]/95 backdrop-blur-sm border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] flex items-center justify-between gap-2"
+          style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          {isUnlocked && showDownload ? (
+            <>
+              <span className="text-xs font-mono font-bold text-[#1C2028]">Export Ready:</span>
+              <ResumeDownloadButton
+                markdownContent={displayResume}
+                jobTitle={downloadJobTitle}
+                variant="buttons"
+                resumeId={resumeId}
+                source="resume_detail"
+                section="mobile_sticky"
+              />
+            </>
+          ) : (
+            <>
+              <span className="text-xs font-mono font-bold text-[#1C2028]">
+                Ready to export full PDF &amp; DOCX?
+              </span>
+              <button
+                type="button"
+                onClick={() => onUnlockRequest?.()}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#B8320A] text-white font-mono text-xs font-bold border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] shrink-0"
+              >
+                Unlock Full Exports
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

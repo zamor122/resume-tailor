@@ -177,6 +177,18 @@ export default async function RoleKeywordPage({ params }: Props) {
         <p>
           To strengthen your {role.title} application ethically, map each target keyword back to real projects, tools, workflows, and measurable outcomes you directly owned. Keep formatting single-column, place certifications under a dedicated section rather than merging them into education headers, and export selectable PDF or editable Microsoft Word (<code>.docx</code>) files before submitting.
         </p>
+        <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 pt-2">
+          Pre-Submission {role.title} ATS &amp; Recruiter Checklist
+        </h3>
+        <ul className="list-disc pl-5 space-y-1.5">
+          <li><strong>Place core skills near the top and inside bullets:</strong> Include high-priority terms such as {role.keywords.slice(0, 6).join(", ")} naturally where you describe the actual task you owned.</li>
+          <li><strong>Preserve exact titles and reverse-chronological dates:</strong> Never inflate an acting or interim role title or combine caregiving breaks with adjacent employers.</li>
+          <li><strong>Pair every claim with verifiable scale:</strong> Where metrics genuinely exist (team size, volume handled, response SLA, dollar scope), anchor them in Google XYZ structure rather than guessing percentages.</li>
+          <li><strong>Avoid graphic two-column resumes:</strong> Enterprise systems like Workday and Greenhouse parse single-column plain flow cleanly without tangling skills next to job dates.</li>
+        </ul>
+        <p>
+          Want to test your exact {role.title} draft against a live job posting right now? Run our reproducible ATS matcher below—you receive 2 free complete audits with unlocked sample rewrites, a clear found-vs-missing keyword table computed directly from your source text, and optional one-time export passes with zero recurring billing.
+        </p>
         <div className="pt-2 flex flex-wrap gap-3">
           <Link href="/" className="font-bold underline text-cyan-700 dark:text-cyan-400">
             Tailor your {role.title} resume free →

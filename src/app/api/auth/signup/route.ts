@@ -116,13 +116,18 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // If Supabase returned an active session (e.g. local/test autoconfirm), set HttpOnly cookies;
-  // otherwise user must verify email first (ART-035).
+  // If Supabase returned an active session (e.g. local/test autoconfirm), reflect true state
+  // so copy never contradicts requiresConfirmation (ART-087); otherwise user must verify email first (ART-035).
+  const requiresConfirmation = !data.session;
+  const responseMessage = requiresConfirmation
+    ? UNIFORM_SIGNUP_MESSAGE
+    : "Account created and signed in!";
+
   const res = NextResponse.json(
     {
       ok: true,
-      requiresConfirmation: !data.session,
-      message: UNIFORM_SIGNUP_MESSAGE,
+      requiresConfirmation,
+      message: responseMessage,
       ...(data.session && data.user
         ? {
             authenticated: true,

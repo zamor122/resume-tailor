@@ -2,13 +2,15 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useGamification } from "@/app/contexts/GamificationContext";
 import { useTheme } from "@/app/components/ThemeProvider";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import TailorBot from "./neo/TailorBot";
-import DesignSwitcher from "./DesignSwitcher";
+
+const DesignSwitcher = dynamic(() => import("./DesignSwitcher"), { ssr: false });
 
 const navLinks = [
   { href: "/", label: "Tailor" },
@@ -104,10 +106,10 @@ export default function Navigation() {
   if (!mounted) {
     return (
       <header
-        className={`h-16 w-full ${
+        className={`sticky top-0 z-50 h-14 md:h-16 w-full ${
           isPom
-            ? "bg-[#EA375D] border-b-2 border-[#3A0C22]"
-            : "bg-[#F6F0E4] border-b border-[#241F1A]/10"
+            ? "bg-[#C8224A] border-b-2 border-[#3A0C22]"
+            : "bg-[#F6F0E4]/95 border-b border-[#241F1A]/10"
         }`}
       />
     );
@@ -201,7 +203,7 @@ export default function Navigation() {
         <Link
           href="/"
           onClick={() => playSfx("boop")}
-          className="flex items-center gap-2.5 shrink-0 group"
+          className="min-h-[44px] flex items-center gap-2.5 shrink-0 group"
           title="AI Resume Tailor"
         >
           <div

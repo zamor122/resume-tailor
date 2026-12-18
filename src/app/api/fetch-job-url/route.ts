@@ -33,26 +33,38 @@ const BLOCKED_AUTH_WALL_DOMAINS = [
 
 function isPrivateOrReservedIp(ip: string): boolean {
   if (!ip) return true;
-  if (ip === "::1" || ip === "::" || ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) {
-    return true;
-  }
-  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+  const clean = ip.trim().toLowerCase();
+  const v4 = clean.startsWith("::ffff:") ? clean.slice(7) : clean;
   const match = v4.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!match) return ip.includes(":"); // block unknown non-global IPv6
-  const [a, b] = [Number(match[1]), Number(match[2])];
-  if (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224
-  ) {
-    return true;
+  if (match) {
+    const [a, b] = [Number(match[1]), Number(match[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    ) {
+      return true;
+    }
+    return false;
   }
-  return false;
+
+  // IPv6 check: allow global unicast (2000::/3), block loopback (::1), unspecified (::),
+  // unique-local (fc00::/7), link-local (fe80::/10), and multicast (ff00::/8).
+  if (clean === "::1" || clean === "::" || clean === "0:0:0:0:0:0:0:1") return true;
+  const firstHextetMatch = clean.match(/^([0-9a-f]{1,4}):/i);
+  if (!firstHextetMatch) return true;
+  const firstWord = parseInt(firstHextetMatch[1], 16);
+  if (Number.isNaN(firstWord)) return true;
+  if ((firstWord & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+  if ((firstWord & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((firstWord & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  // Require global unicast 2000::/3
+  return (firstWord & 0xe000) !== 0x2000;
 }
 
 function isDisallowedHost(hostname: string): boolean {
@@ -83,16 +95,18 @@ function isBlockedJobBoardHost(hostname: string): string | null {
   return null;
 }
 
-async function assertPublicDnsResolution(hostname: string): Promise<boolean> {
+async function assertPublicDnsResolution(
+  hostname: string
+): Promise<"ok" | "dns_failed" | "private_ip"> {
   if (net.isIP(hostname)) {
-    return !isPrivateOrReservedIp(hostname);
+    return isPrivateOrReservedIp(hostname) ? "private_ip" : "ok";
   }
   try {
     const records = await lookup(hostname, { all: true });
-    if (!records || records.length === 0) return false;
-    return records.every((r) => !isPrivateOrReservedIp(r.address));
+    if (!records || records.length === 0) return "dns_failed";
+    return records.every((r) => !isPrivateOrReservedIp(r.address)) ? "ok" : "private_ip";
   } catch {
-    return false;
+    return "dns_failed";
   }
 }
 
@@ -201,13 +215,21 @@ async function safeFetchWithRedirectValidation(startUrl: URL): Promise<
       };
     }
 
-    const dnsSafe = await assertPublicDnsResolution(currentUrl.hostname);
-    if (!dnsSafe) {
+    const dnsStatus = await assertPublicDnsResolution(currentUrl.hostname);
+    if (dnsStatus === "private_ip") {
+      return {
+        ok: false,
+        status: 400,
+        code: "SSRF_BLOCKED",
+        message: "Target URL resolves to a private or reserved network address.",
+      };
+    }
+    if (dnsStatus === "dns_failed") {
       return {
         ok: false,
         status: 422,
-        code: "UNREACHABLE_OR_DISALLOWED_HOST",
-        message: "Could not resolve a safe public IP address for that job URL. Please paste the job description directly.",
+        code: "DNS_RESOLUTION_FAILED",
+        message: "Could not resolve that domain name (DNS lookup failed). Check the URL or paste the job description directly.",
       };
     }
 

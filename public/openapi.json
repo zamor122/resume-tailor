@@ -87,13 +87,16 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["toolId", "status"],
+                      "required": ["id", "status"],
                       "properties": {
-                        "toolId": { "type": "string" },
-                        "status": { "type": "string", "enum": ["used", "want_to_learn"] }
+                        "id": { "type": "string", "description": "Verified tool catalog ID (legacy alias toolId also accepted)" },
+                        "status": { "type": "string", "enum": ["used", "want_to_learn"] },
+                        "evidenceNote": { "type": "string", "maxLength": 400 },
+                        "sinceYear": { "type": "integer", "minimum": 1980, "maximum": 2035 }
                       }
                     }
                   },
+                  "stream": { "type": "boolean", "default": true, "description": "Defaults to Server-Sent Events (text/event-stream); pass false for JSON" },
                   "comfortLevel": { "type": "string", "enum": ["everyday", "automator"], "default": "everyday" }
                 }
               }

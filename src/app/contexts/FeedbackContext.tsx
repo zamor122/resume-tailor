@@ -29,13 +29,13 @@ function DidThisHelpPrompt({
   onResponse: (response: "yes" | "no") => void;
 }) {
   return (
-    <div
-      role="dialog"
-      aria-label="Feedback"
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)] px-4 py-3 rounded-xl bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[5px_5px_0px_#1C2028] flex flex-col sm:flex-row items-center justify-between gap-3 text-[#1C2028]"
+    <aside
+      role="region"
+      aria-label="Quick feedback"
+      className="mx-auto my-6 max-w-xl w-[calc(100%-2rem)] px-4 py-3 rounded-xl bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] flex flex-col sm:flex-row items-center justify-between gap-3 text-[#1C2028]"
     >
       <div className="flex items-center gap-2">
-        <span className="text-base">⚡</span>
+        <span className="text-base" aria-hidden="true">⚡</span>
         <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#1C2028]">
           Did this save you time?
         </p>
@@ -44,29 +44,29 @@ function DidThisHelpPrompt({
         <button
           type="button"
           onClick={() => onResponse("yes")}
-          className="neo-btn px-3.5 py-1.5 text-xs font-mono font-bold uppercase rounded bg-[#10B981] text-white hover:bg-[#059669] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+          className="neo-btn min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase rounded bg-[#065F46] text-white hover:bg-[#047857] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
         >
           Yes
         </button>
         <button
           type="button"
           onClick={() => onResponse("no")}
-          className="neo-btn px-3.5 py-1.5 text-xs font-mono font-bold uppercase rounded bg-white text-[#1C2028] hover:bg-[#F4F1EA] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+          className="neo-btn min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase rounded bg-white text-[#1C2028] hover:bg-[#F4F1EA] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
         >
           No
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="p-1 text-[#1C2028] hover:bg-[#F4F1EA] border border-[#1C2028] rounded"
-          aria-label="Dismiss"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-[#1C2028] hover:bg-[#F4F1EA] border border-[#1C2028] rounded"
+          aria-label="Dismiss feedback prompt"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
-    </div>
+    </aside>
   );
 }
 
@@ -110,16 +110,13 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   return (
     <FeedbackContext.Provider value={{ showDidThisHelpPrompt }}>
       {children}
-      {prompt &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <DidThisHelpPrompt
-            trigger={prompt.trigger}
-            onClose={handleClose}
-            onResponse={handleResponse}
-          />,
-          document.body
-        )}
+      {prompt && (
+        <DidThisHelpPrompt
+          trigger={prompt.trigger}
+          onClose={handleClose}
+          onResponse={handleResponse}
+        />
+      )}
     </FeedbackContext.Provider>
   );
 }

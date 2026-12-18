@@ -96,7 +96,9 @@ describe('POST /api/resume/retrieve', () => {
 
     expect(response.status).toBe(200);
     expect(data.isUnlocked).toBe(false);
-    expect(data.tailoredResume).toBe('Obfuscated');
+    expect(data.tailoredResume).not.toContain('Tailored');
+    expect(typeof data.tailoredResume).toBe('string');
+    expect(data.tailoredResume.length).toBeGreaterThan(0);
   });
 
   it('should return isUnlocked: true when user has paid access', async () => {

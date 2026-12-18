@@ -1,5 +1,3 @@
-import { supabase } from "@/app/lib/supabase/client";
-import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getTierConfig, FREE_RESUME_LIMIT } from "@/app/config/pricing";
 
 export interface AccessInfo {
@@ -84,6 +82,7 @@ export async function getAccessInfoServer(userId: string): Promise<AccessInfo | 
   if (!userId) return null;
   
   try {
+    const { supabaseAdmin } = await import("@/app/lib/supabase/server");
     const { data, error } = await supabaseAdmin
       .from('access_grants')
       .select('tier_purchased, expires_at, is_active')
@@ -181,6 +180,7 @@ export { getUpgradeOptions } from '@/app/utils/upgradeCalculator';
 export async function getFreeResumeIdsServer(userId: string): Promise<string[]> {
   if (!userId || FREE_RESUME_LIMIT <= 0) return [];
   try {
+    const { supabaseAdmin } = await import("@/app/lib/supabase/server");
     const { data, error } = await supabaseAdmin
       .from('resumes')
       .select('id')

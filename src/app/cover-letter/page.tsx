@@ -170,6 +170,28 @@ export default function CoverLetterPage() {
             )}
           </div>
         )}
+        <section className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 sm:p-8 space-y-4 text-sm font-sans text-[#374151] leading-relaxed">
+          <h2 className="text-xl font-mono font-bold text-[#1C2028]">
+            How Zero-Fabrication Cover Letters Outperform Generic AI Letters
+          </h2>
+          <p>
+            Hiring managers immediately recognize generic template cover letters stuffed with empty adjectives like &ldquo;passionate self-starter&rdquo; or vague claims unsupported by your work history. Worse, many AI writers hallucinate management experience, revenue numbers, or domain tools that contradict the attached resume and trigger tough questions in screening calls.
+          </p>
+          <p>
+            Our grounded cover letter builder extracts only concrete outcomes, tools, credentials, and scope already verified inside your uploaded resume, maps them directly to the target posting&apos;s top priorities, and generates three focused paragraphs you can read aloud naturally: an opening thesis linking your role trajectory to the employer&apos;s mission, an evidence core citing verified achievements, and a direct closing CTA.
+          </p>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Picking the Right Tone for Your Role
+          </h3>
+          <ul className="list-disc pl-5 space-y-1.5">
+            <li><strong>Direct (Engineering, Ops &amp; Product):</strong> Short factual sentences emphasizing systems delivered, metrics improved, and speed-to-impact.</li>
+            <li><strong>Warm (Healthcare, Education, CS &amp; Coaching):</strong> People-first clarity highlighting patient/client care, cross-team collaboration, and stakeholder communication.</li>
+            <li><strong>Executive (Director, VP &amp; Principal):</strong> Strategic framing focused on organizational scope, multi-quarter outcomes, and cross-functional governance.</li>
+          </ul>
+          <p>
+            Add one-time Cover Letter generation as a $7 add-on during any pass checkout, or get full unlimited generation bundled automatically inside the $79 Career Bundle (plus all 90-day resume tailoring, Futureproof AI, LinkedIn review, and PDF/DOCX downloads).
+          </p>
+        </section>
       </div>
       <TierSelectionModal isOpen={showTierModal} onClose={() => setShowTierModal(false)} />
     </div>

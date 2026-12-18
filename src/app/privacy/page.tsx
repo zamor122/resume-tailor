@@ -130,8 +130,11 @@ export default function PrivacyPolicyPage() {
               </p>
               <ul className="list-disc list-inside text-gray-700 space-y-2 ml-4">
                 <li><strong>Guest Runs &amp; 24-Hour Auto-Cleanup:</strong> You can audit and preview tailored resumes without creating an account. To render your interactive preview URL across reloads, your guest result is stored temporarily in encrypted storage paired to an HttpOnly session token cookie and is <strong>automatically purged after 24 hours</strong> unless you explicitly click &ldquo;Save to My Account.&rdquo;</li>
-                <li><strong>Session Security:</strong> Authentication tokens are stored strictly in HttpOnly, SameSite cookies—never exposed to browser JavaScript or localStorage. Browser draft backups expire automatically after 7 days.</li>
-                <li><strong>Close Your Account:</strong> You can delete your account and all saved resumes immediately inside{" "}
+                <li><strong>Signed-In Resumes, Receipts &amp; Server Logs:</strong> Saved account resumes, tailored versions, and pass history are retained only while your account remains active or until you trigger immediate deletion on{" "}
+                <Link href="/profile" className="font-bold underline text-[#1C2028]">your Profile page</Link>. Operational application/error logs expire automatically after <strong>30 days</strong>, and encrypted database point-in-time recovery backups expire after <strong>30 days</strong> maximum.</li>
+                <li><strong>Rate Limiting &amp; Hashed IP Retention:</strong> Hashed IP rate-limit counters and temporary anti-abuse records are purged after <strong>24 hours</strong> (rate windows) and audit logs after 30 days.</li>
+                <li><strong>Session Security &amp; Browser Drafts:</strong> Authentication tokens are stored strictly in HttpOnly, SameSite cookies—never exposed to browser JavaScript or localStorage. Browser draft backups expire automatically after <strong>7 days</strong> and purge immediately on sign-out or Discard Draft.</li>
+                <li><strong>Close Your Account (Immediate Cascade Delete):</strong> Signed-in users can permanently delete their account, saved resumes, Futureproof history, and auth record immediately inside{" "}
                 <Link href="/profile" className="text-[#1D4ED8] font-bold underline">
                   My Account
                 </Link>{" "}

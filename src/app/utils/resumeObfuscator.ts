@@ -23,30 +23,10 @@ export interface ObfuscationResult {
 }
 
 /**
- * Generate random hash/character pattern for obfuscation
+ * Generate clean structural lock marker (ART-070: zero random gibberish characters)
  */
-function generateObfuscatedText(length: number): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#@$%&*';
-  const label = '🔒 AI-optimized content locked — unlock to reveal';
-  const minHashLength = 8;
-  
-  // If the text is shorter than the label, just use a short hash
-  if (length < label.length + minHashLength) {
-    let hash = '';
-    for (let i = 0; i < Math.max(minHashLength, length - 5); i++) {
-      hash += chars[Math.floor(Math.random() * chars.length)];
-    }
-    return hash;
-  }
-  
-  // Generate hash to fill remaining space after label
-  const hashLength = length - label.length - 1; // -1 for space
-  let hash = '';
-  for (let i = 0; i < hashLength; i++) {
-    hash += chars[Math.floor(Math.random() * chars.length)];
-  }
-  
-  return `${label} ${hash}`;
+function generateObfuscatedText(_length: number, slotIndex = 1): string {
+  return `🔒 AI-optimized content locked — unlock to reveal [slot-${slotIndex}]`;
 }
 
 /**
@@ -89,9 +69,10 @@ function findDifferences(original: string, tailored: string): Array<{
     newText: string;
   }> = [];
   
-  // Split into sentences for better comparison
-  const originalSentences = original.split(/([.!?]\s+)/).filter(s => s.trim().length > 0);
-  const tailoredSentences = tailored.split(/([.!?]\s+)/).filter(s => s.trim().length > 0);
+  // Split into individual lines / sentences so headings & header lines remain untouched
+  // and each rewritten bullet maps cleanly 1:1 (ART-022 / ART-089)
+  const originalSentences = original.split(/(\n+|[.!?][ \t]+)/).filter(s => s.trim().length > 0);
+  const tailoredSentences = tailored.split(/(\n+|[.!?][ \t]+)/).filter(s => s.trim().length > 0);
   
   let origPos = 0;
   let tailPos = 0;
@@ -137,23 +118,19 @@ function findDifferences(original: string, tailored: string): Array<{
     }
   }
   
-  // Also check for completely new sections (not in original)
+  // Split tailored by single lines for any unmatched new bullets/lines (NEVER aggregate >1 bullet into a multi-line blob, ART-022)
   const originalLower = original.toLowerCase();
-  const tailoredLower = tailored.toLowerCase();
-  
-  // Find new paragraphs/sections (skipping oversized blocks or ranges already covered by sentence diffs)
-  const tailoredParagraphs = tailored.split(/\n\n+/);
-  let paraSearchFrom = 0;
-  for (const para of tailoredParagraphs) {
-    const trimmedLen = para.trim().length;
-    if (trimmedLen > 50 && trimmedLen <= 1500) {
-      const paraLower = para.toLowerCase();
-      // If this paragraph doesn't appear in original, it's new
-      if (!originalLower.includes(paraLower.substring(0, Math.min(50, paraLower.length)))) {
-        const start = tailored.indexOf(para, paraSearchFrom);
+  const tailoredLines = tailored.split(/\n+/);
+  let lineSearchFrom = 0;
+  for (const line of tailoredLines) {
+    const trimmed = line.trim();
+    if (trimmed.length >= 25 && trimmed.length <= 360 && !trimmed.startsWith("#")) {
+      const lineLower = trimmed.toLowerCase();
+      if (!originalLower.includes(lineLower.substring(0, Math.min(40, lineLower.length)))) {
+        const start = tailored.indexOf(line, lineSearchFrom);
         if (start >= 0) {
-          const end = start + para.length;
-          paraSearchFrom = end;
+          const end = start + line.length;
+          lineSearchFrom = end;
           const overlapsExisting = differences.some(
             (d) => Math.max(d.start, start) < Math.min(d.end, end)
           );
@@ -162,7 +139,7 @@ function findDifferences(original: string, tailored: string): Array<{
               start,
               end,
               originalText: '',
-              newText: para
+              newText: line
             });
           }
         }
@@ -187,7 +164,8 @@ function isValidFreeRevealText(text: string): boolean {
   const trimmed = text.trim();
   return (
     trimmed.length >= 25 &&
-    trimmed.length <= 1500 &&
+    trimmed.length <= 320 &&
+    !trimmed.includes("\n") &&
     !trimmed.includes("improvementMetrics") &&
     !trimmed.includes('"atsKeywordsMatched"')
   );
@@ -269,6 +247,7 @@ export function obfuscateResume(
   
   // Process differences in reverse order to maintain positions
   const sortedDiffs = [...differences].sort((a, b) => b.start - a.start);
+  let slotCounter = 1;
   
   for (const diff of sortedDiffs) {
     // Only obfuscate if the new text is significantly different
@@ -276,7 +255,7 @@ export function obfuscateResume(
     const similarity = calculateSimilarity(diff.originalText, diff.newText);
     if (similarity < 0.7 && diff.newText.trim().length > 10) {
       const section = extractSectionName(tailoredResume, diff.start);
-      const obfuscatedText = generateObfuscatedText(diff.newText.length);
+      const obfuscatedText = generateObfuscatedText(diff.newText.length, slotCounter++);
       
       // Replace in obfuscated resume
       obfuscatedResume = 

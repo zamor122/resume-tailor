@@ -111,13 +111,13 @@ export default function CoachesPage() {
                 </span>
                 <h2 className="text-2xl font-mono font-extrabold">{pack.qty} × 30-Day Passes</h2>
                 <p className="text-3xl font-mono font-extrabold text-[#1C2028]">{pack.total}</p>
-                <p className="text-xs font-mono text-gray-600">{pack.unit} · Never expires unredeemed (1 yr)</p>
+                <p className="text-xs font-mono text-gray-700">{pack.unit} · Codes expire 12 months after purchase</p>
               </div>
               <button
                 type="button"
                 disabled={loadingQty !== null}
                 onClick={() => handleBuyBatch(pack.qty)}
-                className="neo-btn w-full py-3 bg-[#FF5722] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
+                className="neo-btn min-h-[44px] w-full py-3 bg-[#B8320A] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
               >
                 {loadingQty === pack.qty ? "Connecting..." : `Buy ${pack.qty}-Pass Pack`}
               </button>
@@ -149,8 +149,15 @@ export default function CoachesPage() {
         </form>
 
         {codes.length > 0 && (
-          <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-3">
-            <h2 className="text-lg font-mono font-bold">Your Issued Bulk Pass Codes</h2>
+          <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-mono font-bold">Your Issued Bulk Pass Codes</h2>
+              <p className="text-xs font-mono text-[#374151]">
+                Issued: <strong>{codes.length}</strong> · Redeemed:{" "}
+                <strong>{codes.filter((c) => Boolean(c.redeemed_at)).length}</strong> · Remaining:{" "}
+                <strong className="text-[#0D7A58]">{codes.filter((c) => !c.redeemed_at).length}</strong>
+              </p>
+            </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs font-mono">
               {codes.map((c) => (
                 <div key={c.id} className="p-2.5 border border-[#1C2028] rounded bg-[#FAF7F0] flex justify-between">

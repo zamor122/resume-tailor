@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { analytics } from "@/app/services/analytics";
-import ExitSurveyModal from "./ExitSurveyModal";
+
+const ExitSurveyModal = dynamic(() => import("./ExitSurveyModal"), { ssr: false });
 
 const STORAGE_CONVERTED = "airesumetailor_converted";
 const STORAGE_ENGAGED = "airesumetailor_engaged";
@@ -91,11 +93,13 @@ export default function ExitSurveyProvider({ children }: { children: React.React
   return (
     <>
       {children}
-      <ExitSurveyModal
-        isOpen={showModal}
-        onClose={handleClose}
-        onSubmitted={handleSubmitted}
-      />
+      {showModal && (
+        <ExitSurveyModal
+          isOpen={showModal}
+          onClose={handleClose}
+          onSubmitted={handleSubmitted}
+        />
+      )}
     </>
   );
 }

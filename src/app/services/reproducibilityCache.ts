@@ -83,17 +83,84 @@ export async function saveCachedTailorWinner(
   if (memoryResultCache.size > 200) memoryResultCache.clear();
   memoryResultCache.set(inputHash, payload);
 
+  const cacheKey = `tailor:${payload.modelVersion}:${payload.rubricVersion}:${inputHash}`;
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
   try {
-    await supabaseAdmin.from("tailor_result_cache").upsert(
+    const { error } = await supabaseAdmin.from("tailor_result_cache").upsert(
       {
+        cache_key: cacheKey,
         input_hash: inputHash,
         model_version: payload.modelVersion,
         rubric_version: payload.rubricVersion,
+        is_guest: false,
         payload,
+        expires_at: expiresAt,
       },
-      { onConflict: "input_hash" }
+      { onConflict: "cache_key" }
+    );
+    if (error) {
+      console.warn("[ReproducibilityCache] upsert error:", error.message);
+    }
+  } catch (err) {
+    console.warn("[ReproducibilityCache] upsert exception:", err);
+  }
+}
+
+const memorySharedJsonCache = new Map<string, { payload: unknown; expiresAtMs: number }>();
+
+export async function getSharedJsonCache<T>(cacheKey: string): Promise<T | null> {
+  const local = memorySharedJsonCache.get(cacheKey);
+  if (local && local.expiresAtMs > Date.now()) {
+    return local.payload as T;
+  }
+
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("tailor_result_cache")
+      .select("payload, expires_at")
+      .eq("cache_key", cacheKey)
+      .maybeSingle();
+
+    if (error || !data?.payload) return null;
+    if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+      return null;
+    }
+    const payload = data.payload as T;
+    if (memorySharedJsonCache.size > 300) memorySharedJsonCache.clear();
+    memorySharedJsonCache.set(cacheKey, {
+      payload,
+      expiresAtMs: data.expires_at ? new Date(data.expires_at).getTime() : Date.now() + 3600_000,
+    });
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export async function setSharedJsonCache(
+  cacheKey: string,
+  payload: unknown,
+  options?: { modelVersion?: string; rubricVersion?: string; ttlSeconds?: number }
+): Promise<void> {
+  const ttlMs = (options?.ttlSeconds ?? 7 * 24 * 60 * 60) * 1000;
+  if (memorySharedJsonCache.size > 300) memorySharedJsonCache.clear();
+  memorySharedJsonCache.set(cacheKey, { payload, expiresAtMs: Date.now() + ttlMs });
+
+  try {
+    await supabaseAdmin.from("tailor_result_cache").upsert(
+      {
+        cache_key: cacheKey,
+        input_hash: cacheKey,
+        model_version: options?.modelVersion || MODEL_VERSION,
+        rubric_version: options?.rubricVersion || RUBRIC_VERSION,
+        is_guest: false,
+        payload,
+        expires_at: new Date(Date.now() + ttlMs).toISOString(),
+      },
+      { onConflict: "cache_key" }
     );
   } catch {
-    // Cache persistence is best-effort
+    // Best-effort durable cache
   }
 }

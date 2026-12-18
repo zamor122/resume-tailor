@@ -1,33 +1,35 @@
 import type { ResumeSuggestion } from "@/app/types/humanize";
 import {
   enforceCandidateHonestyGate,
+  enforceFullResumeHonestyGuard,
   type SourceFactSet,
 } from "@/app/utils/honestyGrounding";
 
-export const RUBRIC_VERSION = "2026-12-17.v1";
+export const RUBRIC_VERSION = "2026-12-17.v2";
 export const RUBRIC_CHANGELOG = [
+  "2026-12-17.v2: Expanded filler/function-word stoplist (requires/to/grow/drive/staff/capability), calibrated 100-pt band (removed +10 double-dip bonus), and enforced full-resume line honesty guard.",
   "2026-12-17.v1: Deterministic rubric scoring (45 keyword alignment / 20 concrete impact / 20 role & section fit / 15 ATS cleanliness), filler-word stoplist, synonym normalization, floor guarantee & honesty gate.",
 ];
 
 export const SCORE_FILLER_STOPLIST = new Set<string>([
-  "ability", "able", "about", "above", "across", "all", "also", "and", "another", "any", "are",
-  "available", "based", "been", "best", "between", "both", "build", "building", "business",
-  "can", "candidate", "candidates", "company", "core", "daily", "demonstrated", "desired",
-  "diverse", "driven", "duties", "dynamic", "effective", "efficient", "employer", "ensure",
+  "ability", "able", "about", "above", "across", "all", "also", "an", "and", "another", "any", "are",
+  "as", "at", "available", "based", "be", "been", "best", "between", "both", "build", "building", "business", "by",
+  "can", "candidate", "candidates", "capability", "capabilities", "company", "core", "cost", "daily", "demonstrated", "desired",
+  "diverse", "do", "drive", "driven", "duties", "dynamic", "effective", "efficient", "employer", "ensure",
   "environment", "equal", "etc", "every", "excellent", "expected", "experience", "experienced", "fast",
-  "for", "from", "full", "good", "great", "growth", "have", "help", "high", "hiring",
-  "ideal", "impact", "including", "individual", "industry", "interpersonal", "into",
+  "for", "from", "full", "good", "great", "grow", "growth", "have", "help", "high", "hiring",
+  "ideal", "if", "impact", "in", "include", "includes", "including", "individual", "industry", "interpersonal", "into", "is", "it",
   "job", "join", "key", "knowledge", "large", "level", "like", "looking", "maintain",
-  "make", "minimum", "more", "most", "multiple", "must", "need", "needs", "new", "not",
-  "opportunity", "other", "our", "out", "over", "own", "part", "paced", "passion",
-  "people", "perform", "plus", "position", "posted", "posting", "preferred", "prior",
+  "make", "minimum", "more", "most", "multiple", "must", "need", "needed", "needs", "new", "no", "not",
+  "of", "on", "opportunity", "or", "other", "our", "out", "over", "own", "part", "paced", "passion",
+  "people", "perform", "plus", "position", "posted", "posting", "preferred", "prior", "provide", "provides",
   "proven", "qualified", "qualifications", "quality", "range", "related", "relevant",
-  "required", "requirements", "responsibilities", "results", "role", "salary", "seeking",
-  "several", "should", "similar", "skill", "skills", "some", "strong", "success",
+  "require", "required", "requirements", "requires", "requiring", "results", "role", "salary", "seeking",
+  "several", "should", "similar", "skill", "skills", "so", "some", "staff", "strong", "success",
   "successful", "such", "support", "team", "teams", "that", "the", "their", "them",
-  "this", "those", "through", "time", "tools", "using", "various", "verbal", "very",
-  "want", "well", "what", "when", "where", "which", "while", "who", "will", "with",
-  "within", "work", "working", "written", "year", "years", "you", "your",
+  "this", "those", "through", "time", "to", "tools", "under", "up", "us", "use", "used", "using", "various", "verbal", "very",
+  "want", "we", "well", "what", "when", "where", "which", "while", "who", "will", "with",
+  "within", "work", "worked", "working", "works", "written", "year", "years", "you", "your",
 ]);
 
 const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
@@ -46,7 +48,10 @@ const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
   "data analysis": ["data analytics", "analytics"],
   "patient care": ["bedside care", "direct patient care"],
   "inventory management": ["inventory control", "stock management"],
+  "team leadership": ["leadership", "team lead", "lead"],
   "classroom management": ["behavior management", "instructional leadership"],
+  "engineering": ["software engineering", "systems engineering"],
+  "reliability": ["reliable", "sla adherence", "uptime"],
 };
 
 export function normalizeKeywordTerm(raw: string): string {
@@ -263,7 +268,7 @@ export function scoreResumeDeterministically(params: {
       ? resumeDomain === jdDomain
         ? 16
         : 2
-      : 7;
+      : 6;
 
   const sectionCount = [
     /\b(experience|work history|employment)\b/i.test(resume),
@@ -271,7 +276,7 @@ export function scoreResumeDeterministically(params: {
     /\b(education|degree|university|college|b\.?s\.?|b\.?a\.?)\b/i.test(resume),
     /\b(summary|objective|profile)\b/i.test(resume),
   ].filter(Boolean).length;
-  const structureScore = Math.min(24, domainFit + sectionCount * 2);
+  const structureScore = Math.min(23, domainFit + sectionCount * 2);
 
   // 4. Cleanliness & ATS scannability (0-15 points)
   const hasPlaceholder = /\[(?:X%?|Metric|Company|Number)\]/i.test(resume);
@@ -280,9 +285,14 @@ export function scoreResumeDeterministically(params: {
   const cleanlinessScore =
     (hasReasonableLength ? 7 : 3) + (hasBullets ? 5 : 2) + (hasPlaceholder ? 0 : 3);
 
-  const rawTotal = keywordScore + evidenceScore + structureScore + cleanlinessScore + (resumeDomain && resumeDomain === jdDomain ? 10 : 0);
-  // Calibrated ceiling (96 max unless 100% keyword + full evidence + domain match)
-  const boundedScore = Math.max(15, Math.min(95, rawTotal));
+  const rawTotal =
+    keywordScore +
+    evidenceScore +
+    structureScore +
+    cleanlinessScore +
+    (resumeDomain && resumeDomain === jdDomain ? 8 : 0);
+  // Calibrated ceiling (92 max; leaves clear room to distinguish fair vs near-exact matches)
+  const boundedScore = Math.max(15, Math.min(92, rawTotal));
 
   return {
     score: boundedScore,
@@ -330,19 +340,25 @@ export function selectBestHonestCandidate(params: {
       rawSourceResume: params.rawSourceResume,
       calibrationAnswers: params.calibrationAnswers,
     });
-    if (gated.violationCount > 0) {
+    const textGuard = enforceFullResumeHonestyGuard({
+      rawSourceResume: params.rawSourceResume,
+      tailoredResume: cand.tailoredResume,
+      calibrationAnswers: params.calibrationAnswers,
+    });
+    const totalViolations = gated.violationCount + textGuard.revertedLines;
+    if (totalViolations > 0) {
       honestyRejectedCount += 1;
     }
 
     const breakdown = scoreResumeDeterministically({
-      resumeText: cand.tailoredResume,
+      resumeText: textGuard.resumeText,
       jobDescription: params.jobDescription,
     });
 
     return {
       index,
-      cand: { ...cand, suggestions: gated.suggestions },
-      violationCount: gated.violationCount,
+      cand: { ...cand, tailoredResume: textGuard.resumeText, suggestions: gated.suggestions },
+      violationCount: totalViolations,
       breakdown,
     };
   });

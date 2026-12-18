@@ -557,14 +557,14 @@ export default function ProfilePage() {
                         });
                         router.push(`/resume/${resume.id}`);
                       }}
-                      className="neo-btn flex-1 min-w-[80px] px-3 py-2 text-xs font-mono font-bold uppercase rounded text-white bg-[#1C2028] hover:bg-black border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors"
+                      className="neo-btn flex-1 min-w-[80px] min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded text-white bg-[#1C2028] hover:bg-black border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors inline-flex items-center justify-center"
                     >
                       View
                     </button>
                     <span className="flex-1 min-w-[80px] flex items-center justify-center gap-1">
                       <Link
                         href={`/?prefillVersion=${resume.id}`}
-                        className="neo-btn w-full text-center text-xs font-mono font-bold uppercase text-[#1C2028] bg-[#FAF7F0] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] hover:bg-white rounded px-3 py-2 inline-flex items-center justify-center gap-1.5 transition-colors"
+                        className="neo-btn w-full min-h-[44px] text-center text-xs font-mono font-bold uppercase text-[#1C2028] bg-[#FAF7F0] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] hover:bg-white rounded px-3 py-2 inline-flex items-center justify-center gap-1.5 transition-colors"
                         onClick={() => {
                           analytics.trackEvent(analytics.events.TAILOR_ANOTHER_JOB_CLICK, {
                             ...analytics.getTrackingContext({ section: "resume_table", element: "link", label: "Add version", resumeId: resume.id, source: "profile" }),
@@ -589,7 +589,7 @@ export default function ProfilePage() {
                             }
                           }}
                           disabled={pdfLoadingId === resume.id}
-                          className="neo-btn w-full sm:w-auto px-3 py-2 text-xs font-mono font-bold uppercase rounded text-white bg-[#10B981] hover:bg-[#059669] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors disabled:opacity-50"
+                          className="neo-btn w-full min-h-[44px] sm:w-auto px-3 py-2 text-xs font-mono font-bold uppercase rounded text-white bg-[#0D7A58] hover:bg-[#065F46] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors disabled:opacity-50"
                         >
                           {pdfLoadingId === resume.id ? "Generating…" : "Download"}
                         </button>
@@ -649,7 +649,7 @@ export default function ProfilePage() {
                           setTierModalResumeId(resume.id);
                           setShowTierModal(true);
                         }}
-                        className="neo-btn w-full sm:w-auto px-3 py-2 text-xs font-mono font-bold uppercase rounded text-white bg-[#FF5722] hover:bg-[#E64A19] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors"
+                        className="neo-btn w-full min-h-[44px] sm:w-auto px-3 py-2 text-xs font-mono font-bold uppercase rounded text-white bg-[#B8320A] hover:bg-[#991B1B] border border-[#1C2028] shadow-[2px_2px_0px_#1C2028] transition-colors"
                       >
                         Get Access
                       </button>

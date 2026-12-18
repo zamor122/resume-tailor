@@ -22,6 +22,7 @@ import type {
   FutureproofGenerateResponse,
 } from "@/app/utils/futureproofSanitizer";
 import {
+  clearSharedResumeDraft,
   loadSharedResumeDraft,
   saveSharedResumeDraft,
 } from "@/app/utils/dataPersistence";
@@ -137,7 +138,7 @@ export default function FutureproofClient({
       setHeroVariant(getFutureproofVariant(roleParam));
     }
     if (!resumeText.trim()) {
-      const draft = loadSharedResumeDraft();
+      const draft = loadSharedResumeDraft(user?.id ?? null);
       if (draft?.resumeText?.trim()) {
         setSharedDraftCandidate({ resumeText: draft.resumeText });
       }
@@ -245,7 +246,7 @@ export default function FutureproofClient({
 
     setError(null);
     setIsAnalyzing(true);
-    saveSharedResumeDraft(resumeText.trim());
+    saveSharedResumeDraft(resumeText.trim(), undefined, user?.id ?? null);
     try {
       const res = await fetch("/api/futureproof/analyze", {
         method: "POST",
@@ -540,8 +541,11 @@ export default function FutureproofClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSharedDraftCandidate(null)}
-                    className="px-2 py-1.5 font-mono text-xs underline text-gray-600"
+                    onClick={() => {
+                      clearSharedResumeDraft();
+                      setSharedDraftCandidate(null);
+                    }}
+                    className="px-3 py-2 min-h-[44px] font-mono text-xs underline text-gray-700"
                   >
                     Clear
                   </button>
@@ -592,10 +596,11 @@ export default function FutureproofClient({
                   <button
                     type="button"
                     onClick={() => {
+                      clearSharedResumeDraft();
                       setLoadedDefaultMeta(null);
                       setResumeText("");
                     }}
-                    className="font-semibold text-[var(--design-ink-muted)] hover:text-[var(--design-ink)]"
+                    className="min-h-[44px] px-2 font-semibold text-[var(--design-ink-muted)] hover:text-[var(--design-ink)]"
                   >
                     Clear
                   </button>
@@ -609,7 +614,7 @@ export default function FutureproofClient({
               onChange={(e) => setResumeText(e.target.value)}
               rows={9}
               placeholder="Paste your resume here..."
-              className="w-full rounded-xl border-2 border-[#1C2028] bg-[#FAF7F0] p-4 font-sans text-sm sm:text-base leading-relaxed focus:outline-none"
+              className="w-full rounded-xl border-2 border-[#1C2028] bg-[#FAF7F0] p-4 font-sans text-sm sm:text-base leading-relaxed focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1C2028] focus-visible:ring-2 focus-visible:ring-[#1C2028]"
             />
 
             {/* Simple 2-Choice Tone Toggle */}

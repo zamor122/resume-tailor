@@ -132,11 +132,17 @@ export function checkRateLimit(
   ip: string,
   endpoint: string,
   modelKey?: string,
-  estimatedTokens?: number
+  estimatedTokens?: number,
+  overrideLimits?: { perMinute?: number; perHour?: number; perDay?: number }
 ): RateLimitResult {
   cleanupOldEntries();
   
-  const config = getRateLimitConfig(modelKey);
+  const baseConfig = getRateLimitConfig(modelKey);
+  const config = {
+    perMinute: overrideLimits?.perMinute ?? baseConfig.perMinute,
+    perHour: overrideLimits?.perHour ?? baseConfig.perHour,
+    perDay: overrideLimits?.perDay ?? baseConfig.perDay,
+  };
   const storeKey = getStoreKey(ip, endpoint, modelKey);
   const now = Date.now();
   

@@ -149,6 +149,7 @@ export default function FileDropZone({
     >
       <input
         id="file-drop-input"
+        aria-label="Upload resume file (PDF or TXT)"
         type="file"
         accept={accept}
         onChange={handleChange}

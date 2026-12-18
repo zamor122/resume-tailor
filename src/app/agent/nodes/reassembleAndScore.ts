@@ -19,6 +19,7 @@ import { computeKeywordGap } from "../utils/keywordGap";
 import { evaluateResumeAlignmentWithJev } from "@/app/services/jev";
 import {
   enforceCandidateHonestyGate,
+  enforceFullResumeHonestyGuard,
   stripUnresolvedPlaceholders,
 } from "@/app/utils/honestyGrounding";
 import {
@@ -110,23 +111,29 @@ export async function reassembleAndScoreNode(
     finalResume = rawResume;
   }
 
-  // 2. Deterministic ATS formatting hygiene & unresolved placeholder strip (ART-067)
+  // 2. Deterministic ATS formatting hygiene & unresolved placeholder strip + full-resume honesty guard (ART-040 / ART-067)
   finalResume = lightSanitizeForATS(finalResume);
   finalResume = rewriteParentheticalKeywords(finalResume);
   finalResume = stripUnresolvedPlaceholders(finalResume).cleaned;
+  const fullGuard = enforceFullResumeHonestyGuard({
+    rawSourceResume: rawResume,
+    tailoredResume: finalResume,
+    calibrationAnswers: state.userSuppliedFacts,
+  });
+  finalResume = fullGuard.resumeText;
 
-  // 3. Compute final keyword gap (fallback to deterministic panel if JD provided without keywordResult)
+  // 3. Compute keyword gap strictly against raw source resume (ART-042 / ART-088: never claim ungrounded injections as already in resume)
   const jd = state.selectedJobDescription?.trim();
-  const detKeywordPanel = jd ? computeKeywordPanel(finalResume, jd) : null;
+  const detKeywordPanel = jd ? computeKeywordPanel(rawResume, jd) : null;
   const keywordGap =
     keywordResult && (keywordResult.criticalKeywords?.length || keywordResult.keywords?.technical?.length)
-      ? computeKeywordGap(keywordResult, finalResume)
+      ? computeKeywordGap(keywordResult, rawResume)
       : detKeywordPanel
         ? {
             foundInResume: detKeywordPanel.foundInResume,
             missingKeywords: detKeywordPanel.missingKeywords,
           }
-        : computeKeywordGap(keywordResult, finalResume);
+        : computeKeywordGap(keywordResult, rawResume);
 
   // 4. Deterministic rubric scoring + floor guarantee (ART-007 / ART-041 — no synthetic +5 inflation)
   let beforeScore = baselineScore;

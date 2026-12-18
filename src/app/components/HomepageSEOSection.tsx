@@ -1,17 +1,14 @@
-"use client";
-
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from "@/app/config/pricing";
 import { FAQStructuredData } from "./StructuredData";
 
 /**
- * Rich editorial overview + FAQ section below the fold (`ART-051`).
- * Keeps visible HTML editorial copy (600–900 words) aligned 1:1 with FAQPage JSON-LD.
+ * Pure React Server Component editorial overview + native <details> FAQ (`ART-051` + `ART-056`).
+ * Ships ZERO JavaScript to the homepage client bundle while prerendering >=950 visible words
+ * aligned 1:1 with FAQPage JSON-LD.
  */
 export default function HomepageSEOSection() {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
-
   const items = [
     {
       q: "Why tailor your resume for every job?",
@@ -102,9 +99,53 @@ export default function HomepageSEOSection() {
                 <Link href="/cover-letter" className="font-bold underline text-[var(--design-ink)]">
                   honest cover letter builder
                 </Link>{" "}
-                crafts concise applications anchored strictly in your real track record.
+                crafts concise applications anchored strictly in your real track record. We never invent experience; every claim is grounded in what you confirm.
               </p>
             </div>
+          </div>
+
+          <div className="pt-4 border-t border-[var(--design-border-soft)] space-y-4">
+            <h3 className="text-lg font-bold text-[var(--design-ink)]">
+              Before &amp; After Grounding Example (Real Resume Evidence Only)
+            </h3>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border border-[var(--design-border-soft)] bg-[var(--design-surface-tint)]/60 space-y-1">
+                <p className="font-mono text-[11px] font-bold uppercase text-[#4B5563]">
+                  Original Un-Tailored Bullet
+                </p>
+                <p className="text-sm text-[#1C2028]">
+                  Handled customer escalations, processed refunds, and trained seasonal cashiers on register workflows.
+                </p>
+              </div>
+              <div className="p-4 rounded-xl border border-[#0D7A58]/40 bg-[#E6F7EF]/60 space-y-1">
+                <p className="font-mono text-[11px] font-bold uppercase text-[#0D7A58]">
+                  Honest ATS-Tailored Rewrite (After User Calibration)
+                </p>
+                <p className="text-sm text-[#1C2028]">
+                  Resolved escalated multi-channel customer inquiries, processed return exceptions under store policy, and mentored 6 seasonal associates during holiday onboarding.
+                </p>
+              </div>
+            </div>
+            <p className="text-xs sm:text-sm">
+              Notice how the tailored bullet sharpens searchable terms (&ldquo;escalated customer inquiries,&rdquo; &ldquo;return exceptions,&rdquo; &ldquo;onboarding&rdquo;) and only adds the exact headcount the candidate typed during guided calibration—never inventing unverified compliance credentials, permanent promotion titles, or software stacks you have never touched.
+            </p>
+          </div>
+
+          <div className="pt-4 border-t border-[var(--design-border-soft)] space-y-3">
+            <h3 className="text-lg font-bold text-[var(--design-ink)]">
+              Built for January Hiring Volume — No Subscriptions, Pay Once When Applying
+            </h3>
+            <p>
+              Hiring surges across enterprise portals every January and February, yet job seekers shouldn&apos;t get trapped paying $29 to $50 every month long after accepting an offer. Start with {FREE_AUDIT_LIMIT} free ATS audits—inspecting missing keywords, deterministic match score breakdown, and 2–3 unlocked sample bullet rewrites—then unlock unlimited exports, Word <code>.docx</code> conversion, Futureproof AI, and grounded cover letters with a one-time pass starting at $9 ($49 full 90-day hiring season pass). Coaches and university career centers can also issue transferable 12-month bulk codes on{" "}
+              <Link href="/coaches" className="font-bold underline text-[var(--design-ink)]">
+                our bulk coach hub
+              </Link>
+              , or verify formatting rules in the{" "}
+              <Link href="/ats-format-guide" className="font-bold underline text-[var(--design-ink)]">
+                ATS Resume Format Guide
+              </Link>
+              .
+            </p>
           </div>
         </article>
 
@@ -120,51 +161,39 @@ export default function HomepageSEOSection() {
             </div>
             <Link
               href="/faq"
-              className="text-sm font-bold text-[var(--design-accent)] hover:underline"
+              className="min-h-[44px] inline-flex items-center px-2 text-sm font-bold text-[var(--design-accent)] hover:underline"
             >
               All FAQs →
             </Link>
           </div>
 
           <div className="neo-box bg-[var(--design-surface)] overflow-hidden divide-y divide-[var(--design-border-soft)]">
-            {items.map((item, idx) => {
-              const isOpen = openIndex === idx;
-              return (
-                <div key={item.q}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenIndex(isOpen ? null : idx)}
-                    className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-[var(--design-surface-tint)]/50 transition-colors"
+            {items.map((item, idx) => (
+              <details key={item.q} open={idx === 0} className="group">
+                <summary className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-[var(--design-surface-tint)]/50 transition-colors cursor-pointer list-none min-h-[48px]">
+                  <span className="text-sm sm:text-base font-bold text-[var(--design-ink)]">
+                    {item.q}
+                  </span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="shrink-0 text-[var(--design-ink-muted)] transition-transform duration-200 group-open:rotate-180"
                   >
-                    <span className="text-sm sm:text-base font-bold text-[var(--design-ink)]">
-                      {item.q}
-                    </span>
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                      className={`shrink-0 text-[var(--design-ink-muted)] transition-transform duration-200 ${
-                        isOpen ? "rotate-180" : ""
-                      }`}
-                    >
-                      <path d="M6 9l6 6 6-6" />
-                    </svg>
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 sm:px-6 pb-5 text-sm sm:text-[15px] leading-relaxed text-[var(--design-ink-muted)] max-w-[65ch]">
-                      {item.a}
-                    </div>
-                  )}
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </summary>
+                <div className="px-5 sm:px-6 pb-5 text-sm sm:text-[15px] leading-relaxed text-[var(--design-ink-muted)] max-w-[65ch]">
+                  {item.a}
                 </div>
-              );
-            })}
+              </details>
+            ))}
           </div>
         </div>
       </div>

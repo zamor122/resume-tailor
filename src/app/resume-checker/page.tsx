@@ -135,6 +135,18 @@ export default function ResumeCheckerPage() {
           <li><strong>Clean Single-Column Structure:</strong> Machine-readable PDF or Microsoft Word (<code>.docx</code>) layouts with zero hidden tables, text boxes, or unparsed icons.</li>
           <li><strong>Zero Fabrication Integrity:</strong> No synthetic skills or unverified buzzwords inserted automatically into your career history.</li>
         </ul>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 pt-2">
+          How to Interpret Your ATS Score Breakdown &amp; Next Steps
+        </h3>
+        <p>
+          Every resume scan returns a deterministic 0–100 score built from transparent components: normalized keyword match coverage (splitting terms strictly into skills already evidenced in your resume versus separate optional Opt-In additions), concrete metrics and active verbs, role and section completeness, and single-column ATS cleanliness. Submitting the same resume and job posting guarantees the identical score every run—zero random sampling noise across refreshes.
+        </p>
+        <p>
+          Once your baseline scan pinpoints missing terms, review each suggested edit side by side in our approval cockpit before downloading selectable PDF templates or editable Microsoft Word (<code>.docx</code>) exports. Start free without a credit card, or explore role-specific keyword guides for{" "}
+          <Link href="/keywords/software-engineer" className="underline font-bold">Software Engineers</Link>,{" "}
+          <Link href="/keywords/registered-nurse" className="underline font-bold">Registered Nurses</Link>, and{" "}
+          <Link href="/keywords/retail-manager" className="underline font-bold">Retail Managers</Link>.
+        </p>
         <div className="pt-2 flex flex-wrap gap-3">
           <Link href="/ats-format-guide" className="font-bold underline text-cyan-700 dark:text-cyan-400">
             Read the full ATS Format Guide →

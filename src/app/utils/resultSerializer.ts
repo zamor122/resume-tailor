@@ -269,25 +269,41 @@ export function serializeResumeResult(
     };
   }
 
-  // Deterministic 2-3 sample bullets (ART-004)
-  const unlockedKeys = selectDeterministicSampleIds(suggestions, input.freeReveal);
+  // Deterministic 2-3 sample bullets (ART-004); never allow multi-bullet freeReveal blobs (ART-022)
+  const cleanSingleFreeReveal =
+    input.freeReveal?.improvedText &&
+    !input.freeReveal.improvedText.trim().includes("\n") &&
+    input.freeReveal.improvedText.trim().length <= 320
+      ? input.freeReveal
+      : null;
+
+  const unlockedKeys = selectDeterministicSampleIds(suggestions, cleanSingleFreeReveal);
   const unlockedTexts = new Set<string>();
 
-  if (input.freeReveal?.improvedText) {
-    unlockedTexts.add(input.freeReveal.improvedText);
-  }
-  if (contentMap) {
-    for (const entry of contentMap) {
-      if (entry.isFreeReveal && entry.realText) {
-        unlockedTexts.add(entry.realText);
-      }
-    }
+  if (cleanSingleFreeReveal?.improvedText && suggestions.length === 0) {
+    unlockedTexts.add(cleanSingleFreeReveal.improvedText);
   }
 
   suggestions.forEach((s, idx) => {
     const key = s.id || `idx:${idx}`;
     if (unlockedKeys.has(key) && s.suggestedText) {
       unlockedTexts.add(s.suggestedText);
+    }
+  });
+
+  // Collect all locked bullet strings so an explicit leak guard can verify zero leakage (ART-022)
+  const forbiddenLockedStrings = new Set<string>();
+  suggestions.forEach((s, idx) => {
+    const key = s.id || `idx:${idx}`;
+    const isSample =
+      unlockedKeys.has(key) ||
+      Boolean(s.suggestedText && unlockedTexts.has(s.suggestedText));
+    if (!isSample && s.suggestedText && s.suggestedText !== LOCKED_SUGGESTION_PLACEHOLDER) {
+      const trimmed = s.suggestedText.trim();
+      const origTrim = (s.originalText || "").trim();
+      if (trimmed.length >= 20 && trimmed !== origTrim) {
+        forbiddenLockedStrings.add(trimmed);
+      }
     }
   });
 
@@ -331,16 +347,21 @@ export function serializeResumeResult(
       improvedText: s.suggestedText,
     }));
 
+  // Strip both realText AND random character gibberish from locked contentMap entries (ART-022 / ART-070)
   const safeContentMap: ContentMapEntry[] | null = contentMap
     ? contentMap.map((entry) => {
         const keep =
-          Boolean(entry.isFreeReveal) ||
-          Boolean(entry.realText && unlockedTexts.has(entry.realText));
+          Boolean(entry.realText && unlockedTexts.has(entry.realText)) ||
+          (unlockedTexts.size === 0 &&
+            Boolean(entry.isFreeReveal) &&
+            Boolean(entry.realText) &&
+            entry.realText.length <= 320 &&
+            !entry.realText.includes("\n"));
         if (keep) {
           return { ...entry, isFreeReveal: true };
         }
         return {
-          obfuscatedText: entry.obfuscatedText,
+          obfuscatedText: "[Locked AI-tailored improvement — unlock pass to reveal]",
           position: { start: 0, end: 0 },
           section: entry.section,
           isFreeReveal: false,
@@ -351,9 +372,9 @@ export function serializeResumeResult(
   const safeSectionGroups: SerializableSectionGroup[] = sectionGroups.map((group) => {
     const groupSug = Array.isArray(group.suggestions)
       ? group.suggestions.map((s, idx) => {
-          const globalMatch = safeSuggestions.find(
-            (safe) => Boolean(s.id && safe.id === s.id)
-          );
+          const globalMatch = s.id
+            ? safeSuggestions.find((safe) => safe.id === s.id)
+            : undefined;
           if (globalMatch) return globalMatch;
           const isSample = Boolean(
             (s.suggestedText && unlockedTexts.has(s.suggestedText)) ||
@@ -371,6 +392,8 @@ export function serializeResumeResult(
           delete copy.diffHunks;
           delete copy.wordDiff;
           delete copy.tailoredText;
+          delete copy.improvedText;
+          delete copy.beforeAfterDiff;
           return copy as unknown as ResumeSuggestion;
         })
       : undefined;
@@ -384,33 +407,110 @@ export function serializeResumeResult(
     return cleanGroup;
   });
 
+  // Build full document skeleton (ART-089) from originalResume + sampleBullets + locked placeholders
+  // NEVER trust unredacted obfuscatedResume blobs (ART-022) and NEVER truncate to header + 1 bullet (ART-089).
   const lockedCount = safeSuggestions.filter((s) => s.isLocked).length;
-  const rawPreviewSource =
-    input.obfuscatedResume || selectSafePrefillResume({ originalResume, isUnlocked: false });
+  const baseDocument = selectSafePrefillResume({ originalResume, isUnlocked: false });
+  const normalizedBase = baseDocument.trim()
+    ? buildFreePreviewSkeleton({
+        originalResume: baseDocument,
+        safeSuggestions,
+        unlockedTexts,
+        forbiddenLockedStrings,
+      })
+    : "";
 
   const { cleanText, segments } = buildCleanSegmentsAndText({
-    sourceText: rawPreviewSource,
+    sourceText: normalizedBase,
     sampleTexts: unlockedTexts,
     lockedCountFallback: lockedCount,
   });
 
+  // Final strict invariant check: strip any accidental leak of forbiddenLockedStrings from output strings
+  let finalCleanText = cleanText;
+  for (const locked of forbiddenLockedStrings) {
+    if (finalCleanText.includes(locked)) {
+      finalCleanText = finalCleanText.split(locked).join("[Locked AI improvement — unlock pass to view]");
+    }
+  }
+  const finalSegments: ResultSegment[] = segments.map((seg) => {
+    if (seg.type !== "text") return seg;
+    let txt = seg.text;
+    for (const locked of forbiddenLockedStrings) {
+      if (txt.includes(locked)) {
+        txt = txt.split(locked).join("[Locked AI improvement — unlock pass to view]");
+      }
+    }
+    return { ...seg, text: txt };
+  });
+
+  const safeFreeReveal = sampleBullets[0]
+    ? {
+        section: sampleBullets[0].section,
+        originalText: sampleBullets[0].originalText,
+        improvedText: sampleBullets[0].improvedText,
+      }
+    : cleanSingleFreeReveal
+      ? {
+          section: cleanSingleFreeReveal.section,
+          originalText: cleanSingleFreeReveal.originalText,
+          improvedText: cleanSingleFreeReveal.improvedText,
+        }
+      : null;
+
   return {
-    tailoredResume: cleanText,
-    obfuscatedResume: cleanText,
-    segments,
+    tailoredResume: finalCleanText,
+    obfuscatedResume: finalCleanText,
+    segments: finalSegments,
     contentMap: safeContentMap,
     suggestions: safeSuggestions,
     sectionGroups: safeSectionGroups,
     resumeAST: redactResumeAST(input.resumeAST, unlockedTexts),
-    freeReveal:
-      input.freeReveal ??
-      (sampleBullets[0]
-        ? {
-            section: sampleBullets[0].section,
-            originalText: sampleBullets[0].originalText,
-            improvedText: sampleBullets[0].improvedText,
-          }
-        : null),
+    freeReveal: safeFreeReveal,
     sampleBullets,
   };
+}
+
+/**
+ * Reconstructs a full-document skeleton for free/guest views (ART-089 + ART-022):
+ * preserves all headings, roles, education, and skills from originalResume, applies unlocked
+ * sample bullets inline, and inserts a clean placeholder for every locked tailored bullet.
+ */
+function buildFreePreviewSkeleton(params: {
+  originalResume: string;
+  safeSuggestions: ResumeSuggestion[];
+  unlockedTexts: Set<string>;
+  forbiddenLockedStrings: Set<string>;
+}): string {
+  const { originalResume, safeSuggestions, forbiddenLockedStrings } = params;
+  const lines = originalResume.split("\n");
+  const out: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const cleanedLine = trimmed.replace(/^[-•*]\s*/, "");
+    let replaced = line;
+
+    if (cleanedLine.length >= 12) {
+      const matchedSug = safeSuggestions.find((s) => {
+        const orig = (s.originalText || "").trim().replace(/^[-•*]\s*/, "");
+        return orig.length >= 12 && (orig === cleanedLine || cleanedLine.includes(orig) || orig.includes(cleanedLine));
+      });
+      if (matchedSug) {
+        const bulletPrefix = /^[-•*]\s*/.test(trimmed) ? "• " : "";
+        replaced = matchedSug.isLocked
+          ? `${bulletPrefix}[Locked AI improvement — unlock pass to view]`
+          : `${bulletPrefix}${matchedSug.suggestedText}`;
+      }
+    }
+
+    for (const locked of forbiddenLockedStrings) {
+      if (replaced.includes(locked)) {
+        replaced = "[Locked AI improvement — unlock pass to view]";
+      }
+    }
+    out.push(replaced);
+  }
+
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }

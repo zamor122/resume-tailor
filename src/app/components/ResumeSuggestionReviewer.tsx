@@ -21,6 +21,8 @@ export interface ResumeSuggestionReviewerProps {
   onActiveSectionChange?: (sectionId: string | null) => void;
   beforeScore?: number;
   matchScore?: number;
+  livePostScoreOverride?: number | null;
+  noScoreChange?: boolean;
   jobDescription?: string;
   jobTitle?: string;
   resumeAST?: any;
@@ -50,6 +52,8 @@ export default function ResumeSuggestionReviewer({
   onActiveSectionChange,
   beforeScore = 50,
   matchScore = 85,
+  livePostScoreOverride = null,
+  noScoreChange = false,
   jobDescription,
   jobTitle,
   resumeAST,
@@ -126,8 +130,9 @@ export default function ResumeSuggestionReviewer({
 
   const totalBoost = Math.max(0, matchScore - beforeScore);
   const boostPerChange = totalCount > 0 ? totalBoost / totalCount : 0;
-  const currentBoost = Math.round(acceptedCount * boostPerChange);
-  const liveScore = Math.min(100, Math.round(beforeScore + currentBoost));
+  const fallbackLiveScore = Math.min(100, Math.round(beforeScore + acceptedCount * boostPerChange));
+  const liveScore = livePostScoreOverride !== null ? livePostScoreOverride : fallbackLiveScore;
+  const currentBoost = liveScore - beforeScore;
 
   // Navigation handler
   const handleSelectIndex = (idx: number) => {
@@ -431,8 +436,18 @@ export default function ResumeSuggestionReviewer({
               <span className="text-[#059669] text-sm font-extrabold">{liveScore}%</span>
             </div>
             {currentBoost > 0 && (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded neo-tag bg-[#10B981] text-white border border-[#1C2028]">
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded neo-tag bg-[#065F46] text-white border border-[#1C2028]">
                 +{currentBoost}%
+              </span>
+            )}
+            {currentBoost < 0 && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded neo-tag bg-[#991B1B] text-white border border-[#1C2028]">
+                {currentBoost}%
+              </span>
+            )}
+            {noScoreChange && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-[#1C2028] bg-white text-[#374151]">
+                No score change
               </span>
             )}
           </div>
@@ -636,7 +651,7 @@ export default function ResumeSuggestionReviewer({
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
                   rows={3}
-                  className="w-full p-3 text-xs sm:text-sm font-mono rounded-lg border-2 border-[#1C2028] bg-[#FAF7F0] text-[#1C2028] focus:outline-none leading-relaxed shadow-[2px_2px_0px_#1C2028]"
+                  className="w-full p-3 text-xs sm:text-sm font-mono rounded-lg border-2 border-[#1C2028] bg-[#FAF7F0] text-[#1C2028] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1C2028] leading-relaxed shadow-[2px_2px_0px_#1C2028]"
                 />
                 <div className="flex items-center justify-end gap-2">
                   <button

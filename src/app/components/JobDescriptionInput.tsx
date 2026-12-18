@@ -285,10 +285,11 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
         onInput={(e) => {
           const el = e.currentTarget;
           el.style.height = "auto";
-          el.style.height = `${Math.min(520, Math.max(220, el.scrollHeight))}px`;
+          const maxPx = typeof window !== "undefined" ? Math.round(window.innerHeight * 0.6) : 520;
+          el.style.height = `${Math.min(maxPx, Math.max(220, el.scrollHeight))}px`;
         }}
         disabled={urlFetchState === "fetching"}
-        className={`form-textarea ${fontSizeClass} ${fillHeight ? "flex-1 min-h-[220px]" : ""} ${
+        className={`form-textarea ${fontSizeClass} max-h-[60vh] overscroll-contain touch-pan-y ${fillHeight ? "flex-1 min-h-[220px]" : ""} ${
           urlFetchState === "fetching" ? "opacity-60 cursor-wait" : ""
         }`}
         aria-describedby="jd-help"

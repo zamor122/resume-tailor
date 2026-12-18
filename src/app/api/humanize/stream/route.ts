@@ -12,7 +12,11 @@ import {
   requireAuth,
   verifyUserIdMatch,
 } from "@/app/utils/auth";
-import { checkAnonymousTailorAllowed, recordAnonymousTailorUsage } from "@/app/utils/anonymousTailorAllowance";
+import {
+  checkAnonymousTailorAllowed,
+  recordAnonymousTailorUsage,
+  recordExhaustedAccountSubnetLock,
+} from "@/app/utils/anonymousTailorAllowance";
 import {
   startLangfuseTrace,
   endLangfuseTrace,
@@ -322,11 +326,55 @@ export async function POST(req: NextRequest) {
   });
   const cachedWinner = await getCachedTailorWinner(inputHash);
 
+  // Check whether this exact owner already saved a row for this inputHash (idempotent replay, ART-001 / ART-003 / ART-062)
+  let issuedGuestToken: string | null = null;
+  let guestTokenHash: string | null = null;
+  const existingGuestToken = !authenticatedUserId
+    ? getGuestTokenFromRequest(req, bodyGuestToken)
+    : null;
+  if (!authenticatedUserId) {
+    if (isValidGuestToken(existingGuestToken)) {
+      guestTokenHash = hashGuestToken(existingGuestToken);
+    } else {
+      issuedGuestToken = generateGuestToken();
+      guestTokenHash = hashGuestToken(issuedGuestToken);
+    }
+  }
+
+  let existingOwnerResumeId: string | null = null;
+  if (cachedWinner) {
+    try {
+      if (authenticatedUserId) {
+        const { data: existingRow } = await supabaseAdmin
+          .from("resumes")
+          .select("id")
+          .eq("user_id", authenticatedUserId)
+          .eq("input_hash", inputHash)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        existingOwnerResumeId = existingRow?.id ?? null;
+      } else if (isValidGuestToken(existingGuestToken) && guestTokenHash) {
+        const { data: existingRow } = await supabaseAdmin
+          .from("resumes")
+          .select("id")
+          .eq("guest_token_hash", guestTokenHash)
+          .eq("input_hash", inputHash)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        existingOwnerResumeId = existingRow?.id ?? null;
+      }
+    } catch {
+      existingOwnerResumeId = null;
+    }
+  }
+
   if (authenticatedUserId) {
-    // ART-003: Pre-flight entitlement check BEFORE calibration / Cerebras inference
+    // ART-003: Pre-flight entitlement check BEFORE calibration / cache replay for new jobs / Cerebras inference
     try {
       const accessInfo = await getAccessInfoServer(authenticatedUserId);
-      if (!accessInfo?.hasAccess && !cachedWinner) {
+      if (!accessInfo?.hasAccess && !existingOwnerResumeId) {
         const { count } = await supabaseAdmin
           .from("resumes")
           .select("id", { count: "exact", head: true })
@@ -335,6 +383,7 @@ export async function POST(req: NextRequest) {
         const used = count ?? 0;
         remainingAuditsBeforeRun = Math.max(0, FREE_AUDIT_LIMIT - used);
         if (used >= FREE_AUDIT_LIMIT) {
+          await recordExhaustedAccountSubnetLock(req);
           return apiErrorResponse({
             code: "FREE_AUDITS_EXHAUSTED",
             message: `You've used your ${FREE_AUDIT_LIMIT} free ATS audits. Unlock unlimited tailoring & full PDF/DOCX exports with a one-time pass starting at $9.`,
@@ -356,7 +405,7 @@ export async function POST(req: NextRequest) {
     } catch (quotaErr) {
       console.warn("[Stream API] Pre-flight audit quota check failed:", quotaErr);
     }
-  } else if (!cachedWinner) {
+  } else if (!existingOwnerResumeId) {
     const { allowed, hashedIP: anonHashedIP } = await checkAnonymousTailorAllowed(req);
     anonymousHashedIP = anonHashedIP;
     if (!allowed) {
@@ -367,19 +416,6 @@ export async function POST(req: NextRequest) {
         extra: { requireAuth: true, anonymousLimitExceeded: true },
         requestId: parsedBody.requestId,
       });
-    }
-  }
-
-  // Generate or validate cryptographic guest token for unclaimed runs (ART-001 / ART-033)
-  let issuedGuestToken: string | null = null;
-  let guestTokenHash: string | null = null;
-  if (!authenticatedUserId) {
-    const existingGuestToken = getGuestTokenFromRequest(req, bodyGuestToken ?? sessionId);
-    if (isValidGuestToken(existingGuestToken)) {
-      guestTokenHash = hashGuestToken(existingGuestToken);
-    } else {
-      issuedGuestToken = generateGuestToken();
-      guestTokenHash = hashGuestToken(issuedGuestToken);
     }
   }
 
@@ -415,7 +451,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Fast deterministic cache-hit response (ART-002 / ART-007): identical inputs return identical winner
+  // Fast deterministic cache-hit response (ART-002 / ART-007 / ART-090): identical inputs return identical winner
   if (cachedWinner) {
     const isUnlockedCache = authenticatedUserId
       ? Boolean((await getAccessInfoServer(authenticatedUserId))?.hasAccess)
@@ -434,6 +470,70 @@ export async function POST(req: NextRequest) {
       },
       isUnlockedCache
     );
+    const cacheScoreDelta = cachedWinner.afterScore - cachedWinner.beforeScore;
+    const jdForCache = jobDescription || "";
+    const detCachePanel = jdForCache ? computeKeywordPanel(resume, jdForCache) : null;
+    const finalCacheKeywordGap = detCachePanel
+      ? {
+          foundInResume: detCachePanel.foundInResume,
+          missingKeywords: detCachePanel.missingKeywords,
+        }
+      : cachedWinner.keywordGap;
+
+    let cachedResumeId = existingOwnerResumeId;
+    if (!cachedResumeId) {
+      try {
+        const guestExpiresAtCache = !authenticatedUserId
+          ? new Date(Date.now() + GUEST_RUN_TTL_MS).toISOString()
+          : null;
+        const { data: insertedCacheRow } = await supabaseAdmin
+          .from("resumes")
+          .insert({
+            original_content: resume,
+            tailored_content: cachedWinner.tailoredResume,
+            obfuscated_content: obfuscationCache.obfuscatedResume,
+            content_map: obfuscationCache.contentMap,
+            job_description: jdForCache,
+            match_score: {
+              before: cachedWinner.beforeScore,
+              after: cachedWinner.afterScore,
+              keywordGap: finalCacheKeywordGap,
+            },
+            improvement_metrics: {
+              ...(cachedWinner.improvementMetrics || {}),
+              scoreImprovement: cacheScoreDelta,
+              suggestions: cachedWinner.suggestions,
+              sectionGroups: cachedWinner.sectionGroups,
+              resumeAST: cachedWinner.resumeAST,
+              rubricVersion: cachedWinner.rubricVersion,
+              modelVersion: cachedWinner.modelVersion,
+            },
+            free_reveal: obfuscationCache.freeReveal,
+            job_title: clientJobTitle || null,
+            company_name: null,
+            parent_resume_id: parentResumeId || null,
+            version_number: 1,
+            user_id: authenticatedUserId || null,
+            is_guest_run: !authenticatedUserId,
+            counted_against_quota: Boolean(authenticatedUserId),
+            guest_token_hash: guestTokenHash,
+            guest_expires_at: guestExpiresAtCache,
+            rubric_version: cachedWinner.rubricVersion,
+            model_version: cachedWinner.modelVersion,
+            input_hash: inputHash,
+          })
+          .select("id")
+          .single();
+        if (insertedCacheRow?.id) {
+          cachedResumeId = insertedCacheRow.id;
+        }
+      } catch (cacheInsertErr) {
+        console.warn("[Stream API] Failed to persist cache-hit resume row:", cacheInsertErr);
+      }
+      if (!authenticatedUserId && anonymousHashedIP) {
+        await recordAnonymousTailorUsage(anonymousHashedIP);
+      }
+    }
 
     const enc = new TextEncoder();
     const cachedStream = new ReadableStream({
@@ -448,15 +548,23 @@ export async function POST(req: NextRequest) {
               suggestions: serializedCache.suggestions,
               sectionGroups: serializedCache.sectionGroups,
               resumeAST: serializedCache.resumeAST,
-              improvementMetrics: cachedWinner.improvementMetrics || {},
+              improvementMetrics: {
+                ...(cachedWinner.improvementMetrics || {}),
+                scoreImprovement: cacheScoreDelta,
+              },
               matchScore: cachedWinner.afterScore,
               beforeScore: cachedWinner.beforeScore,
-              keywordGap: cachedWinner.keywordGap,
+              scoreIsProjected: !isUnlockedCache,
+              scoreLabel: isUnlockedCache
+                ? "Final tailored match score"
+                : "Projected match score if you unlock all changes",
+              keywordGap: finalCacheKeywordGap,
               validationResult: null,
               contentMap: serializedCache.contentMap,
               freeReveal: serializedCache.freeReveal,
               isUnlocked: isUnlockedCache,
               isGuestRun: !authenticatedUserId,
+              resumeId: cachedResumeId || undefined,
               rubricVersion: cachedWinner.rubricVersion,
               modelVersion: cachedWinner.modelVersion,
               cached: true,
@@ -567,7 +675,7 @@ export async function POST(req: NextRequest) {
 
         // Execute graph with live per-tool & node-by-node update streaming
         let agentResult: AgentState = {} as AgentState;
-        const GRAPH_TIMEOUT_MS = 50_000;
+        const GRAPH_TIMEOUT_MS = 46_000;
         let graphTimedOut = false;
         let graphTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -702,8 +810,9 @@ export async function POST(req: NextRequest) {
         const finalBeforeScore = selectedCandidate.beforeScore;
         const finalAfterScore = selectedCandidate.afterScore;
         const vettedSuggestions = selectedCandidate.winner.suggestions;
+        // ART-042 / ART-088: keywordGap.foundInResume is strictly computed against raw source resume
         const detPanel = jdForScoring
-          ? computeKeywordPanel(tailoredResume, jdForScoring)
+          ? computeKeywordPanel(resume, jdForScoring)
           : null;
         const finalKeywordGap = detPanel
           ? {
@@ -911,6 +1020,10 @@ export async function POST(req: NextRequest) {
           },
           matchScore: finalAfterScore,
           beforeScore: finalBeforeScore,
+          scoreIsProjected: !isUnlocked,
+          scoreLabel: isUnlocked
+            ? "Final tailored match score"
+            : "Projected match score if you unlock all changes",
           keywordGap: finalKeywordGap,
           groundedKeywords: keywordGrounding.groundedKeywords,
           optionalIfTrueKeywords: keywordGrounding.optionalIfTrueKeywords,
@@ -948,9 +1061,14 @@ export async function POST(req: NextRequest) {
         });
         if (!streamClosed) {
           streamClosed = true;
+          const isRetryableError =
+            error?.status === 429 ||
+            /longer than expected|timed out|timeout|abort|temporarily|rate limit|429/i.test(
+              error?.message || ""
+            );
           sendSSE(controller, "error", {
             error: error?.message || "An error occurred during agent execution",
-            canRetry: error?.status === 429,
+            canRetry: isRetryableError,
           });
           try {
             controller.close();
@@ -959,7 +1077,9 @@ export async function POST(req: NextRequest) {
         await trackEventServer("resume_tailor_error", {
           endpoint: "humanize/stream/agent",
           error: error?.message || "Unknown error",
-          canRetry: error?.status === 429,
+          canRetry:
+            error?.status === 429 ||
+            /longer than expected|timed out|timeout|abort|temporarily/i.test(error?.message || ""),
           userId: authenticatedUserId ?? "anonymous",
         });
       } finally {

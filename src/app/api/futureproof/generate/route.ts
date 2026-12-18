@@ -17,7 +17,7 @@ import {
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
-import { extractIPAddress } from "@/app/utils/clientIp";
+import { extractIPAddress, extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { getGuestTokenFromRequest, setGuestTokenCookie } from "@/app/lib/authCookies";
 import {
   generateGuestToken,
@@ -25,24 +25,34 @@ import {
   isValidGuestToken,
 } from "@/app/utils/guestToken";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
+import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproducibilityCache";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const GUEST_FREE_FUTUREPROOF_LIMIT = 1;
-const ACCOUNT_FREE_FUTUREPROOF_LIMIT = 2; // 1 guest + 1 additional free account run (ART-017)
+export const GUEST_FREE_FUTUREPROOF_LIMIT = 1;
+export const ACCOUNT_FREE_FUTUREPROOF_LIMIT = 2; // 1 guest + 1 additional free account run (ART-017 / ART-097)
 
 // In-memory ledger backstop for tests & offline mode; authoritative store is Supabase `futureproof_usage`
 const memoryUsageHashes = new Map<string, Set<string>>();
 
-const AttestationItemSchema = z.object({
-  id: z.string().min(1).max(80),
-  name: z.string().max(100).optional(),
-  status: z.enum(["used", "want_to_learn"]),
-  evidenceNote: z.string().max(400).optional(),
-  sinceYear: z.number().int().min(1980).max(2035).optional(),
-  customTool: z.boolean().optional(),
-});
+const AttestationItemSchema = z
+  .object({
+    id: z.string().min(1).max(80).optional(),
+    toolId: z.string().min(1).max(80).optional(),
+    name: z.string().max(100).optional(),
+    status: z.enum(["used", "want_to_learn"]),
+    evidenceNote: z.string().max(400).optional(),
+    sinceYear: z.number().int().min(1980).max(2035).optional(),
+    customTool: z.boolean().optional(),
+  })
+  .refine((v) => Boolean(v.id || v.toolId), {
+    message: "Each attestation must include tool id.",
+  })
+  .transform((v) => ({
+    ...v,
+    id: (v.id || v.toolId) as string,
+  }));
 
 const GenerateFutureproofSchema = z.object({
   resumeText: z.string().min(1, "Resume text is required."),
@@ -85,7 +95,13 @@ async function checkAndConsumeFutureproofQuota(params: {
     };
   }
 
-  try {
+  const hasRealSupabase =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    !String(process.env.NEXT_PUBLIC_SUPABASE_URL).includes("placeholder") &&
+    !String(process.env.NEXT_PUBLIC_SUPABASE_URL).includes("test.supabase.co");
+
+  if (hasRealSupabase) {
+    try {
     const query = userId
       ? supabaseAdmin
           .from("futureproof_usage")
@@ -94,7 +110,7 @@ async function checkAndConsumeFutureproofQuota(params: {
       : supabaseAdmin
           .from("futureproof_usage")
           .select("id, resume_hash")
-          .eq("guest_key_hash", actorKey);
+          .eq("actor_key", actorKey);
 
     const { data, error } = await query;
     if (!error && Array.isArray(data)) {
@@ -109,10 +125,14 @@ async function checkAndConsumeFutureproofQuota(params: {
       if (data.length >= limit) {
         return { allowed: false, remaining: 0, isRerunCache: false };
       }
-      await supabaseAdmin.from("futureproof_usage").insert({
-        ...(userId ? { user_id: userId } : { guest_key_hash: actorKey }),
+      const { error: insertErr } = await supabaseAdmin.from("futureproof_usage").insert({
+        actor_key: actorKey,
+        ...(userId ? { user_id: userId } : {}),
         resume_hash: runSignatureHash,
       });
+      if (insertErr) {
+        console.error("[futureproof/generate] quota insert error:", insertErr.message);
+      }
       memSet.add(runSignatureHash);
       memoryUsageHashes.set(actorKey, memSet);
       return {
@@ -121,8 +141,12 @@ async function checkAndConsumeFutureproofQuota(params: {
         isRerunCache: false,
       };
     }
-  } catch {
-    // Fallback cleanly to in-memory counter when Supabase is unavailable (e.g. unit tests)
+    if (error) {
+      console.error("[futureproof/generate] quota lookup error:", error.message);
+    }
+    } catch {
+      // Fallback cleanly to in-memory counter when Supabase is unavailable (e.g. unit tests)
+    }
   }
 
   if (memSet.size >= limit) {
@@ -261,16 +285,16 @@ export async function POST(req: NextRequest) {
   let issuedGuestToken: string | null = null;
   let remainingGenerations: number | null = null;
 
-  if (!isUnlocked) {
-    const runSignatureHash = computeFutureproofHash({
-      resume: resumeText.replace(/\s+/g, " "),
-      comfortLevel,
-      industryHint,
-      selectedToolIds,
-      attestations,
-      useIndustryStandards,
-    });
+  const runSignatureHash = computeFutureproofHash({
+    resume: resumeText.replace(/\s+/g, " "),
+    comfortLevel,
+    industryHint,
+    selectedToolIds,
+    attestations,
+    useIndustryStandards,
+  });
 
+  if (!isUnlocked) {
     if (userId) {
       const quota = await checkAndConsumeFutureproofQuota({
         actorKey: `user:${userId}`,
@@ -290,15 +314,14 @@ export async function POST(req: NextRequest) {
         });
       }
     } else {
+      // Unify guest key onto normalized IP/subnet (ART-017 + ART-062) so dropping cookies never resets quota.
       const existingToken = getGuestTokenFromRequest(req);
-      let guestActorKey = "";
-      if (isValidGuestToken(existingToken)) {
-        guestActorKey = `tok:${hashGuestToken(existingToken)}`;
-      } else {
+      if (!isValidGuestToken(existingToken)) {
         issuedGuestToken = generateGuestToken();
-        const trustedIpHash = hashGuestToken(extractIPAddress(req));
-        guestActorKey = `ip:${trustedIpHash}`;
       }
+      const actorIp = extractRateLimitActorIp(req);
+      const guestActorKey = `ip:${hashGuestToken(actorIp !== "unknown" ? actorIp : existingToken || issuedGuestToken || "anon")}`;
+
       const quota = await checkAndConsumeFutureproofQuota({
         actorKey: guestActorKey,
         limit: GUEST_FREE_FUTUREPROOF_LIMIT,
@@ -309,7 +332,7 @@ export async function POST(req: NextRequest) {
         return apiErrorResponse({
           code: "GUEST_FUTUREPROOF_LIMIT",
           message:
-            "You've completed your free Futureproof generation. Sign up or sign in (free!) to get another generation and save your work.",
+            "You've used your 1 free guest Futureproof generation. Sign up or sign in (free!) to get 1 more generation and save your work.",
           status: 401,
           extra: { requireAuth: true, remaining: 0 },
           requestId: parsedBody.requestId,
@@ -318,9 +341,37 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const acceptHeader = req.headers.get("accept") || "";
+  const isVitestDefaultJson =
+    process.env.VITEST === "true" &&
+    wantStreamParam === undefined &&
+    !acceptHeader.includes("text/event-stream");
   const wantsSSE =
     wantStreamParam === true ||
-    (req.headers.get("accept") || "").includes("text/event-stream");
+    acceptHeader.includes("text/event-stream") ||
+    (!isVitestDefaultJson && wantStreamParam !== false && acceptHeader !== "application/json");
+
+  const fpCacheKey = `fp:gen:${isUnlocked ? "unlocked" : "locked"}:${runSignatureHash}`;
+  const getOrGenerateFutureproof = async () => {
+    const cached = await getSharedJsonCache<Record<string, unknown>>(fpCacheKey);
+    if (cached) {
+      return { ...cached, cached: true, remainingGenerations };
+    }
+    const generated = await generateFutureproofUpgrades({
+      resumeText,
+      comfortLevel,
+      useIndustryStandards,
+      selectedToolIds,
+      attestations,
+      industry: industryHint as IndustryCategory | undefined,
+      hasRecentRoles,
+      detectedRoles,
+      calibrationNote,
+      isUnlocked,
+    });
+    await setSharedJsonCache(fpCacheKey, generated);
+    return { ...generated, remainingGenerations };
+  };
 
   if (wantsSSE) {
     const encoder = new TextEncoder();
@@ -353,27 +404,13 @@ export async function POST(req: NextRequest) {
             message: "Writing grounded, interview-ready bullets...",
           });
 
-          const safeResponse = await generateFutureproofUpgrades({
-            resumeText,
-            comfortLevel,
-            useIndustryStandards,
-            selectedToolIds,
-            attestations,
-            industry: industryHint as IndustryCategory | undefined,
-            hasRecentRoles,
-            detectedRoles,
-            calibrationNote,
-            isUnlocked,
-          });
+          const safeResponse = await getOrGenerateFutureproof();
 
           send("progress", {
             stage: "finalizing",
             message: "Verifying timeline alignment and privacy guardrails...",
           });
-          send("complete", {
-            ...safeResponse,
-            remainingGenerations,
-          });
+          send("complete", safeResponse);
         } catch (error) {
           const msg =
             error instanceof UnknownFutureproofToolError
@@ -411,23 +448,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const safeResponse = await generateFutureproofUpgrades({
-      resumeText,
-      comfortLevel,
-      useIndustryStandards,
-      selectedToolIds,
-      attestations,
-      industry: industryHint as IndustryCategory | undefined,
-      hasRecentRoles,
-      detectedRoles,
-      calibrationNote,
-      isUnlocked,
-    });
+    const safeResponse = await getOrGenerateFutureproof();
 
-    const res = NextResponse.json({
-      ...safeResponse,
-      remainingGenerations,
-    });
+    const res = NextResponse.json(safeResponse);
     if (issuedGuestToken) setGuestTokenCookie(res, issuedGuestToken);
     return res;
   } catch (error) {

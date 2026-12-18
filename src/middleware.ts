@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { extractIPAddress } from "@/app/utils/clientIp";
+import { extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { applyCorsHeaders } from "@/app/utils/cors";
 
 /**
@@ -57,7 +57,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 const MAX_PER_MINUTE = 120;
 const MAX_PER_DAY = 2000;
-const TIGHT_MAX_PER_MINUTE = 30;
+const TIGHT_MAX_PER_MINUTE = 20;
 const TIGHT_MAX_PER_DAY = 200;
 
 const hits = new Map<string, number[]>();
@@ -90,12 +90,12 @@ function generateCspNonce(): string {
 export function buildContentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is`,
+    `script-src 'self' 'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH} https://js.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://analytics.umami.is https://pagead2.googlesyndication.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://api-gateway.umami.is",
-    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com",
+    "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com https://pagead2.googlesyndication.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is https://pagead2.googlesyndication.com",
+    "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://checkout.stripe.com",
@@ -111,11 +111,28 @@ function finalizeResponse(
   pathname: string
 ): NextResponse {
   res.headers.set("Content-Security-Policy", csp);
-  if (NOINDEX_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+  const isNoIndex = NOINDEX_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+  if (isNoIndex) {
     res.headers.set("X-Robots-Tag", "noindex, nofollow");
-  }
-  if (pathname.startsWith("/api/")) {
+    res.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
+  } else if (pathname.startsWith("/api/")) {
     applyCorsHeaders(req, res, { allowCredentials: true });
+  } else if (req.method === "GET") {
+    const hasAuthCookie =
+      Boolean(req.cookies.get("art_access_token")?.value) ||
+      Boolean(req.cookies.get("art_refresh_token")?.value) ||
+      Boolean(req.cookies.get("art_guest")?.value);
+    if (!hasAuthCookie) {
+      // Allow upstream CDN/Cloudflare edge caching of anonymous public HTML+CSP together (ART-058 / ART-093)
+      res.headers.set(
+        "Cache-Control",
+        "public, max-age=0, s-maxage=300, stale-while-revalidate=3600"
+      );
+    } else {
+      res.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
+    }
   }
   return res;
 }
@@ -135,8 +152,9 @@ export function middleware(req: NextRequest) {
 
 function handleMiddlewareCore(req: NextRequest, csp: string, nonce: string): NextResponse {
   const { pathname } = req.nextUrl;
-  req.headers.set("x-nonce", nonce);
-  req.headers.set("content-security-policy", csp);
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("content-security-policy", csp);
 
   // Subdomain routing: futureproof.airesumetailor.com (or futureproof.localhost) -> /futureproof
   const host = (req.headers.get("host") || req.nextUrl.hostname || "").toLowerCase();
@@ -148,19 +166,19 @@ function handleMiddlewareCore(req: NextRequest, csp: string, nonce: string): Nex
   ) {
     const rewriteUrl = req.nextUrl.clone();
     rewriteUrl.pathname = "/futureproof";
-    return NextResponse.rewrite(rewriteUrl);
+    return NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } });
   }
 
   // Only rate-limit API routes
   if (!pathname.startsWith("/api/")) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   if (EXEMPT_PREFIXES.some((p) => pathname.startsWith(p))) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  const ip = extractIPAddress(req);
+  const ip = extractRateLimitActorIp(req);
   const isTightLlmRoute = TIGHT_LLM_PREFIXES.some((p) => pathname.startsWith(p));
   const retryAfter = isTightLlmRoute
     ? tooMany(`llm:${ip}`, TIGHT_MAX_PER_MINUTE, TIGHT_MAX_PER_DAY)
@@ -173,7 +191,7 @@ function handleMiddlewareCore(req: NextRequest, csp: string, nonce: string): Nex
     );
   }
 
-  return NextResponse.next();
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {

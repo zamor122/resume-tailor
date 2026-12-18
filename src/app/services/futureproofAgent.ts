@@ -13,6 +13,7 @@ import {
 } from "@/app/config/aiToolRegistry";
 import type { IndustryCategory } from "@/app/config/domainTaxonomy";
 import { extractJSONFromText } from "@/app/utils/json-extractor";
+import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproducibilityCache";
 import {
   buildTalkingPointsFromRegistry,
   sanitizeFutureproofForLocked,
@@ -321,7 +322,18 @@ export async function analyzeResumeForFutureproof(
     version: FUTUREPROOF_RUBRIC_VERSION,
   });
 
-  let cachedClassification = classificationCache.get(classifyHash);
+  const analyzeStartedAt = Date.now();
+  const sharedKey = `fp:analyze:${classifyHash}`;
+  let cachedClassification =
+    classificationCache.get(classifyHash) ||
+    (await getSharedJsonCache<CachedClassification>(sharedKey));
+  if (cachedClassification) {
+    classificationCache.set(classifyHash, cachedClassification);
+    const cacheElapsedMs = Date.now() - analyzeStartedAt;
+    if (cacheElapsedMs > 1500) {
+      console.warn(`[futureproof/analyze] Slow cache hit detected: ${cacheElapsedMs}ms`);
+    }
+  }
   const baseline = getRecommendedToolsForResume({
     resumeText: boundedResume,
     industry: input.industryOverride,
@@ -368,14 +380,18 @@ Rules:
     let llmParsed: LlmAnalyzePayload | null = null;
     try {
       const analyzeModel = resolveStepModel("extractKeywords");
-      const llmRes = await generateContentWithFallback(
-        prompt,
-        analyzeModel,
-        { temperature: 0, seed: 42, maxTokens: 1200 },
-        undefined,
-        FUTUREPROOF_FALLBACK_MODELS
-      );
-      const rawJson = extractJSONFromText(llmRes.text);
+      // Bounded 9s LLM enrichment budget so analyze never becomes a 30s outlier (ART-100)
+      const llmRes = await Promise.race([
+        generateContentWithFallback(
+          prompt,
+          analyzeModel,
+          { temperature: 0, seed: 42, maxTokens: 1200 },
+          undefined,
+          FUTUREPROOF_FALLBACK_MODELS
+        ),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 9000)),
+      ]);
+      const rawJson = llmRes ? extractJSONFromText(llmRes.text) : null;
       if (rawJson) {
         llmParsed = JSON.parse(rawJson) as LlmAnalyzePayload;
       }
@@ -414,6 +430,11 @@ Rules:
     };
     if (classificationCache.size > 300) classificationCache.clear();
     classificationCache.set(classifyHash, cachedClassification);
+    await setSharedJsonCache(sharedKey, cachedClassification, { ttlSeconds: 7 * 24 * 60 * 60 });
+    const coldMs = Date.now() - analyzeStartedAt;
+    if (coldMs > 12000) {
+      console.warn(`[futureproof/analyze] Cold latency spike: ${coldMs}ms`);
+    }
   }
 
   const effectiveIndustry: IndustryCategory =
@@ -652,10 +673,15 @@ export async function generateFutureproofUpgrades(
 
   const requiredToolIdList = resolved.tools.map((t) => `"${t.id}"`).join(", ");
 
+  const calibrationCeiling = input.calibrationNote?.trim()
+    ? `\nCALIBRATION CEILING (MANDATORY STRICT LIMIT — DO NOT EXCEED): The candidate explicitly specified their actual usage as "${input.calibrationNote.trim()}". Frame EVERY bullet modestly within that exact scope and frequency (e.g. if they only draft emails occasionally, describe internal email/template drafting — NEVER invent unverified client outreach, case-note synthesis, meeting agendas, or workflow automation they did not claim).`
+    : "";
+
   const toneDirective =
-    comfortLevel === "automator"
+    (comfortLevel === "automator"
       ? "Highlight workflow automation, SOP standardization, cross-tool orchestration, and team-level efficiency gains."
-      : "Highlight natural, everyday AI adoption inside existing responsibilities—practical, modest, and immediately believable in interviews.";
+      : "Highlight natural, everyday AI adoption inside existing responsibilities—practical, modest, and immediately believable in interviews.") +
+    calibrationCeiling;
 
   let timelineDirective =
     '2. TIMELINE GUARD: Only weave 2023+ AI tools into roles active in 2023–Present. NEVER attach 2023+ AI tools to roles that ended in 2022 or earlier. If ALL work roles ended before 2023, set "placementMode": "modern_workflows_section" and place all bullets into a "Modern Workflows & AI Proficiency" section (dateRange: "2024 - Present").';

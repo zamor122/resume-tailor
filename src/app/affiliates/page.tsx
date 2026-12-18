@@ -1,12 +1,20 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import AffiliateApplyForm from "./AffiliateApplyForm";
 
 export const metadata: Metadata = {
-  title: "50% Affiliate Partner Program | AI Resume Tailor",
+  title: "50% Affiliate Partner Program & Creator Terms",
   description:
-    "Earn 50% one-time commission on every AI Resume Tailor pass purchase you refer—90-day cookie window, zero subscription traps.",
+    "Earn 50% one-time commission on every AI Resume Tailor pass purchase you refer—90-day cookie window, $25 monthly payouts, zero subscription traps.",
   alternates: { canonical: "https://airesumetailor.com/affiliates" },
+  openGraph: {
+    title: "50% Affiliate Partner Program & Creator Terms",
+    description:
+      "50% commission on one-time passes ($9–$79), 90-day cookie window, and transparent payout & brand-bidding rules.",
+    url: "https://airesumetailor.com/affiliates",
+    images: ["https://airesumetailor.com/opengraph-image"],
+  },
 };
 
 export default function AffiliatesPage() {
@@ -43,24 +51,38 @@ export default function AffiliatesPage() {
           </div>
         </div>
 
-        <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-3">
-          <h2 className="text-lg font-mono font-bold">How Attribution Works</h2>
-          <p className="text-sm font-sans text-[#374151]">
-            Link directly to <code className="bg-[#FAF7F0] px-1.5 py-0.5 rounded border border-gray-300">https://airesumetailor.com/?ref=YOUR_CODE</code>. Our checkout automatically preserves your attribution code across Stripe Checkout and records qualifying commissions after our 7-day money-back hold window.
-          </p>
-          <div className="pt-2 flex flex-wrap gap-3">
-            <a
-              href="mailto:support@airesumetailor.com?subject=Affiliate%20Partner%20Code%20Request"
-              className="neo-btn px-5 py-2.5 bg-[#FF5722] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028]"
-            >
-              Request Your Affiliate Code →
-            </a>
-            <Link
-              href="/coaches"
-              className="neo-btn px-5 py-2.5 bg-[#FAF7F0] text-[#1C2028] font-mono font-bold text-xs uppercase border-2 border-[#1C2028]"
-            >
-              Need Bulk Codes for Clients?
-            </Link>
+        <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-5">
+          <div className="space-y-2">
+            <h2 className="text-lg font-mono font-bold">Attribution, Payout Threshold &amp; Program Terms</h2>
+            <p className="text-sm font-sans text-[#374151] leading-relaxed">
+              Link directly to <code className="bg-[#FAF7F0] px-1.5 py-0.5 rounded border border-gray-300">https://airesumetailor.com/?ref=YOUR_CODE</code>. Our checkout automatically preserves your attribution code across Stripe Checkout and records qualifying 50% net commissions after our 7-day refund hold window.
+            </p>
+            <ul className="list-disc pl-5 text-sm font-sans text-[#374151] space-y-1">
+              <li><strong>Payout Threshold &amp; Schedule:</strong> Verified balances of <strong>$25 USD or more</strong> pay out monthly on the 1st business day (Net-15 after clearing the 7-day refund window).</li>
+              <li><strong>Link vs. Coupon Precedence:</strong> Partner promo codes and <code>?ref=</code> URL attribution preserve your tracking in Stripe checkout; if both link and a separate coupon exist, last-touch creator code takes priority.</li>
+              <li><strong>Prohibited Methods:</strong> Paid search ads bidding on &ldquo;AI Resume Tailor&rdquo; brand terms, coupon-aggregator extension injection, self-referrals (blocked automatically), and fake claims are ineligible for payouts.</li>
+            </ul>
+          </div>
+
+          <div className="pt-2 border-t border-gray-200 space-y-4">
+            <h3 className="text-base font-mono font-bold text-[#1C2028]">
+              Apply Online (Instant Confirmation)
+            </h3>
+            <AffiliateApplyForm />
+            <div className="pt-2 flex flex-wrap gap-4 items-center text-xs font-mono">
+              <Link
+                href="/coaches"
+                className="min-h-[44px] inline-flex items-center px-4 py-2 bg-[#FAF7F0] text-[#1C2028] font-bold uppercase border-2 border-[#1C2028]"
+              >
+                Need Bulk Codes for Clients?
+              </Link>
+              <a
+                href="mailto:support@airesumetailor.com?subject=Affiliate%20Partner%20Inquiry"
+                className="min-h-[44px] inline-flex items-center px-2 underline text-[#374151]"
+              >
+                Prefer email? Contact support@airesumetailor.com
+              </a>
+            </div>
           </div>
         </div>
       </div>

@@ -10,10 +10,12 @@
 1. **Zero Subscription Traps (Transparent One-Time All-Access Passes):**
    - Competitors like Jobscan ($49.95/mo), Teal+ ($29/mo), Zety ($25+/mo auto-renewing), and Resume.io lock unemployed job seekers into recurring subscriptions.
    - AI Resume Tailor charges a **one-time All-Access Pass** that unlocks **every service we offer** for the chosen access period and **never auto-renews**:
-     - **Free Preview:** Free ATS match audits, missing keyword gap breakdown, and 2 unlocked Futureproof AI bullet upgrades (no credit card required).
-     - **2-Day All-Access Pass:** **$9.00 one-time** (48 hours, all services)
-     - **7-Day All-Access Pass:** **$19.00 one-time** (7 days, all services)
-     - **30-Day All-Access Pass:** **$29.00 one-time** (30 days, all services)
+     - **Free Preview:** 2 free ATS audits + 2-3 sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required). Unclaimed guest previews auto-delete after 24 hours.
+     - **48-Hour Sprint Pass (2D):** **$9.00 one-time** (48 hours, all services)
+     - **2-Week Active Search (14D):** **$19.00 one-time** (14 days, all services)
+     - **1-Month Intensive (30D):** **$29.00 one-time** (30 days, most popular)
+     - **Quarter Long Search (90D):** **$49.00 one-time** (90 days, all services)
+     - **Career Bundle (BUNDLE):** **$79.00 one-time** (includes Cover Letter Builder + LinkedIn Review + Interview Pack; optional **+$7 Cover Letter Add-On** on any pass)
    - Every All-Access Pass unlocks **every service on the platform** throughout the access period: unlimited ATS Resume Tailoring (with PDF/Markdown exports), full Futureproof AI Experience Builder + 30-second interview scripts, and all ATS scoring tools.
 
 2. **Real-Time Previous -> Post-Changes Match Scoring:**
@@ -46,7 +48,7 @@
 
 | Platform | Pricing Model | Auto-Renews? | Live Before -> After Score | <=2-Line Bullet Parity | Real Industry AI Tool Builder |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **AI Resume Tailor** | **$9 / $19 / $29 one-time** | **No (Never)** | **Yes (Real-time per edit)** | **Yes (Strict ±15%)** | **Yes (Futureproof, 11 industries)** |
+| **AI Resume Tailor** | **$9 / $19 / $29 / $49 / $79 one-time** | **No (Never)** | **Yes (Real-time per edit)** | **Yes (Strict ±15%)** | **Yes (Futureproof, 11 industries)** |
 | Jobscan | ~$49.95/month | Yes | Static scan | No | No |
 | Teal+ | ~$29/month | Yes | Static checklist | No | No |
 | Rezi | ~$29/month | Yes | Static score | No | No |
