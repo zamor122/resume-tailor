@@ -52,6 +52,7 @@ import {
   normalizeAndValidateChannelUrl,
 } from "@/app/api/affiliates/apply/route";
 import { GET as futureproofAnalyzeGET } from "@/app/api/futureproof/analyze/route";
+import { POST as resumeScorePOST } from "@/app/api/resume/score/route";
 import { parseResume } from "@/app/utils/resumeParser";
 import { groupSuggestionsBySection } from "@/app/utils/resumeReassemble";
 import {
@@ -168,7 +169,7 @@ ASSISTANT MANAGER, BRIGHTHOME RETAIL (2018-2021)
     expect(groups[0].title).toBe("2020 - 2022");
   });
 
-  it("ART-129 & ART-088: Deterministic scorer rejects repeated keyword dumps & stems English verbs / filters Spanish stopwords", () => {
+  it("ART-129 & ART-088: Deterministic scorer rejects repeated keyword dumps & stems English verbs / filters Spanish stopwords", async () => {
     const baselineResume = `
 Experience
 Customer Success Coordinator | Acme Co | 2021 - Present
@@ -185,6 +186,18 @@ B.A. Communications
     expect(stuffedScore.keywordStuffingDetected).toBe(true);
     expect(stuffedScore.stuffedKeywordWarning).toBeTruthy();
     expect(stuffedScore.score).toBeLessThanOrEqual(baseScore.score);
+
+    const scoreRes = await resumeScorePOST(
+      new NextRequest("http://localhost:3000/api/resume/score", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ resumeText: stuffedResume, jobDescription: jd }),
+      })
+    );
+    expect(scoreRes.status).toBe(200);
+    const scoreJson = await scoreRes.json();
+    expect(scoreJson.keywordStuffingDetected).toBe(true);
+    expect(scoreJson.stuffedKeywordWarning).toBeTruthy();
 
     const panel = computeKeywordPanel(
       "Supervised 12-person warehouse crew and scheduled daily inbound dock shifts.",
