@@ -202,7 +202,11 @@ export default async function RootLayout({
   return (
     <html lang="en" data-design="pomegranate" suppressHydrationWarning>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DESIGN_INIT_SCRIPT }} />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: DESIGN_INIT_SCRIPT }}
+        />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${fredoka.variable} ${plusJakarta.variable} ${fraunces.variable} antialiased min-h-screen flex flex-col pb-20 md:pb-0`}

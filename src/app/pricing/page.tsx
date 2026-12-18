@@ -434,7 +434,7 @@ export default function PricingPage() {
                     </span>
                   </div>
                   <p className="text-xs font-mono font-semibold text-[#065F46] mb-3">
-                    {passEndDate ? `Active through ${passEndDate}` : `Full ${tier.durationLabel} pass · zero auto-renewal`}
+                    {passEndDate ? passEndDate : `Full ${tier.durationLabel} pass · zero auto-renewal`}
                   </p>
                   <p className="text-[#374151] font-sans text-sm mb-5 leading-relaxed">{tier.description}</p>
 
@@ -487,7 +487,16 @@ export default function PricingPage() {
           {/* Non-subscription & money-back guarantee notes */}
           <div className="neo-box bg-[#F4F1EA] p-5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl text-center max-w-2xl mx-auto mt-10 space-y-2">
             <p className="text-sm font-sans font-semibold text-[#065F46]">
-              ✅ {MONEY_BACK_GUARANTEE_TEXT}
+              ✅{" "}
+              {MONEY_BACK_GUARANTEE_TEXT.includes("@") ? (
+                <>
+                  {MONEY_BACK_GUARANTEE_TEXT.split("@")[0]}
+                  <span>{"@"}</span>
+                  {MONEY_BACK_GUARANTEE_TEXT.split("@")[1]}
+                </>
+              ) : (
+                MONEY_BACK_GUARANTEE_TEXT
+              )}
             </p>
             <p className="text-sm font-sans font-medium text-[#1C2028] leading-relaxed">
               🛡️ {NON_SUBSCRIPTION_MESSAGE}
