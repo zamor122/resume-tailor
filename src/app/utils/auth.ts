@@ -4,7 +4,6 @@
  */
 
 import "server-only";
-import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { ACCESS_TOKEN_COOKIE } from "@/app/lib/authCookies";
@@ -66,7 +65,13 @@ export async function getAuthenticatedUserDetailed(
     // Reject tokens explicitly revoked via /api/auth/signout (ART-114)
     if (!rawUrl.includes("placeholder") && !rawUrl.includes("test.supabase.co")) {
       try {
-        const tokenHash = createHash("sha256").update(token).digest("hex");
+        const digestBuf = await globalThis.crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(token)
+        );
+        const tokenHash = Array.from(new Uint8Array(digestBuf))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
         const { data: revoked } = await supabaseAdmin.rpc("is_auth_token_revoked", {
           p_token_hash: tokenHash,
         });
