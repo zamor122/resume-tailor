@@ -345,6 +345,7 @@ export const AI_TOOL_REGISTRY: AiToolEntry[] = [
     ],
     isIndustryStandard: true,
     comfortTier: "automator",
+    toolTier: "consumer",
     complianceBadges: ["SOC2 Type II", "No-Code Automation"],
     introducedYear: 2023,
     shortDescription:
@@ -1078,10 +1079,17 @@ export function getRecommendedToolsForResume(params: {
   const mentionedTools = extractMentionedToolsFromResume(resumeText);
   const mentionedIds = new Set(mentionedTools.map((m) => m.id));
 
-  // Primary pool: tools in the detected industry
-  const primaryPool = AI_TOOL_REGISTRY.filter((t) => t.category === industry);
+  // Primary pool: tools in the detected industry (plus domain-matched retail/store tools when relevant, ART-019)
+  const isRetailContext = /\b(retail|store manager|assistant manager|merchandising|cashier|floor associate|home goods|pos)\b/i.test(
+    lowerResume
+  );
+  const primaryPool = AI_TOOL_REGISTRY.filter(
+    (t) =>
+      t.category === industry ||
+      (isRetailContext && (t.id === "shopify-magic-retail" || t.id === "square-pos-insights"))
+  );
 
-  // Consumer tools or universal helpers only as fallback when primary pool < 4
+  // Consumer tools or universal helpers always available ahead of heavyweight enterprise suites at Everyday tier (ART-015 / ART-019)
   const secondaryPool =
     industry === "general_business"
       ? []
@@ -1089,21 +1097,22 @@ export function getRecommendedToolsForResume(params: {
           (t) =>
             t.category === "general_business" &&
             (mentionedIds.has(t.id) ||
+              t.toolTier === "consumer" ||
               t.id === "chatgpt" ||
               t.id === "claude-consumer" ||
               t.id === "gemini-consumer")
         );
 
+  const isExecutiveAdmin =
+    /\b(executive assistant|executive administrative|c-suite|board meeting|chief of staff)\b/i.test(
+      lowerResume
+    );
+
   const scoreTool = (tool: AiToolEntry, isPrimary: boolean): number => {
-    let score = isPrimary ? 100 : 25;
-    if (mentionedIds.has(tool.id)) score += 150;
-    if (tool.isIndustryStandard) score += 20;
+    let score = isPrimary ? 100 : 55;
+    if (mentionedIds.has(tool.id)) score += 180;
     const effectiveTier: ToolTier =
       tool.toolTier || (tool.comfortTier === "automator" ? "enterprise" : "consumer");
-    if (comfortLevel === "everyday" && effectiveTier === "enterprise" && !tool.isIndustryStandard) {
-      score -= 35;
-    }
-    if (tool.comfortTier === comfortLevel) score += 12;
 
     let subRoleHits = 0;
     for (const sr of tool.subRoles) {
@@ -1111,7 +1120,21 @@ export function getRecommendedToolsForResume(params: {
         subRoleHits += 1;
       }
     }
-    score += Math.min(subRoleHits, 3) * 20;
+
+    if (comfortLevel === "everyday") {
+      // ART-015 / ART-019: Everyday mode prioritizes consumer/accessible tools and avoids leading with enterprise platforms
+      if (effectiveTier === "enterprise" && !mentionedIds.has(tool.id)) {
+        score -= isExecutiveAdmin && subRoleHits > 0 ? 15 : 95;
+      } else if (effectiveTier === "consumer") {
+        score += 40;
+      }
+      if (tool.isIndustryStandard && effectiveTier !== "enterprise") score += 20;
+    } else {
+      if (tool.isIndustryStandard) score += 25;
+      if (tool.comfortTier === comfortLevel) score += 15;
+    }
+
+    score += Math.min(subRoleHits, 3) * 32;
     return score;
   };
 

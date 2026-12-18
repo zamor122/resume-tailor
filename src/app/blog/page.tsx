@@ -3,18 +3,25 @@ import Link from "next/link";
 import { getAllPosts } from "@/app/utils/blog";
 import BlogCtaBanner from "@/app/components/BlogCtaBanner";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata = {
-  title: "Career & ATS Optimization Field Manual - AI Resume Tailor",
+  title: "Resume & ATS Optimization Manual",
   description:
     "Tactical guides on resume tailoring, ATS parsing algorithms, and Google X-Y-Z formula rewriting. Learn how to beat recruiter filters.",
   alternates: {
     canonical: "https://airesumetailor.com/blog",
   },
+  openGraph: {
+    title: "Resume & ATS Optimization Manual",
+    description:
+      "Tactical guides on resume tailoring, ATS parsing algorithms, and Google X-Y-Z formula rewriting.",
+    url: "https://airesumetailor.com/blog",
+    images: ["https://airesumetailor.com/opengraph-image"],
+  },
 };
 
-const POSTS_PER_PAGE = 24;
+const POSTS_PER_PAGE = 16;
 
 export default async function BlogIndexPage() {
   const allPosts = await getAllPosts();

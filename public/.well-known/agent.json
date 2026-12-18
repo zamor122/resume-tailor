@@ -19,11 +19,13 @@
     "model": "one_time_pass",
     "subscription": false,
     "autoRenews": false,
-    "freeTier": "Free ATS match audits, missing keyword gap analysis, and 2 unlocked Futureproof AI bullet upgrades (no credit card required).",
+    "freeTier": "2 free ATS audits with sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required).",
     "tiers": [
-      { "id": "2D", "name": "Sprint Pass", "priceUsd": 9.0, "durationDays": 2 },
-      { "id": "7D", "name": "Pro Week", "priceUsd": 19.0, "durationDays": 7 },
-      { "id": "30D", "name": "Job Search Month", "priceUsd": 29.0, "durationDays": 30 }
+      { "id": "2D", "name": "48-Hour Sprint Pass", "priceUsd": 9.0, "durationDays": 2 },
+      { "id": "14D", "name": "2-Week Active Search", "priceUsd": 19.0, "durationDays": 14 },
+      { "id": "30D", "name": "1-Month Intensive", "priceUsd": 29.0, "durationDays": 30 },
+      { "id": "90D", "name": "Quarter Long Search", "priceUsd": 49.0, "durationDays": 90 },
+      { "id": "BUNDLE", "name": "Career Bundle", "priceUsd": 79.0, "durationDays": 30 }
     ]
   },
   "skills": [

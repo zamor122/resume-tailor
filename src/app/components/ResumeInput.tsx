@@ -106,9 +106,10 @@ const ResumeInput: React.FC<ResumeInputProps> = ({
         onInput={(e) => {
           const el = e.currentTarget;
           el.style.height = "auto";
-          el.style.height = `${Math.min(520, Math.max(220, el.scrollHeight))}px`;
+          const maxPx = typeof window !== "undefined" ? Math.round(window.innerHeight * 0.6) : 520;
+          el.style.height = `${Math.min(maxPx, Math.max(220, el.scrollHeight))}px`;
         }}
-        className={`form-textarea ${fontSizeClass} flex-1 min-h-[220px] md:min-h-[260px]`}
+        className={`form-textarea ${fontSizeClass} flex-1 min-h-[220px] md:min-h-[260px] max-h-[60vh] overscroll-contain touch-pan-y`}
         aria-describedby="resume-help"
       />
     </div>

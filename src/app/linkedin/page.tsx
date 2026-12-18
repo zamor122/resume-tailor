@@ -171,6 +171,28 @@ export default function LinkedInReviewPage() {
             )}
           </div>
         )}
+        <section className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 sm:p-8 space-y-4 text-sm font-sans text-[#374151] leading-relaxed">
+          <h2 className="text-xl font-mono font-bold text-[#1C2028]">
+            How Recruiter Search Uses LinkedIn Headlines, About Summaries &amp; Skills
+          </h2>
+          <p>
+            Recruiters running LinkedIn Recruiter queries weight three fields far more heavily than minor endorsements: your 220-character <strong>Headline</strong>, your first 300 characters in the <strong>About</strong> section, and exact standardized titles paired with core domain tools inside <strong>Experience</strong>. When your resume is tailored for ATS software while your LinkedIn profile stays generic or out-of-date, inbound recruiter clicks and screening trust drop immediately.
+          </p>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Why Safe Paste-In Review Beats LinkedIn Scraping Extensions
+          </h3>
+          <p>
+            Browser extensions that scrape LinkedIn DOM trees or request your session cookies violate LinkedIn&apos;s User Agreement and risk temporary or permanent account restrictions. AI Resume Tailor never asks for credentials, never runs headless automation against your profile, and never scrapes external LinkedIn URLs—you simply paste the exact text fields you want reviewed and keep 100% control over what you publish.
+          </p>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Three Immediate Headline &amp; About Improvements You Can Apply Today
+          </h3>
+          <ul className="list-disc pl-5 space-y-1.5">
+            <li>Lead your Headline with your target job title followed by 2–3 concrete specializations separated cleanly by pipes rather than buzzwords like &ldquo;Ninja&rdquo; or &ldquo;Visionary.&rdquo;</li>
+            <li>Anchor your first two About sentences with real domain scope (years in field, core stack or compliance environment, and one measurable verified win).</li>
+            <li>Mirror exact canonical spellings between your tailored resume and LinkedIn profile (e.g., <code>PostgreSQL</code>, <code>HIPAA-conscious workflows</code>, <code>OSHA safety</code>) while removing stale pre-search noise.</li>
+          </ul>
+        </section>
       </div>
       <TierSelectionModal isOpen={showTierModal} onClose={() => setShowTierModal(false)} />
     </div>

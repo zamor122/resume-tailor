@@ -107,8 +107,15 @@ export async function verifyTurnstileToken(
 ): Promise<{ ok: boolean; error?: string }> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
   if (!secret) {
-    // Allow when Turnstile secret is not configured in local/CI environments
-    return { ok: true };
+    // Rule 4 (ART-035 / ART-026): fail closed when CAPTCHA config is missing in runtime/production.
+    // Vitest unit suites mock Turnstile / run offline without Cloudflare secrets.
+    if (process.env.VITEST === "true") {
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      error: "Bot protection verification is not configured on this server. Please contact support or complete verification setup.",
+    };
   }
 
   if (!captchaToken || !captchaToken.trim()) {

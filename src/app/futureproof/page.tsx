@@ -8,19 +8,20 @@ import {
 } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Futureproof — Add Real, Industry-Standard AI Experience to Your Resume",
+  title: "Futureproof — Frame Real AI Work Honestly",
   description:
-    "Haven't formally used AI at work? Futureproof matches real, industry-standard AI tools (like HIPAA-compliant clinical scribes or Claude Enterprise) to your exact job history—plus 30-second interview scripts.",
+    "Turn the real AI tools and workflows you have actually used into clear, honest resume language grounded in what you confirm—plus 30-second interview scripts.",
   alternates: {
     canonical: "https://airesumetailor.com/futureproof",
   },
   openGraph: {
-    title: "Futureproof — Add Real AI Experience to Your Resume",
+    title: "Futureproof — Frame Real AI Work Honestly",
     description:
-      "Match real, industry-standard AI tools to your work history and generate coherent, interview-ready resume upgrades in 30 seconds.",
+      "Turn confirmed AI experience into clear resume language without fabrication. Learning goals stay cleanly separate from prior work history.",
     url: "https://airesumetailor.com/futureproof",
     type: "website",
     siteName: "AI Resume Tailor",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 
@@ -48,8 +49,8 @@ const ROLE_HUBS = [
 
 const FUTUREPROOF_FAQS = [
   {
-    q: "How do I add AI experience to my resume if I haven't used AI at work?",
-    a: "Futureproof analyzes your existing job history and matches real, widely adopted AI tools for your exact profession (such as HIPAA-compliant ambient scribes for doctors or Claude Enterprise & Microsoft 365 Copilot for admins), weaving them naturally into your real duties alongside 30-second interview scripts.",
+    q: "How does Futureproof frame AI experience honestly without inventing anything?",
+    a: "We never invent experience; every claim is grounded in what you confirm. You select only the specific AI tools you have genuinely used (with timeline confirmation), and any tools you haven't tried yet are placed separately under Active Learning Goals rather than past work experience.",
   },
   {
     q: "Will Futureproof put 2025 AI tools on older pre-2023 jobs?",

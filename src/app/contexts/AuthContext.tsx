@@ -9,7 +9,6 @@ import {
   useState,
   ReactNode,
 } from "react";
-import { supabase } from "@/app/lib/supabase/client";
 import { getURL } from "@/app/utils/siteUrl";
 import { clearAllUserDraftStorage } from "@/app/utils/dataPersistence";
 
@@ -218,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithOAuth = async (provider: "google") => {
     const baseUrl = getURL().replace(/\/$/, "");
+    const { supabase } = await import("@/app/lib/supabase/client");
     await supabase.auth.signInWithOAuth({
       provider,
       options: {

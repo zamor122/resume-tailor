@@ -196,6 +196,10 @@ export async function POST(req: NextRequest) {
       jobTitle: resume.job_title ?? null,
       beforeScore: typeof ms?.before === "number" ? ms.before : null,
       matchScore: ms?.after ?? ms?.before ?? 0,
+      scoreIsProjected: !hasAccess,
+      scoreLabel: hasAccess
+        ? "Final tailored match score"
+        : "Projected match score if you unlock all changes",
       metrics: ms?.afterMetrics ?? undefined,
       keywordGap: ms?.keywordGap ?? undefined,
       suggestions: serialized.suggestions,

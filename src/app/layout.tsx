@@ -22,6 +22,7 @@ import UmamiVerifier from './components/UmamiVerifier';
 import UtmTracker from './components/UtmTracker';
 import AffiliateTracker from './components/AffiliateTracker';
 import Script from "next/script";
+import { headers } from "next/headers";
 import { RootStructuredData } from './components/StructuredData';
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from './config/pricing';
 
@@ -192,13 +193,16 @@ export const viewport: Viewport = {
   themeColor: "#FAF7F0",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const headerStore = await headers();
+  const nonce = headerStore.get("x-nonce") || undefined;
+
   return (
     <html lang="en" data-design="pomegranate" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: DESIGN_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DESIGN_INIT_SCRIPT }} />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${fredoka.variable} ${plusJakarta.variable} ${fraunces.variable} antialiased min-h-screen flex flex-col pb-20 md:pb-0`}
@@ -206,12 +210,14 @@ export default function RootLayout({
         <RootStructuredData />
         <Script 
           id="umami-analytics"
+          nonce={nonce}
           src="https://cloud.umami.is/script.js" 
           data-website-id="96fc4b45-d8c8-4941-8a4f-330723725623"
           strategy="afterInteractive"
         />
         <Script 
           async 
+          nonce={nonce}
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5839711747501766"
           crossOrigin="anonymous"
           strategy="lazyOnload"

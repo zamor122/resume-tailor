@@ -4,8 +4,34 @@ import { notFound } from "next/navigation";
 import { getAllPosts } from "@/app/utils/blog";
 import BlogCtaBanner from "@/app/components/BlogCtaBanner";
 
-export const dynamic = "force-dynamic";
-const POSTS_PER_PAGE = 24;
+import type { Metadata } from "next";
+
+export const revalidate = 300;
+const POSTS_PER_PAGE = 16;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ page: string }>;
+}): Promise<Metadata> {
+  const { page } = await params;
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const canonicalUrl =
+    pageNum === 1 ? "https://airesumetailor.com/blog" : `https://airesumetailor.com/blog/page/${pageNum}`;
+  const title = `Resume Engineering Manual — Page ${pageNum}`;
+  const description = `Browse ATS resume tailoring guides and keyword articles (Page ${pageNum}) in our Career & ATS Optimization Field Manual.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      images: ["https://airesumetailor.com/opengraph-image"],
+    },
+  };
+}
 
 export default async function BlogPaginatedPage({
   params,

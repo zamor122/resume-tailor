@@ -46,32 +46,32 @@ export default function Footer() {
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold text-[var(--design-ink-muted)]">
+          <div className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-xs font-semibold text-[var(--design-ink-muted)]">
             <Link
               href="/futureproof"
-              className="text-[var(--design-accent)] font-bold hover:underline transition-colors"
+              className="min-h-[44px] inline-flex items-center px-2.5 text-[var(--design-accent)] font-bold hover:underline transition-colors"
             >
               Futureproof AI
             </Link>
-            <Link href="/pricing" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/pricing" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Pricing
             </Link>
-            <Link href="/faq" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/faq" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               FAQ
             </Link>
-            <Link href="/blog" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/blog" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Blog
             </Link>
-            <Link href="/resume-optimizer" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/resume-optimizer" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Optimizer
             </Link>
-            <Link href="/alternatives/jobscan" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/alternatives/jobscan" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Alternatives
             </Link>
-            <Link href="/privacy" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/privacy" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Privacy
             </Link>
-            <Link href="/terms" className="hover:text-[var(--design-ink)] transition-colors">
+            <Link href="/terms" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Terms
             </Link>
           </div>

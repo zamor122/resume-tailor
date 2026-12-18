@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useGamification } from "@/app/contexts/GamificationContext";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from "@/app/config/pricing";
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -31,6 +33,69 @@ export default function AuthModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string>("");
+  const turnstileRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !TURNSTILE_SITE_KEY || mode === "forgot") return;
+    let cancelled = false;
+
+    const renderWidget = () => {
+      if (cancelled || !turnstileRef.current) return;
+      const ts = (window as unknown as {
+        turnstile?: {
+          render: (
+            el: HTMLElement,
+            opts: { sitekey: string; callback: (token: string) => void; "expired-callback": () => void }
+          ) => string;
+          remove?: (id: string) => void;
+        };
+      }).turnstile;
+      if (!ts) return;
+      if (turnstileWidgetIdRef.current && ts.remove) {
+        try {
+          ts.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // ignore
+        }
+      }
+      turnstileWidgetIdRef.current = ts.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: (token: string) => setCaptchaToken(token),
+        "expired-callback": () => setCaptchaToken(""),
+      });
+    };
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[src^="https://challenges.cloudflare.com/turnstile/"]'
+    );
+    if ((window as unknown as { turnstile?: unknown }).turnstile) {
+      renderWidget();
+    } else if (existingScript) {
+      existingScript.addEventListener("load", renderWidget, { once: true });
+    } else {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", renderWidget, { once: true });
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      cancelled = true;
+      const ts = (window as unknown as { turnstile?: { remove?: (id: string) => void } }).turnstile;
+      if (turnstileWidgetIdRef.current && ts?.remove) {
+        try {
+          ts.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // ignore
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [isOpen, mode]);
 
   useEffect(() => {
     if (user && isOpen) {
@@ -43,6 +108,7 @@ export default function AuthModal({
     playSfx("boop");
     setEmail("");
     setPassword("");
+    setCaptchaToken("");
     setError(null);
     setMessage(null);
     setMode(initialMode);
@@ -87,16 +153,29 @@ export default function AuthModal({
           setLoading(false);
           return;
         }
-        const { error, message: serverMsg } = await signUp(email, password);
+        if (TURNSTILE_SITE_KEY && !captchaToken) {
+          setError("Please complete the human verification challenge.");
+          playSfx("alert");
+          setLoading(false);
+          return;
+        }
+        const { error, message: serverMsg } = await signUp(email, password, captchaToken || undefined);
         if (error) {
           setError(error.message);
+          setCaptchaToken("");
           playSfx("alert");
         } else {
           setMessage(serverMsg || "Check your email to confirm your account and continue.");
           playSfx("success");
         }
       } else {
-        const { error } = await signIn(email, password);
+        if (TURNSTILE_SITE_KEY && !captchaToken) {
+          setError("Please complete the human verification challenge.");
+          playSfx("alert");
+          setLoading(false);
+          return;
+        }
+        const { error } = await signIn(email, password, captchaToken || undefined);
         if (error) {
           setError(error.message);
           playSfx("alert");
@@ -320,6 +399,10 @@ export default function AuthModal({
                     </p>
                   )}
                 </div>
+
+                {TURNSTILE_SITE_KEY && (
+                  <div ref={turnstileRef} className="min-h-[65px] flex items-center justify-center" />
+                )}
 
                 {error && (
                   <div className="p-2.5 rounded-lg bg-red-100 border-2 border-red-500 text-red-700 font-mono text-xs font-bold">

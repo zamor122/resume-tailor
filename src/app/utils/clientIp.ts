@@ -27,6 +27,9 @@ function normalizeSingleIp(raw: string | null): string | null {
 }
 
 export function extractIPAddress(req: HeaderCarrier): string {
+  if (!req || !req.headers || typeof req.headers.get !== "function") {
+    return "unknown";
+  }
   const cfSecretExpected = process.env.CLOUDFLARE_ORIGIN_SECRET?.trim();
   const cfSecretActual = req.headers.get("x-cf-origin-secret");
   const cloudflareTrusted = !cfSecretExpected || timingSafeEqualString(cfSecretActual, cfSecretExpected);
@@ -43,4 +46,46 @@ export function extractIPAddress(req: HeaderCarrier): string {
   if (realIP) return realIP;
 
   return "unknown";
+}
+
+/**
+ * Expand a canonical/compressed IPv6 address into 8 lowercase 4-hex-digit groups,
+ * returning its canonical /48 network prefix (`xxxx:yyyy:zzzz::/48`).
+ * Prevents connection-level IPv6 host rotation within the same /48 egress allocation
+ * from bypassing distributed rate limits or anonymous free-tier caps (ART-034 / ART-062).
+ */
+export function normalizeIpForQuota(ip: string): string {
+  if (!ip || ip === "unknown") return "unknown";
+  const clean = ip.trim().toLowerCase();
+  if (!clean.includes(":")) {
+    return clean; // IPv4 exact address
+  }
+
+  // Handle IPv4-mapped IPv6 (e.g., ::ffff:192.0.2.1)
+  if (clean.startsWith("::ffff:") && clean.slice(7).includes(".")) {
+    return clean.slice(7);
+  }
+
+  // Expand compressed IPv6 "::" to 8 hextets
+  const parts = clean.split("::");
+  if (parts.length > 2) return clean;
+  const left = parts[0] ? parts[0].split(":").filter(Boolean) : [];
+  const right = parts.length === 2 && parts[1] ? parts[1].split(":").filter(Boolean) : [];
+  const missing = 8 - (left.length + right.length);
+  if (parts.length === 2 && missing < 0) return clean;
+  const expanded =
+    parts.length === 2
+      ? [...left, ...Array(missing).fill("0"), ...right]
+      : left;
+  if (expanded.length < 3) return clean;
+
+  const prefix = expanded
+    .slice(0, 3)
+    .map((h) => h.padStart(4, "0"))
+    .join(":");
+  return `${prefix}::/48`;
+}
+
+export function extractRateLimitActorIp(req: HeaderCarrier): string {
+  return normalizeIpForQuota(extractIPAddress(req));
 }

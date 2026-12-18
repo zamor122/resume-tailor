@@ -41,6 +41,7 @@ export function saveResumeData(data: Partial<StoredData>): void {
           jobDescription: updated.jobDescription,
           timestamp: now,
           expiresAt: updated.expiresAt,
+          ownerUserId: updated.ownerUserId ?? null,
         })
       );
     }
@@ -89,13 +90,29 @@ export function loadResumeData(currentUserId?: string | null): StoredData | null
   }
 }
 
-export function loadSharedResumeDraft(): { resumeText: string; jobDescription?: string; timestamp: number } | null {
+export function loadSharedResumeDraft(
+  currentUserId?: string | null
+): { resumeText: string; jobDescription?: string; timestamp: number; ownerUserId?: string | null } | null {
   try {
     const raw = localStorage.getItem(SHARED_DRAFT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { resumeText?: string; jobDescription?: string; timestamp?: number; expiresAt?: number };
+    const parsed = JSON.parse(raw) as {
+      resumeText?: string;
+      jobDescription?: string;
+      timestamp?: number;
+      expiresAt?: number;
+      ownerUserId?: string | null;
+    };
     if (!parsed?.resumeText || typeof parsed.resumeText !== "string") return null;
     if (typeof parsed.expiresAt === "number" && parsed.expiresAt < Date.now()) {
+      localStorage.removeItem(SHARED_DRAFT_KEY);
+      return null;
+    }
+    if (
+      currentUserId &&
+      parsed.ownerUserId &&
+      parsed.ownerUserId !== currentUserId
+    ) {
       localStorage.removeItem(SHARED_DRAFT_KEY);
       return null;
     }
@@ -103,13 +120,18 @@ export function loadSharedResumeDraft(): { resumeText: string; jobDescription?: 
       resumeText: parsed.resumeText,
       jobDescription: parsed.jobDescription,
       timestamp: parsed.timestamp ?? Date.now(),
+      ownerUserId: parsed.ownerUserId ?? null,
     };
   } catch {
     return null;
   }
 }
 
-export function saveSharedResumeDraft(resumeText: string, jobDescription?: string): void {
+export function saveSharedResumeDraft(
+  resumeText: string,
+  jobDescription?: string,
+  ownerUserId?: string | null
+): void {
   try {
     if (!resumeText.trim()) return;
     const now = Date.now();
@@ -120,6 +142,7 @@ export function saveSharedResumeDraft(resumeText: string, jobDescription?: strin
         jobDescription,
         timestamp: now,
         expiresAt: now + DRAFT_TTL_MS,
+        ownerUserId: ownerUserId ?? null,
       })
     );
   } catch {
@@ -127,12 +150,21 @@ export function saveSharedResumeDraft(resumeText: string, jobDescription?: strin
   }
 }
 
+export function clearSharedResumeDraft(): void {
+  try {
+    localStorage.removeItem(SHARED_DRAFT_KEY);
+  } catch {
+    // Non-fatal
+  }
+}
+
 /**
- * Clear resume draft data from localStorage
+ * Clear resume draft data from localStorage (purges both main and shared drafts — ART-098)
  */
 export function clearResumeData(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(SHARED_DRAFT_KEY);
   } catch (error) {
     console.error("Error clearing resume data:", error);
   }

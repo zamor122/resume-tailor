@@ -82,11 +82,11 @@
     --design-surface-tint: #F6F1E4;
     --design-ink: #3A0C22;
     --design-ink-muted: #6B3F52;
-    --design-accent: #EA375D;
-    --design-accent-hover: #C9224A;
+    --design-accent: #C8224A;
+    --design-accent-hover: #A91B3D;
     --design-accent-ink: #FFFFFF;
     --design-accent-alt: #F7B93E;
-    --design-success: #128C66;
+    --design-success: #0D7A58;
     --design-success-tint: #E6F7EF;
     --design-border: #3A0C22;
     --design-border-soft: rgba(58, 12, 34, 0.16);
@@ -855,10 +855,17 @@
     border: var(--design-border-width) solid var(--design-border-soft);
   }
 
+  /* Keep focused controls & anchor targets clear of mobile bottom nav and sticky header (ART-010) */
+  input, textarea, select, button, a, [id] {
+    scroll-margin-bottom: 6.5rem;
+    scroll-margin-top: 4.5rem;
+  }
+
   .form-textarea:focus {
-    outline: none;
+    outline: 2px solid var(--design-ink);
+    outline-offset: 2px;
     border-color: var(--design-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--design-accent) 18%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--design-accent) 22%, transparent);
   }
 
   .form-textarea::placeholder {

@@ -8,13 +8,22 @@ import { TIME_BASED_TIERS, FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from "@/app/con
 const ENTRY_PRICE = Math.min(...TIME_BASED_TIERS.map((t) => t.price)).toFixed(2);
 
 export const metadata: Metadata = {
-  title: "All-Access Passes — Simple, Transparent One-Time Pricing",
+  title: "One-Time All-Access Passes ($9–$79)",
   description:
     FREE_RESUME_LIMIT > 0
       ? `Your first ${FREE_RESUME_LIMIT} AI resume tailor is free. One-time All-Access Passes from $${ENTRY_PRICE} unlock every service we offer (Tailor + Futureproof AI) with zero subscriptions.`
       : `Get ${FREE_AUDIT_LIMIT} free ATS audits & previews. Unlock every service we offer (Tailor + Futureproof AI + exports) with an All-Access Pass from $${ENTRY_PRICE}. One-time payment, no subscription.`,
   alternates: {
     canonical: "https://airesumetailor.com/pricing",
+  },
+  openGraph: {
+    title: "One-Time All-Access Passes ($9–$79) — No Subscriptions",
+    description:
+      `Transparent one-time passes starting at $${ENTRY_PRICE} (48h Sprint, 14-Day, 30-Day, and 90-Day Hiring Season Pass). Never auto-renews.`,
+    url: "https://airesumetailor.com/pricing",
+    type: "website",
+    siteName: "AI Resume Tailor",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

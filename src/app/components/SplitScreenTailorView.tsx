@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { fetchResumeById } from "@/app/lib/swr-fetchers";
 import { useJobTitle } from "@/app/hooks/useJobTitle";
-import ParallaxBackground from "./ParallaxBackground";
 import ParallaxContainer from "./ParallaxContainer";
 import ResumeInput from "./ResumeInput";
 import JobDescriptionInput from "./JobDescriptionInput";
@@ -18,8 +17,9 @@ import { classifyTailorError, type LimitAction } from "@/app/utils/tailorLimitEr
 import { containsLockedPlaceholder, selectSafePrefillResume } from "@/app/utils/gatingSanitizer";
 import type { ProgressActivityEntry } from "./ProgressStepper";
 import FileDropZone from "./FileDropZone";
-import HomepageSEOSection from "./HomepageSEOSection";
-import TailoringControlsPanel from "./TailoringControlsPanel";
+
+const ParallaxBackground = dynamic(() => import("./ParallaxBackground"), { ssr: false });
+const TailoringControlsPanel = dynamic(() => import("./TailoringControlsPanel"), { ssr: false });
 
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 const TierSelectionModal = dynamic(() => import("./TierSelectionModal"), { ssr: false });
@@ -40,8 +40,15 @@ import {
   normalizeElicitationKey,
 } from "@/app/utils/elicitation";
 import { analytics } from "@/app/services/analytics";
-import { saveResumeData, loadResumeData, clearResumeData, loadSharedResumeDraft, saveSharedResumeDraft } from "@/app/utils/dataPersistence";
-import { parseResume, validateParsedResume } from "@/app/utils/resumeParser";
+import {
+  saveResumeData,
+  loadResumeData,
+  clearResumeData,
+  clearSharedResumeDraft,
+  loadSharedResumeDraft,
+  saveSharedResumeDraft,
+} from "@/app/utils/dataPersistence";
+import { parseResume, validateParsedResume, type ParsedResume } from "@/app/utils/resumeParser";
 import { TAILORING_PRESET_LABELS } from "@/app/prompts/tailoringPresets";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
 import LaunchOfferBanner from "@/app/components/LaunchOfferBanner";
@@ -313,7 +320,14 @@ export default function SplitScreenTailorView() {
   const [preferences, setPreferences] = useState<TailoringPreferences>(DEFAULT_PREFERENCES);
   const [outputLanguage, setOutputLanguage] = useState<"auto" | "en" | "es">("auto");
   const [elicitationFallbackReason, setElicitationFallbackReason] = useState<string | null>(null);
-  const [draftRestoredBanner, setDraftRestoredBanner] = useState<boolean>(false);
+  const [draftRestoredBanner, setDraftRestoredBanner] = useState<string | null>(null);
+  const [sharedDraftPrompt, setSharedDraftPrompt] = useState<{
+    resumeText: string;
+    jobDescription?: string;
+    timestamp: number;
+  } | null>(null);
+  const [parsedPreview, setParsedPreview] = useState<ParsedResume | null>(null);
+  const [parseConfirmed, setParseConfirmed] = useState<boolean>(false);
   const [parseValidationWarnings, setParseValidationWarnings] = useState<string[]>([]);
   const [lastAuditConfirmed, setLastAuditConfirmed] = useState(false);
   const [agentMessage, setAgentMessage] = useState<string>("");
@@ -436,7 +450,15 @@ export default function SplitScreenTailorView() {
     if (stored) {
       if (stored.resumeText && !containsLockedPlaceholder(stored.resumeText)) {
         setResume(stored.resumeText);
-        setDraftRestoredBanner(true);
+        const tsLabel = stored.timestamp
+          ? new Date(stored.timestamp).toLocaleString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : "earlier";
+        setDraftRestoredBanner(tsLabel);
       }
       setJobDescription(stored.jobDescription || "");
       if (stored.results) {
@@ -449,31 +471,31 @@ export default function SplitScreenTailorView() {
         }
       }
     } else {
-      const shared = loadSharedResumeDraft();
+      const shared = loadSharedResumeDraft(user?.id ?? null);
       if (shared?.resumeText && !containsLockedPlaceholder(shared.resumeText)) {
-        setResume(shared.resumeText);
-        if (shared.jobDescription) setJobDescription(shared.jobDescription);
-        setDraftRestoredBanner(true);
+        // Explicit user consent prompt (ART-084 / ART-098) — never silent auto-fill
+        setSharedDraftPrompt(shared);
       }
     }
   }, [router, user?.id]);
 
   useEffect(() => {
-    if (resume.trim().length >= 50) {
-      saveSharedResumeDraft(resume, jobDescription);
-    }
     if (resume.trim().length >= 120) {
       try {
         const parsed = parseResume(resume);
+        setParsedPreview(parsed);
         const validation = validateParsedResume(resume, parsed);
         setParseValidationWarnings(validation.flaggedFields.map((f) => f.message));
       } catch {
+        setParsedPreview(null);
         setParseValidationWarnings([]);
       }
     } else {
+      setParsedPreview(null);
+      setParseConfirmed(false);
       setParseValidationWarnings([]);
     }
-  }, [resume, jobDescription]);
+  }, [resume]);
 
   useEffect(() => {
     if (results && !loading && !user) {
@@ -888,10 +910,10 @@ export default function SplitScreenTailorView() {
                     className={`min-h-[44px] px-5 py-3 rounded-full text-sm font-bold inline-flex items-center transition-colors border ${
                       isPom
                         ? "bg-[#F6F1E4] hover:bg-[#FFFDF5] text-[#3A0C22] border-[1.75px] border-[#3A0C22]"
-                        : "bg-[#FAEAE4] hover:bg-[#f6ddd4] text-[#B94726] border-[#D65A38]/25"
+                        : "bg-[#FAEAE4] hover:bg-[#f6ddd4] text-[#9A3412] border-[#D65A38]/25"
                     }`}
                   >
-                    Add AI Skills
+                    Frame Real AI Work
                   </Link>
                 </div>
 
@@ -1048,7 +1070,14 @@ export default function SplitScreenTailorView() {
               label="Your Resume"
               placeholder="Paste your current resume bullet points, experience, and skills here..."
               value={resume}
-              onChange={(e) => setResume(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setResume(next);
+                setParseConfirmed(false);
+                if (next.trim().length >= 50) {
+                  saveSharedResumeDraft(next, jobDescription, user?.id ?? null);
+                }
+              }}
               fileDropComponent={
                 <FileDropZone
                   key={fileDropKey}
@@ -1097,10 +1126,46 @@ export default function SplitScreenTailorView() {
             </div>
           )}
 
+          {sharedDraftPrompt && !resume.trim() && (
+            <div className="p-3 rounded-lg bg-[#FFF4EF] border-2 border-[#1C2028] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <div className="space-y-0.5 max-w-xl">
+                <p className="font-bold text-[#1C2028]">Use the resume you entered in Futureproof?</p>
+                <p className="text-[#4B5563] line-clamp-1 font-sans">
+                  {sharedDraftPrompt.resumeText.slice(0, 120)}...
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResume(sharedDraftPrompt.resumeText);
+                    if (sharedDraftPrompt.jobDescription) {
+                      setJobDescription(sharedDraftPrompt.jobDescription);
+                    }
+                    setSharedDraftPrompt(null);
+                  }}
+                  className="px-3 py-2 min-h-[44px] rounded-lg bg-[#1C2028] text-white font-bold"
+                >
+                  Use Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSharedResumeDraft();
+                    setSharedDraftPrompt(null);
+                  }}
+                  className="px-3 py-2 min-h-[44px] underline font-bold text-[#991B1B]"
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          )}
+
           {draftRestoredBanner && (
             <div className="p-3 rounded-lg bg-white border border-[#1C2028] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
               <span className="text-[#1C2028]">
-                ✓ Recovered your saved browser draft (auto-expires after 7 days; never auto-saved to an account).
+                ✓ Restored your saved browser draft from {draftRestoredBanner} (auto-expires after 7 days; never auto-saved to an account).
               </span>
               <button
                 type="button"
@@ -1109,12 +1174,53 @@ export default function SplitScreenTailorView() {
                   setResume("");
                   setJobDescription("");
                   setResults(null);
-                  setDraftRestoredBanner(false);
+                  setDraftRestoredBanner(null);
                 }}
-                className="underline font-bold text-[#B91C1C]"
+                className="px-3 py-2 min-h-[44px] underline font-bold text-[#991B1B]"
               >
                 Discard Draft
               </button>
+            </div>
+          )}
+
+          {parsedPreview && (
+            <div className="p-3 rounded-xl bg-white border border-[#1C2028]/30 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono font-bold uppercase text-[11px] text-[#1C2028]">
+                  Parsed Resume Snapshot (Confirm Details)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setParseConfirmed((prev) => !prev)}
+                  className={`px-3 py-1.5 min-h-[44px] rounded-lg border font-mono text-xs font-bold transition-colors ${
+                    parseConfirmed
+                      ? "bg-[#065F46] text-white border-[#065F46]"
+                      : "bg-[#FAF7F0] text-[#1C2028] border-[#1C2028]"
+                  }`}
+                >
+                  {parseConfirmed ? "✓ Details Confirmed" : "Confirm Extracted Fields"}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-sans text-[#374151]">
+                <div>
+                  <span className="font-mono font-bold text-[#1C2028]">Name/Contact:</span>{" "}
+                  {parsedPreview.contactInfo.name || "Not detected"} ·{" "}
+                  {parsedPreview.contactInfo.phone || parsedPreview.contactInfo.email || "No phone/email"}
+                </div>
+                <div>
+                  <span className="font-mono font-bold text-[#1C2028]">Experience:</span>{" "}
+                  {parsedPreview.experience.length} role{parsedPreview.experience.length === 1 ? "" : "s"}
+                  {parsedPreview.experience[0]?.dates ? ` (${parsedPreview.experience[0].dates})` : ""}
+                </div>
+                <div>
+                  <span className="font-mono font-bold text-[#1C2028]">Sections:</span>{" "}
+                  {parsedPreview.sections.length > 0 ? parsedPreview.sections.join(", ") : "Standard blocks"}
+                </div>
+                <div>
+                  <span className="font-mono font-bold text-[#1C2028]">Skills Parsed:</span>{" "}
+                  {parsedPreview.skills.technical.length + parsedPreview.skills.soft.length} items
+                </div>
+              </div>
             </div>
           )}
 
@@ -1363,9 +1469,6 @@ export default function SplitScreenTailorView() {
             </p>
           </div>
         )}
-
-        {/* Below-the-fold SEO content */}
-        <HomepageSEOSection />
 
       </ParallaxContainer>
 

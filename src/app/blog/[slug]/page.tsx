@@ -9,7 +9,7 @@ import BlogCtaBanner from "@/app/components/BlogCtaBanner";
 import ArticleReadTracker from "@/app/components/ArticleReadTracker";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 const SITE_URL = "https://airesumetailor.com";
 
@@ -224,7 +224,7 @@ export default async function BlogPostPage({ params }: PageProps) {
               href="/futureproof"
               className="px-2.5 py-1 bg-[#FFF4EF] border border-[#FF5722] rounded font-bold text-[#1C2028] hover:bg-[#FF5722] hover:text-white transition-colors"
             >
-              Futureproof: Add AI Skills
+              Futureproof: Frame Real AI Work
             </Link>
             <Link
               href="/resume-optimizer"

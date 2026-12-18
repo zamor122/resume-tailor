@@ -13,7 +13,12 @@ export interface SourceFactSet {
     hasMentorOnly: boolean;
     hasDirectPeopleManagement: boolean;
     hasClinicalTitration: boolean;
+    hasHeparin: boolean;
+    hasInsulinDrip: boolean;
     hasPcuExplicit: boolean;
+    hasChurn: boolean;
+    hasTimeToValue: boolean;
+    hasPipelineTerm: boolean;
   };
 }
 
@@ -24,6 +29,7 @@ export interface GroundingViolation {
     | "TITLE_UPGRADE"
     | "MENTOR_TO_MANAGER"
     | "INVENTED_CLINICAL_SKILL"
+    | "UNGROUNDED_DOMAIN_JARGON"
     | "UNGROUNDED_METRIC";
   message: string;
 }
@@ -85,8 +91,13 @@ export function extractSourceFactSet(
       hasPermanentManager,
       hasMentorOnly: hasMentor && !hasDirectPeopleManagement && !hasPermanentManager,
       hasDirectPeopleManagement,
-      hasClinicalTitration: /\b(?:titrat(?:e|ed|ing)|vasopressor|insulin drip)\b/i.test(lowerSource),
-      hasPcuExplicit: /\b(?:pcu|progressive care unit|step-?down unit)\b/i.test(lowerSource),
+      hasClinicalTitration: /\b(?:titrat(?:e|ed|ing|ion)|vasopressor|drip\s+titration)\b/i.test(lowerSource),
+      hasHeparin: /\bheparin\b/i.test(lowerSource),
+      hasInsulinDrip: /\binsulin(?:\s+drip)?\b/i.test(lowerSource),
+      hasPcuExplicit: /\b(?:pcu|progressive care unit|step-?down(?:\s+unit|\s+nursing|\s+patients)?)\b/i.test(lowerSource),
+      hasChurn: /\bchurn\b/i.test(lowerSource),
+      hasTimeToValue: /\btime[-\s]?to[-\s]?value\b/i.test(lowerSource),
+      hasPipelineTerm: /\bpipeline\b/i.test(lowerSource),
     },
   };
 }
@@ -164,20 +175,58 @@ export function validateGeneratedBullet(
     });
   }
 
-  // 4. Healthcare/clinical specificity guards
+  // 4. Healthcare/clinical specificity guards (ART-040)
   if (
     !factSet.complianceQualifiers.hasClinicalTitration &&
-    /\b(?:titrat(?:e|ed|ing)\s+iv|iv\s+titration|vasopressor\s+titration)\b/i.test(text)
+    /\b(?:titrat(?:e|ed|ing|ion)|vasopressor)\b/i.test(text)
   ) {
     violations.push({
       code: "INVENTED_CLINICAL_SKILL",
-      message: "Introduced clinical IV titration not present in source resume.",
+      message: "Introduced clinical drip/medication titration not present in source resume.",
     });
   }
-  if (!factSet.complianceQualifiers.hasPcuExplicit && /\b(?:pcu|progressive care unit)\b/i.test(text)) {
+  if (!factSet.complianceQualifiers.hasHeparin && /\bheparin\b/i.test(text)) {
     violations.push({
       code: "INVENTED_CLINICAL_SKILL",
-      message: "Relabeled nursing unit to PCU without source basis.",
+      message: "Introduced heparin administration without source basis.",
+    });
+  }
+  if (!factSet.complianceQualifiers.hasInsulinDrip && /\binsulin\s+drip\b/i.test(text)) {
+    violations.push({
+      code: "INVENTED_CLINICAL_SKILL",
+      message: "Introduced insulin drip without source basis.",
+    });
+  }
+  if (
+    !factSet.complianceQualifiers.hasPcuExplicit &&
+    /\b(?:pcu|progressive care unit|step-?down)\b/i.test(text)
+  ) {
+    violations.push({
+      code: "INVENTED_CLINICAL_SKILL",
+      message: "Relabeled nursing unit to step-down/PCU without source basis.",
+    });
+  }
+
+  // 4b. Ungrounded SaaS / domain jargon stretch guards (ART-006)
+  if (!factSet.complianceQualifiers.hasChurn && /\bchurn\b/i.test(text)) {
+    violations.push({
+      code: "UNGROUNDED_DOMAIN_JARGON",
+      message: "Introduced 'churn' metric/claim not present in source resume or calibration.",
+    });
+  }
+  if (!factSet.complianceQualifiers.hasTimeToValue && /\btime[-\s]?to[-\s]?value\b/i.test(text)) {
+    violations.push({
+      code: "UNGROUNDED_DOMAIN_JARGON",
+      message: "Introduced 'time-to-value' claim not present in source resume or calibration.",
+    });
+  }
+  if (
+    !factSet.complianceQualifiers.hasPipelineTerm &&
+    /\bpipeline\s+(?:continuity|readiness|velocity|management)\b/i.test(text)
+  ) {
+    violations.push({
+      code: "UNGROUNDED_DOMAIN_JARGON",
+      message: "Introduced 'pipeline' claim not present in source resume or calibration.",
     });
   }
 
@@ -272,9 +321,95 @@ export interface EvidenceGatedKeyword {
   rationale: string;
 }
 
+const KEYWORD_SYNONYM_GROUPS: Record<string, string[]> = {
+  "node.js": ["nodejs", "node js", "node"],
+  "react.js": ["reactjs", "react js", "react"],
+  "next.js": ["nextjs", "next js", "next"],
+  "typescript": ["ts"],
+  "javascript": ["js", "ecmascript"],
+  "postgresql": ["postgres", "psql"],
+  "ci/cd": ["cicd", "ci cd", "continuous integration"],
+  "kubernetes": ["k8s"],
+  "amazon web services": ["aws"],
+  "google cloud": ["gcp"],
+  "customer service": ["client service", "customer support", "client support"],
+  "project management": ["program management", "project coordination"],
+  "data analysis": ["data analytics", "analytics"],
+  "patient care": ["bedside care", "direct patient care"],
+  "inventory management": ["inventory control", "stock management"],
+  "team leadership": ["leadership", "team lead", "lead"],
+  "reliability": ["reliable"],
+};
+
+function matchesKeywordInText(kw: string, text: string): boolean {
+  const normKw = kw.toLowerCase().replace(/[^\w.+/#-\s]/g, " ").replace(/\s+/g, " ").trim();
+  const normTxt = text.toLowerCase().replace(/[^\w.+/#-\s]/g, " ").replace(/\s+/g, " ");
+  if (!normKw) return false;
+  const variants = new Set<string>([normKw, normKw.replace(/\./g, ""), normKw.replace(/-/g, " ")]);
+  for (const [canon, aliases] of Object.entries(KEYWORD_SYNONYM_GROUPS)) {
+    if (normKw === canon || aliases.includes(normKw)) {
+      variants.add(canon);
+      aliases.forEach((a) => variants.add(a));
+    }
+  }
+  for (const v of variants) {
+    const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(?:^|[^\\w])${escaped}(?:s|es|ed|ing)?(?=$|[^\\w])`, "i").test(normTxt)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Ground JD keywords strictly in verbatim spans of the source resume or calibration answers (ART-006).
- * Ungrounded keywords go into `optionalIfTrue` (default-OFF for user opt-in), never auto-inserted.
+ * Full-document honesty guard (ART-006 / ART-040): ensures NO bullet line inside
+ * assembled tailored resume text carries an ungrounded clinical/compliance/domain violation.
+ */
+export function enforceFullResumeHonestyGuard(params: {
+  rawSourceResume: string;
+  tailoredResume: string;
+  calibrationAnswers?: Array<{ question: string; answer: string }>;
+}): { resumeText: string; revertedLines: number } {
+  const factSet = extractSourceFactSet(params.rawSourceResume, params.calibrationAnswers);
+  const origLines = (params.rawSourceResume || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 12);
+
+  let revertedLines = 0;
+  const fixedLines = (params.tailoredResume || "").split("\n").map((line) => {
+    const trimmed = line.trim();
+    if (trimmed.length < 15 || /^#+/.test(trimmed)) return line;
+    const violations = validateGeneratedBullet(trimmed, factSet);
+    if (violations.length === 0) return line;
+
+    // Revert violating bullet/sentence cleanly to the best matching source line (or drop ungrounded claim)
+    const stripped = trimmed.replace(/^[-•*]\s*/, "").toLowerCase();
+    const words = stripped.split(/\s+/).filter((w) => w.length >= 4);
+    let bestOrig = "";
+    let bestOverlap = 0;
+    for (const orig of origLines) {
+      const oClean = orig.replace(/^[-•*]\s*/, "").toLowerCase();
+      const hits = words.filter((w) => oClean.includes(w)).length;
+      if (hits > bestOverlap && validateGeneratedBullet(orig, factSet).length === 0) {
+        bestOverlap = hits;
+        bestOrig = orig.replace(/^[-•*]\s*/, "");
+      }
+    }
+    revertedLines += 1;
+    const prefix = /^[-•*]\s*/.test(trimmed) ? "• " : "";
+    return bestOrig ? `${prefix}${bestOrig}` : "";
+  });
+
+  return {
+    resumeText: fixedLines.filter((l, i, arr) => !(l === "" && arr[i - 1] === "")).join("\n").trim(),
+    revertedLines,
+  };
+}
+
+/**
+ * Ground JD keywords strictly in verbatim spans of the source resume or calibration answers (ART-006 / ART-042 / ART-088).
+ * Mutually exclusive: a keyword NEVER appears in both groundedKeywords and optionalIfTrueKeywords.
  */
 export function groundKeywordsWithEvidence(params: {
   sourceResume: string;
@@ -291,6 +426,7 @@ export function groundKeywordsWithEvidence(params: {
     .map((s) => s.trim())
     .filter((s) => s.length >= 6);
 
+  const combinedSource = sentences.join("\n");
   const groundedKeywords: EvidenceGatedKeyword[] = [];
   const optionalIfTrueKeywords: EvidenceGatedKeyword[] = [];
   const seen = new Set<string>();
@@ -302,14 +438,14 @@ export function groundKeywordsWithEvidence(params: {
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const exactMatch = sentences.find((s) => new RegExp(`\\b${escaped}\\b`, "i").test(s));
-    if (exactMatch) {
+    const exactMatch = sentences.find((s) => matchesKeywordInText(kw, s));
+    if (exactMatch || matchesKeywordInText(kw, combinedSource)) {
+      const quote = exactMatch || combinedSource.slice(0, 140);
       groundedKeywords.push({
         keyword: kw,
         grounded: true,
-        evidenceQuote: exactMatch.slice(0, 140),
-        rationale: `Evidenced in source: "${exactMatch.slice(0, 90)}${exactMatch.length > 90 ? "..." : ""}"`,
+        evidenceQuote: quote.slice(0, 140),
+        rationale: `Evidenced in source: "${quote.slice(0, 90)}${quote.length > 90 ? "..." : ""}"`,
       });
     } else {
       optionalIfTrueKeywords.push({

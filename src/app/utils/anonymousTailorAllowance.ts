@@ -7,15 +7,16 @@
  */
 
 import { NextRequest } from "next/server";
-import { extractIPAddress, hashIPAddress } from "@/app/utils/apiRateLimiter";
+import { hashIPAddress } from "@/app/utils/apiRateLimiter";
+import { extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 
-/** Read-only: has this IP already used its 1 lifetime anonymous preview? */
+/** Read-only: has this IP / IPv6 /48 subnet already used its 1 lifetime anonymous preview? */
 export async function checkAnonymousTailorAllowed(
   req: NextRequest
 ): Promise<{ allowed: boolean; hashedIP: string }> {
-  const ip = extractIPAddress(req);
-  const hashedIP = await hashIPAddress(ip);
+  const actorIp = extractRateLimitActorIp(req);
+  const hashedIP = await hashIPAddress(actorIp);
   if (hashedIP === "unknown") {
     return { allowed: false, hashedIP };
   }
@@ -44,7 +45,7 @@ export async function checkAnonymousTailorAllowed(
   }
 }
 
-/** Consume the free preview for this IP. Call ONLY after a run actually delivered a result. */
+/** Consume the free preview for this IP / subnet. Call ONLY after a run actually delivered a result or an authenticated user exhausts free audits on this subnet (ART-105). */
 export async function recordAnonymousTailorUsage(hashedIP: string): Promise<void> {
   if (!hashedIP || hashedIP === "unknown") return;
   try {
@@ -60,4 +61,10 @@ export async function recordAnonymousTailorUsage(hashedIP: string): Promise<void
   } catch (e) {
     console.error("[anonymousTailorAllowance] failed to record usage", e);
   }
+}
+
+export async function recordExhaustedAccountSubnetLock(req: NextRequest): Promise<void> {
+  const actorIp = extractRateLimitActorIp(req);
+  const hashedIP = await hashIPAddress(actorIp);
+  await recordAnonymousTailorUsage(hashedIP);
 }

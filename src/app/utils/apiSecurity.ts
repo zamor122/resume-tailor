@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
-import { extractIPAddress } from "@/app/utils/clientIp";
+import { extractIPAddress, extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { checkRateLimit } from "@/app/utils/rateLimiter";
 
 // ============================================================================
@@ -310,11 +310,14 @@ export async function enforceDistributedRateLimit(params: {
     consumeGlobalBudget = true,
   } = params;
 
-  const ip = extractIPAddress(req);
+  const ip = extractRateLimitActorIp(req);
   const actorKey = userId ? `user:${userId}` : `ip:${ip}`;
 
   // 1. Fast local backstop (works even in unit tests or without Supabase)
-  const local = checkRateLimit(actorKey, endpoint, undefined, estimatedTokens);
+  const local = checkRateLimit(ip, endpoint, undefined, estimatedTokens, {
+    perMinute: maxPerMinute,
+    perHour: maxPerHour,
+  });
   if (!local.allowed) {
     return {
       allowed: false,
@@ -341,6 +344,21 @@ export async function enforceDistributedRateLimit(params: {
         p_window_seconds: 60,
         p_max_hits: maxPerMinute,
       });
+      if (minuteRes.error) {
+        console.error("[RateLimit] Minute RPC error:", minuteRes.error);
+        if (!userId && process.env.VITEST !== "true") {
+          return {
+            allowed: false,
+            response: apiErrorResponse({
+              code: "RATE_LIMIT_UNAVAILABLE",
+              message: "Rate limiting check failed temporarily. Please try again in a moment.",
+              status: 429,
+              extra: { retryAfter: 30, quotaExceeded: true },
+              headers: { "Retry-After": "30" },
+            }),
+          };
+        }
+      }
       const minuteRow = Array.isArray(minuteRes.data) ? minuteRes.data[0] : minuteRes.data;
       if (minuteRow && minuteRow.allowed === false) {
         const retry = Number(minuteRow.retry_after_seconds || 60);
@@ -361,6 +379,21 @@ export async function enforceDistributedRateLimit(params: {
         p_window_seconds: 3600,
         p_max_hits: maxPerHour,
       });
+      if (hourRes.error) {
+        console.error("[RateLimit] Hour RPC error:", hourRes.error);
+        if (!userId && process.env.VITEST !== "true") {
+          return {
+            allowed: false,
+            response: apiErrorResponse({
+              code: "RATE_LIMIT_UNAVAILABLE",
+              message: "Rate limiting check failed temporarily. Please try again in a moment.",
+              status: 429,
+              extra: { retryAfter: 60, quotaExceeded: true },
+              headers: { "Retry-After": "60" },
+            }),
+          };
+        }
+      }
       const hourRow = Array.isArray(hourRes.data) ? hourRes.data[0] : hourRes.data;
       if (hourRow && hourRow.allowed === false) {
         const retry = Number(hourRow.retry_after_seconds || 300);
@@ -401,8 +434,19 @@ export async function enforceDistributedRateLimit(params: {
         }
       }
     } catch (err) {
-      // Fail-closed for anonymous guests if DB rate-limiter explicitly errors in prod; warn otherwise
       console.warn("[RateLimit] Shared RPC check error:", err);
+      if (!userId && process.env.VITEST !== "true") {
+        return {
+          allowed: false,
+          response: apiErrorResponse({
+            code: "RATE_LIMIT_UNAVAILABLE",
+            message: "Rate limiting check failed temporarily. Please try again shortly.",
+            status: 429,
+            extra: { retryAfter: 30, quotaExceeded: true },
+            headers: { "Retry-After": "30" },
+          }),
+        };
+      }
     }
   }
 

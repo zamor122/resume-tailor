@@ -218,7 +218,11 @@ export function parseResume(resumeText: string): ParsedResume {
     if (phoneMatch) break;
   }
   const linkedinMatch = normalized.match(/linkedin\.com\/in\/[\w-]+/i);
-  const portfolioMatch = normalized.match(/(https?:\/\/)?(www\.)?[\w-]+\.(com|io|dev|net|org)/gi);
+  // Ignore domains inside email addresses (e.g. taylor@example.com -> NOT portfolio 'example.com', ART-005)
+  const textWithoutEmails = normalized.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, " ");
+  const portfolioCandidates =
+    textWithoutEmails.match(/https?:\/\/(?:www\.)?[\w.-]+\.(?:com|io|dev|net|org|co|ai)(?:\/[\w./-]*)?/gi) || [];
+  const portfolioMatch = portfolioCandidates.filter((u) => !/linkedin\.com/i.test(u));
 
   // Extract name: first line that looks like a name, or line before "Email:" / "Ph:"
   let name: string | null = null;
@@ -587,14 +591,23 @@ export function parseResume(resumeText: string): ParsedResume {
         continue;
       }
 
-      const degreeMatch = line.match(/\b(B\.?S\.?|B\.?A\.?|B\.?E\.?|M\.?S\.?|M\.?A\.?|M\.?B\.?A\.?|Ph\.?D\.?|Bachelor|Master|Doctorate)\b/i);
+      const degreeMatch = line.match(/\b(B\.?S\.?|B\.?A\.?|B\.?E\.?|B\.?Sc\.?|M\.?S\.?|M\.?A\.?|M\.?B\.?A\.?|Ph\.?D\.?|Associate|Bachelor(?:\s+of\s+(?:Science|Arts))?|Master(?:\s+of\s+(?:Science|Arts|Business))?|Doctorate)\b/i);
       if (degreeMatch) {
-        const parts = line.split(/[-–—,]/).map(p => p.trim());
+        const parts = line.split(/[-–—,]/).map(p => p.trim()).filter(Boolean);
+        const dateToken = parts.find(p => /(?:19|20)\d{2}/.test(p)) || line.match(/(?:19|20)\d{2}/)?.[0] || null;
+        const nonDateParts = parts.filter(p => !/^(?:(?:19|20)\d{2}(?:\s*[-–—]\s*(?:Present|(?:19|20)\d{2}))?|Present)$/i.test(p));
+        let inferredField: string | null = null;
+        const inField = (parts[0] || line).match(/(?:B\.?S\.?|B\.?A\.?|Bachelor(?:\s+of\s+(?:Science|Arts))?|Master(?:\s+of\s+(?:Science|Arts|Business))?|M\.?S\.?|M\.?A\.?)\s+(?:in\s+)?(.+?)(?:\s*[-–—,|]|$)/i);
+        if (inField?.[1]) {
+          inferredField = inField[1].trim();
+        } else if (nonDateParts[2]) {
+          inferredField = nonDateParts[2];
+        }
         education.push({
-          degree: parts[0] || line,
-          institution: parts[1] || '',
-          field: parts[2] || null,
-          dates: parts.find(p => /\d{4}/.test(p)) || null,
+          degree: nonDateParts[0] || parts[0] || line,
+          institution: nonDateParts[1] || '',
+          field: inferredField,
+          dates: dateToken,
           gpa: line.match(/GPA[:\s]+([\d.]+)/i)?.[1] || null,
         });
       }
@@ -610,13 +623,32 @@ export function parseResume(resumeText: string): ParsedResume {
   };
   
   let inSkillsSection = false;
-  const technicalKeywords = ['javascript', 'python', 'react', 'node', 'aws', 'docker', 'kubernetes', 'sql', 'java', 'typescript', 'graphql', 'next.js', 'redis', 'postgres', 'mongodb', 'ci/cd', 'git'];
-  const softKeywords = ['leadership', 'communication', 'teamwork', 'problem solving', 'collaboration', 'management', 'mentoring', 'strategic'];
+  const technicalKeywords = ['javascript', 'python', 'react', 'node', 'aws', 'docker', 'kubernetes', 'sql', 'java', 'typescript', 'graphql', 'next.js', 'redis', 'postgres', 'mongodb', 'ci/cd', 'git', 'excel', 'erp', 'pos', 'ehr', 'epic', 'crm', 'salesforce', 'inventory', 'scheduling', 'forklift', 'osha'];
+  const softKeywords = ['leadership', 'communication', 'teamwork', 'problem solving', 'collaboration', 'management', 'mentoring', 'strategic', 'customer service', 'training', 'coaching', 'time management'];
+  const languageKeywords = ['spanish', 'french', 'mandarin', 'bilingual', 'german', 'portuguese', 'japanese', 'korean', 'arabic'];
   
   for (const line of lines) {
     const sec = isSectionHeader(line);
     if (sec === 'Skills') {
       inSkillsSection = true;
+      // Handle single-line "SKILLS: Item 1, Item 2" inline format (ART-005)
+      const inlineAfterColon = line.replace(/^(?:#+\s*)?(?:skills|technical skills|core competencies|areas of expertise)[:\s-]*/i, '').trim();
+      if (inlineAfterColon && inlineAfterColon !== line.trim()) {
+        inlineAfterColon
+          .split(/[,;•·|]/)
+          .map(s => s.replace(/^[-*•–—\s]+/, '').trim())
+          .filter(s => s.length > 0 && s.length < 60)
+          .forEach(skill => {
+            const lowerSkill = skill.toLowerCase();
+            if (softKeywords.some(kw => lowerSkill.includes(kw))) {
+              if (!skills.soft.includes(skill)) skills.soft.push(skill);
+            } else if (languageKeywords.some(kw => lowerSkill.includes(kw))) {
+              if (!skills.languages.includes(skill)) skills.languages.push(skill);
+            } else if (!skills.technical.includes(skill)) {
+              skills.technical.push(skill);
+            }
+          });
+      }
       continue;
     }
     if (inSkillsSection) {
@@ -624,16 +656,22 @@ export function parseResume(resumeText: string): ParsedResume {
         inSkillsSection = false;
         continue;
       }
-      const skillItems = line.split(/[,;•·|\n]/).map(s => s.replace(/^[-*•–—\s]+/, '').trim()).filter(s => s.length > 0 && s.length < 50);
+      const cleanedLine = line.replace(/^(?:software|tools|technical|core|languages)[:\s]+/i, '').trim();
+      const skillItems = cleanedLine.split(/[,;•·|\n]/).map(s => s.replace(/^[-*•–—\s]+/, '').trim()).filter(s => s.length > 0 && s.length < 60);
       skillItems.forEach(skill => {
         const lowerSkill = skill.toLowerCase();
-        if (technicalKeywords.some(kw => lowerSkill.includes(kw))) {
-          if (!skills.technical.includes(skill)) {
-            skills.technical.push(skill);
-          }
-        } else if (softKeywords.some(kw => lowerSkill.includes(kw))) {
+        if (softKeywords.some(kw => lowerSkill.includes(kw))) {
           if (!skills.soft.includes(skill)) {
             skills.soft.push(skill);
+          }
+        } else if (languageKeywords.some(kw => lowerSkill.includes(kw))) {
+          if (!skills.languages.includes(skill)) {
+            skills.languages.push(skill);
+          }
+        } else if (technicalKeywords.some(kw => lowerSkill.includes(kw)) || skill.length >= 2) {
+          // Preserve all genuine domain skills on SKILLS lines instead of dropping non-software terms (ART-005)
+          if (!skills.technical.includes(skill)) {
+            skills.technical.push(skill);
           }
         }
       });

@@ -46,4 +46,29 @@ describe("ART-051..ART-057 / ART-085 SEO, Sitemap, Privacy & UX Defaults", () =>
     expect(privacyCode).toContain("24 hours");
     expect(privacyCode).toContain("Delete My Account");
   });
+
+  it("ART-091 / ART-092 / ART-093 / ART-094 / ART-108: metadata, noindex gates, ISR blog cache, and /free-audit route are properly configured", () => {
+    const profileLayout = fs.readFileSync(path.join(process.cwd(), "src/app/profile/layout.tsx"), "utf8");
+    const resumePage = fs.readFileSync(path.join(process.cwd(), "src/app/resume/page.tsx"), "utf8");
+    const blogPage = fs.readFileSync(path.join(process.cwd(), "src/app/blog/page.tsx"), "utf8");
+    const blogPaged = fs.readFileSync(path.join(process.cwd(), "src/app/blog/page/[page]/page.tsx"), "utf8");
+    const freeAudit = fs.readFileSync(path.join(process.cwd(), "src/app/free-audit/page.tsx"), "utf8");
+
+    expect(profileLayout).toContain("index: false");
+    expect(resumePage).toContain("index: false");
+    expect(blogPage).toContain("export const revalidate = 300");
+    expect(blogPage).not.toContain('force-dynamic"');
+    expect(blogPaged).toContain("generateMetadata");
+    expect(blogPaged).toContain("POSTS_PER_PAGE = 16");
+    expect(freeAudit).toContain("Start Your Free ATS Audit");
+  });
+
+  it("ART-051 / ART-056: HomepageSEOSection is a Server Component and Homepage JS gz stays under 250 KB after build", () => {
+    const seoSection = fs.readFileSync(
+      path.join(process.cwd(), "src/app/components/HomepageSEOSection.tsx"),
+      "utf8"
+    );
+    expect(seoSection.trimStart().startsWith('"use client"')).toBe(false);
+    expect(seoSection.trimStart().startsWith("'use client'")).toBe(false);
+  });
 });

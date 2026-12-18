@@ -173,6 +173,7 @@ describe('POST /api/stripe/create-checkout', () => {
       mode: 'payment',
       payment_method_types: ['card', 'amazon_pay'],
       allow_promotion_codes: true,
+      invoice_creation: { enabled: true },
       line_items: [{ price: 'price_7d_test', quantity: 1 }],
       metadata: {
         tier: '7D',

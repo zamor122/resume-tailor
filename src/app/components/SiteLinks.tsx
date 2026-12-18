@@ -9,7 +9,7 @@ const GROUPS: Array<{ title: string; links: Array<[string, string]> }> = [
   {
     title: "Free tools",
     links: [
-      ["Futureproof: Add AI Skills", "/futureproof"],
+      ["Futureproof: Frame Real AI Work", "/futureproof"],
       ["ATS Resume Checker", "/resume-checker"],
       ["Resume Optimizer", "/resume-optimizer"],
       ["Pricing (No Subscription)", "/pricing"],
@@ -65,12 +65,12 @@ export default function SiteLinks() {
                 />
                 {group.title}
               </h2>
-              <ul className="space-y-2">
+              <ul className="space-y-0.5">
                 {group.links.map(([label, href]) => (
                   <li key={href}>
                     <Link
                       href={href}
-                      className="text-xs font-medium text-[var(--design-ink-muted)] hover:text-[var(--design-accent)] transition-colors duration-150 block"
+                      className="text-xs font-medium text-[var(--design-ink-muted)] hover:text-[var(--design-accent)] transition-colors duration-150 inline-flex items-center min-h-[44px] py-1.5"
                     >
                       {label}
                     </Link>

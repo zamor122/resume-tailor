@@ -7,7 +7,7 @@
 
 import { NextRequest } from 'next/server';
 import { checkRateLimit, RateLimitResult } from './rateLimiter';
-import { extractIPAddress } from './clientIp';
+import { extractIPAddress, extractRateLimitActorIp } from './clientIp';
 
 // Re-exported for existing callers; the implementation lives in a dependency-free module
 // so Edge middleware can import it without pulling this file's analytics dependencies.
@@ -63,7 +63,7 @@ export async function checkApiRateLimit(
   modelKey?: string,
   estimatedTokens?: number
 ): Promise<RateLimitResult & { ip: string; hashedIP: string }> {
-  const ip = extractIPAddress(req);
+  const ip = extractRateLimitActorIp(req);
   const hashedIP = await hashIPAddress(ip);
   
   // Estimate tokens if not provided

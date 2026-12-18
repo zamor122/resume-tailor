@@ -75,8 +75,9 @@ export default function MobileBottomNav() {
       <nav
         aria-label="Mobile quick navigation"
         className="md:hidden fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none"
+        style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
-        <div className="pointer-events-auto max-w-md mx-auto bg-white border-[2px] border-[#3A0C22] rounded-full px-2 py-1.5 flex items-center justify-around shadow-[0_6px_18px_rgba(58,12,34,0.16)]">
+        <div className="pointer-events-auto max-w-md mx-auto bg-white border-[2px] border-[#3A0C22] rounded-full px-2 py-1 flex items-center justify-around shadow-[0_6px_18px_rgba(58,12,34,0.16)]">
           {MOBILE_TABS.map((tab) => {
             const active = tab.match(pathname);
             return (
@@ -85,8 +86,8 @@ export default function MobileBottomNav() {
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 onClick={() => playSfx("click")}
-                className={`relative flex-1 py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? "bg-[#F6F1E4] text-[#3A0C22]" : "text-[#7D4D61]"
+                className={`relative flex-1 min-h-[44px] py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  active ? "bg-[#F6F1E4] text-[#3A0C22]" : "text-[#6B3F52]"
                 }`}
               >
                 {tab.icon(active ? "#EA375D" : "#3A0C22")}
@@ -110,7 +111,7 @@ export default function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF8]/95 backdrop-blur-md border-t border-[#241F1A]/12 px-2 py-2"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF8]/95 backdrop-blur-md border-t border-[#241F1A]/12 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
     >
       <div className="max-w-md mx-auto flex items-center justify-around">
         {MOBILE_TABS.map((tab) => {
@@ -121,7 +122,7 @@ export default function MobileBottomNav() {
               href={tab.href}
               aria-current={active ? "page" : undefined}
               onClick={() => playSfx("click")}
-              className={`relative px-3.5 py-1 rounded-full flex flex-col items-center gap-0.5 text-[11px] font-semibold transition-colors ${
+              className={`relative px-3.5 py-2 min-h-[44px] min-w-[64px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
                 active ? "text-[#2B6B5A] bg-[#E5EFEA]" : "text-[#6C6358]"
               }`}
             >

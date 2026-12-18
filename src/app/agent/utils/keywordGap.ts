@@ -38,7 +38,12 @@ export function computeKeywordGap(keywords: any, text: string): KeywordGapSnapsh
     return [t, t.replace(/\s+/g, ""), t.replace(/\s+/g, "-"), t.replace(/\./g, "")];
   };
   const appearsIn = (term: string) =>
-    variations(term).some((v) => v.length >= 2 && (textLower.includes(v) || normText.includes(v)));
+    variations(term).some((v) => {
+      if (v.length < 2) return false;
+      const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(?:^|[^\\w])${escaped}(?:s|es|ed|ing)?(?=$|[^\\w])`, "i");
+      return re.test(normText) || re.test(textLower);
+    });
 
   const found: string[] = [];
   const missing: string[] = [];
@@ -48,6 +53,7 @@ export function computeKeywordGap(keywords: any, text: string): KeywordGapSnapsh
     const term = (typeof kw === "string" ? kw : (kw as any)?.term ?? "").trim();
     if (term.length < 3) continue;
     const key = term.toLowerCase();
+    if (SCORE_FILLER_STOPLIST.has(key) || MISSING_KEYWORDS_BLOCKLIST.has(key)) continue;
     if (seenLower.has(key)) continue;
     seenLower.add(key);
     if (appearsIn(term)) found.push(term);
@@ -65,6 +71,7 @@ export function computeKeywordGap(keywords: any, text: string): KeywordGapSnapsh
     const term = (k?.term ?? "").trim();
     if (term.length < 3) continue;
     const key = term.toLowerCase();
+    if (SCORE_FILLER_STOPLIST.has(key) || MISSING_KEYWORDS_BLOCKLIST.has(key)) continue;
     if (seenLower.has(key)) continue;
     seenLower.add(key);
     if (appearsIn(term)) found.push(term);

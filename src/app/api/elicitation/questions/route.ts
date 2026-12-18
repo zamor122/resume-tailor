@@ -15,6 +15,11 @@ import {
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
+import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { FREE_AUDIT_LIMIT } from "@/app/config/pricing";
+import { supabaseAdmin } from "@/app/lib/supabase/server";
+import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproducibilityCache";
 
 export const runtime = "nodejs";
 export const preferredRegion = "auto";
@@ -98,20 +103,56 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // ART-003: Gate authenticated exhausted accounts BEFORE any LLM calibration work
+  let authUserId: string | null = null;
+  const authToken = extractAuthToken(req);
+  if (authToken) {
+    const authUser = await getAuthenticatedUser(authToken);
+    if (authUser?.id) {
+      authUserId = authUser.id;
+      try {
+        const accessInfo = await getAccessInfoServer(authUser.id);
+        if (!accessInfo?.hasAccess) {
+          const { count } = await supabaseAdmin
+            .from("resumes")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", authUser.id)
+            .eq("counted_against_quota", true);
+          const used = count ?? 0;
+          if (used >= FREE_AUDIT_LIMIT) {
+            return apiErrorResponse({
+              code: "FREE_AUDITS_EXHAUSTED",
+              message: `You've used your ${FREE_AUDIT_LIMIT} free ATS audits. Unlock unlimited tailoring & full exports with a pass starting at $9.`,
+              status: 402,
+              extra: { reason: "free_audits_exhausted", remaining: 0, requireUpgrade: true },
+              requestId: parsed.requestId,
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("[Elicitation] Pre-flight quota check warning:", e);
+      }
+    }
+  }
+
   const rate = await enforceDistributedRateLimit({
     req,
     endpoint: "elicitation-questions",
+    userId: authUserId,
     maxPerMinute: 20,
     maxPerHour: 100,
     estimatedTokens: 600,
   });
   if (!rate.allowed) return rate.response;
 
-  const cacheKey = createHash("sha256")
+  const cacheKey = `elicit:${createHash("sha256")
     .update(`${trimmedResume.toLowerCase()}||${trimmedJd.toLowerCase()}||${(jobTitle || "").trim().toLowerCase()}`)
-    .digest("hex");
-  const cached = questionCache.get(cacheKey);
+    .digest("hex")}`;
+  const cached =
+    questionCache.get(cacheKey) ||
+    (await getSharedJsonCache<ReturnType<typeof fallbackElicitationQuestions>>(cacheKey));
   if (cached) {
+    questionCache.set(cacheKey, cached);
     return NextResponse.json({
       questions: cached,
       source: "generated",
@@ -123,13 +164,14 @@ export async function POST(req: NextRequest) {
   try {
     const prompt = buildElicitationQuestionPrompt(trimmedResume, trimmedJd, jobTitle);
     const res = await generateWithFallback(prompt, undefined, {
-      maxTokens: 400,
+      maxTokens: 1200,
       temperature: 0,
     });
     const questions = parseElicitationQuestions(stripModelThinking(res.text || ""));
     if (questions.length > 0) {
       if (questionCache.size > 500) questionCache.clear();
       questionCache.set(cacheKey, questions);
+      await setSharedJsonCache(cacheKey, questions, { ttlSeconds: 7 * 24 * 60 * 60 });
       return NextResponse.json({
         questions,
         source: "generated",

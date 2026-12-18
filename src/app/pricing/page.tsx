@@ -194,6 +194,10 @@ export default function PricingPage() {
                 One-Time All-Access.{" "}
                 <span className="text-[var(--design-success)]">Every Service Included.</span>
               </h1>
+              <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-[#F6F1E4] border border-[#3A0C22]/25 text-xs font-mono font-bold text-[#3A0C22]">
+                <span>🗓️ Q1 Hiring Season Ready</span>
+                <span className="text-[#0D7A58]">· $49 90-Day Season Pass (Pay Once)</span>
+              </div>
               <p className="text-sm sm:text-base text-[var(--design-ink-muted)] max-w-xl leading-relaxed">
                 Start with {FREE_AUDIT_LIMIT} free ATS audits &amp; previews. Upgrade to an All-Access Pass to unlock unlimited <strong>Resume Tailor</strong>, <strong>Futureproof AI</strong>, interview scripts, and every tool we offer for your entire chosen period — never auto-renews.
               </p>
@@ -486,20 +490,24 @@ export default function PricingPage() {
           </div>
 
           {error && (
-            <p className="text-center font-mono font-bold text-[#FF5722] text-sm mt-4">{error}</p>
+            <p className="text-center font-mono font-bold text-[#B8320A] text-sm mt-4">{error}</p>
           )}
 
           {!user && (
             <div className="text-center mt-6">
-              <button
-                onClick={() => {
-                  playSfx("click");
-                  setShowAuthModal(true);
-                }}
-                className="text-xs font-mono font-bold text-[#FF5722] hover:underline"
-              >
-                Sign in to purchase access →
-              </button>
+              <p className="text-xs font-sans text-[#4B5563]">
+                Enter your email above for instant Stripe checkout with no account required.{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx("click");
+                    setShowAuthModal(true);
+                  }}
+                  className="underline font-mono font-semibold text-[#374151] hover:text-[#1C2028] min-h-[44px] px-1"
+                >
+                  Returning pass holder? Sign in
+                </button>
+              </p>
             </div>
           )}
         </div>

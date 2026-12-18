@@ -157,6 +157,7 @@ export async function POST(req: NextRequest) {
       mode: "payment",
       payment_method_types: paymentMethodTypes,
       allow_promotion_codes: true,
+      invoice_creation: { enabled: true },
       line_items: lineItems,
       metadata: {
         tier,

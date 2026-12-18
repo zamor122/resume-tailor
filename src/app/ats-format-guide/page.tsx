@@ -3,10 +3,17 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "ATS Resume Format Guide (2026) | AI Resume Tailor",
+  title: "ATS Resume Format Guide & Parsing Rules",
   description:
     "Learn exact ATS parsing rules: single-column layouts, reverse-chronological date formats, selectable PDF vs DOCX, and grounded keyword placement.",
   alternates: { canonical: "https://airesumetailor.com/ats-format-guide" },
+  openGraph: {
+    title: "ATS Resume Format Guide & Parsing Rules",
+    description:
+      "Prevent Workday, Greenhouse, and Taleo parser scrambling with clean headers, dates, and selectable export formats.",
+    url: "https://airesumetailor.com/ats-format-guide",
+    images: ["https://airesumetailor.com/opengraph-image"],
+  },
 };
 
 export default function AtsFormatGuidePage() {
@@ -46,12 +53,30 @@ export default function AtsFormatGuidePage() {
             <p>White-text keyword stuffing and unsubstantiated buzzword blocks trigger recruiter rejection immediately. Place authentic tools and domain phrases directly inside action-impact bullets showing what you delivered.</p>
           </section>
 
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">5. Use Standard Reverse-Chronological Dates &amp; Distinct Sections</h2>
+            <p>Always place clear month-year or year-year ranges (such as <code>Jan 2022 – Present</code> or <code>2019 – 2022</code>) directly beside or below each job title and employer. Keep Objective, Experience, Volunteer, Caregiving Sabbaticals, Education, and Certifications separated under distinct section headers so parsers never merge an OSHA license or clinical credential inside an academic degree block.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">6. Elements That Commonly Break Enterprise Parsers</h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>Skill progress bars, star ratings, and circular percentage gauges (ignored completely by plain-text extractors).</li>
+              <li>Flattened rasterized PNG/JPEG exports disguised as PDF files (zero selectable text for ATS tokenizers).</li>
+              <li>Unusual Unicode icons or glued multi-column sidebars where left-panel text collides into experience bullets.</li>
+              <li>Unresolved template placeholders such as <code>[Insert Metric]</code> or <code>[X%]</code> accidentally left in final drafts.</li>
+            </ul>
+          </section>
+
           <div className="pt-4 border-t border-gray-200 flex flex-wrap gap-3">
-            <Link href="/#tailorResume" className="neo-btn px-5 py-2.5 bg-[#FF5722] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
+            <Link href="/#tailorResume" className="neo-btn min-h-[44px] inline-flex items-center px-5 py-2.5 bg-[#B8320A] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
               Audit Your Resume Format Free →
             </Link>
-            <Link href="/templates" className="neo-btn px-5 py-2.5 bg-[#FAF7F0] text-[#1C2028] font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
+            <Link href="/templates" className="neo-btn min-h-[44px] inline-flex items-center px-5 py-2.5 bg-[#FAF7F0] text-[#1C2028] font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
               Browse ATS Templates
+            </Link>
+            <Link href="/resume-checker" className="neo-btn min-h-[44px] inline-flex items-center px-5 py-2.5 bg-white text-[#1C2028] font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
+              Free ATS Score Checker
             </Link>
           </div>
         </article>
