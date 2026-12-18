@@ -7,8 +7,19 @@ import { requireAuth } from "@/app/utils/auth";
 import {
   apiErrorResponse,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 
 export const runtime = "nodejs";
 export const preferredRegion = "auto";

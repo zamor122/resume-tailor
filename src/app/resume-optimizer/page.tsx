@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Free Resume Optimizer & ATS Checker - AI Resume Tailor",
+  title: "Free Resume Optimizer & ATS Checker",
   description:
     "Free resume optimizer and ATS resume checker. Tailor your resume for any job posting with AI. Get a free ATS score, missing-keyword audit, and sample bullet preview—no subscription.",
   keywords: [

@@ -61,7 +61,11 @@ function scoreBulletDelta(s: ResumeSuggestion, index: number): number {
   const sug = (s.suggestedText || "").trim();
   const orig = (s.originalText || "").trim();
   if (!sug || sug === LOCKED_SUGGESTION_PLACEHOLDER) return -1;
-  let score = 0;
+  // ART-004: Always prefer genuinely modified bullets ahead of honesty-reverted or unchanged bullets
+  if ((s as { honestyReverted?: boolean }).honestyReverted || sug === orig) {
+    return 0 - index * 0.001;
+  }
+  let score = 20;
   if (/\d+%|\$\d+|\d+\+/.test(sug)) score += 30;
   if (sug.length > orig.length + 15) score += 15;
   if (/led|built|reduced|increased|launched|automated|saved|improved|streamlined/i.test(sug)) {
@@ -88,6 +92,12 @@ export function selectDeterministicSampleIds(
           ? 2
           : 3;
 
+  const hasChangedBullet = suggestions.some(
+    (s) =>
+      !(s as { honestyReverted?: boolean }).honestyReverted &&
+      Boolean(s.suggestedText && s.suggestedText !== (s.originalText || "") && s.suggestedText !== LOCKED_SUGGESTION_PLACEHOLDER)
+  );
+
   if (freeReveal?.improvedText) {
     const matchIdx = suggestions.findIndex(
       (s) =>
@@ -96,7 +106,13 @@ export function selectDeterministicSampleIds(
           s.suggestedText.includes(freeReveal.improvedText || ""))
     );
     if (matchIdx >= 0) {
-      selected.add(suggestions[matchIdx].id || `idx:${matchIdx}`);
+      const matched = suggestions[matchIdx];
+      const matchedIsChanged =
+        !(matched as { honestyReverted?: boolean }).honestyReverted &&
+        matched.suggestedText !== (matched.originalText || "");
+      if (matchedIsChanged || !hasChangedBullet) {
+        selected.add(matched.id || `idx:${matchIdx}`);
+      }
     }
   }
 

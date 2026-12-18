@@ -201,7 +201,7 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
             </span>
           )}
           {urlFetchState === "success" && (
-            <span className="neo-tag bg-[#128C66] text-white text-xs px-2.5 py-0.5 font-bold flex items-center gap-1">
+            <span className="neo-tag bg-[#0D7A58] text-white text-xs px-2.5 py-0.5 font-bold flex items-center gap-1">
               ✓ {fetchSource === "llm" ? "AI extracted" : "Web parsed"}
             </span>
           )}
@@ -216,7 +216,7 @@ const JobDescriptionInput: React.FC<JobDescriptionInputProps> = ({
                 charCount === 0
                   ? "bg-[var(--design-surface-tint)] text-[var(--design-ink-muted)]"
                   : isSufficient
-                    ? "bg-[#128C66] text-white"
+                    ? "bg-[#0D7A58] text-white"
                     : "bg-[#F7B93E] text-[#3A0C22]"
               }`}
             >

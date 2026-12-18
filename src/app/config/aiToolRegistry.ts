@@ -283,6 +283,7 @@ export const AI_TOOL_REGISTRY: AiToolEntry[] = [
     ],
     isIndustryStandard: true,
     comfortTier: "everyday",
+    aliases: ["claude enterprise", "claude cowork", "claude enterprise / cowork"],
     complianceBadges: ["SOC2 Type II", "Zero Training on Data"],
     introducedYear: 2024,
     shortDescription:
@@ -968,17 +969,51 @@ export function isRoleRecentForAi(dateRange?: string | null): boolean {
 }
 
 const NEGATED_CLAUSE_STRIP_RE =
-  /\b(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai)\b[^.;!?\n]*/gi;
+  /\b(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai|i\s+do\s+not\s+use|my\s+(?:manager|boss|team|colleague)\s+uses)\b[^.;!?\n]*/gi;
 
 const CLAUSE_NEGATION_RE =
   /\b(?:never\s+used|no\s+(?:prior\s+|real\s+)?experience\s+(?:with|in|using)|haven't\s+used|have\s+not\s+used|don't\s+use|do\s+not\s+use|not\s+used|without\s+using|zero\s+ai)\b[^.;!?,\n]*(?=$)/i;
 
+const THIRD_PARTY_CLAUSE_RE =
+  /\b(?:my\s+manager|our\s+manager|my\s+boss|our\s+director|my\s+colleague|other\s+teams?|other\s+departments?|clients?\s+use)\s+(?:uses?|adopted|prefers?|runs?)\b/i;
+
+const TRAINING_ONLY_TRAILER_RE =
+  /(?:\b(?:completed\s+(?:a\s+)?(?:training|course|workshop|webinar)|took\s+a\s+(?:course|training)|studied|watched\s+tutorials?)\b[^.;!\n]*$|\bnever\s+(?:used|applied)\s+(?:it|this)\s+(?:in|on|during)\s+(?:actual\s+|real\s+)?work\b|\bbut\s+never\s+used\b)/i;
+
+const FUTURE_INTENT_CLAUSE_RE =
+  /\b(?:starting\s+(?:next|this)\s+(?:week|month|quarter|year)|will\s+(?:begin|start)\s+(?:using|adopting|rolling\s+out)|plan(?:ning)?\s+to\s+(?:use|adopt)|slated\s+to\s+(?:start|roll\s+out)|upcoming\s+(?:pilot|rollout)|next\s+month\s+(?:i|we)\s+will)\b/i;
+
+const ASPIRATIONAL_CLAUSE_RE =
+  /\b(?:want\s+to\s+learn|hope\s+to\s+learn|looking\s+to\s+learn|interested\s+in\s+learning|eager\s+to\s+learn|would\s+like\s+to\s+(?:learn|use|try)|someday)\b/i;
+
+function getSentenceBounds(lowerText: string, matchIndex: number): {
+  clauseBefore: string;
+  sentence: string;
+} {
+  const beforeStart = Math.max(0, matchIndex - 120);
+  const afterEnd = Math.min(lowerText.length, matchIndex + 120);
+  const rawBefore = lowerText.slice(beforeStart, matchIndex);
+  const beforeParts = rawBefore.split(/[.;!?\n]|\b(?:but|however|while|although|though|whereas|except)\b/);
+  const clauseBefore = (beforeParts[beforeParts.length - 1] || "").trim();
+
+  // Extract local sentence/clause containing the match so trailing qualifiers
+  // ("never used it in actual work", "have not used any AI tools yet", "someday") are inspected too.
+  let sentStart = lowerText.lastIndexOf("\n", matchIndex);
+  const periodBefore = lowerText.lastIndexOf(".", matchIndex);
+  const semiBefore = lowerText.lastIndexOf(";", matchIndex);
+  sentStart = Math.max(sentStart, periodBefore, semiBefore);
+  const startIdx = sentStart >= 0 ? sentStart + 1 : beforeStart;
+
+  const rest = lowerText.slice(matchIndex, afterEnd);
+  const endRel = rest.search(/[.;!?\n]/);
+  const endIdx = endRel >= 0 ? matchIndex + endRel : afterEnd;
+  const sentence = lowerText.slice(startIdx, endIdx).trim();
+
+  return { clauseBefore, sentence };
+}
+
 function getClauseBeforeMatch(lowerText: string, matchIndex: number): string {
-  const windowStart = Math.max(0, matchIndex - 80);
-  const rawWindow = lowerText.slice(windowStart, matchIndex);
-  // Scope strictly to the innermost clause separated by sentence/clause boundaries or conjunctions (ART-117)
-  const parts = rawWindow.split(/[.;!?,\n]|\b(?:but|however|while|although|though|whereas|except)\b/);
-  return (parts[parts.length - 1] || "").trim();
+  return getSentenceBounds(lowerText, matchIndex).clauseBefore;
 }
 
 export function detectFutureproofIndustry(resumeText: string): IndustryCategory {
@@ -986,7 +1021,7 @@ export function detectFutureproofIndustry(resumeText: string): IndustryCategory 
   const cleanedText = (resumeText || "").replace(NEGATED_CLAUSE_STRIP_RE, " ");
   const lower = cleanedText.toLowerCase();
   const hasClinicalSignals =
-    /\b(patient|patients|clinical|hospital|ehr|epic|hipaa|rn|bsn|physician|doctor|md|nurse|pharmacy|medical center)\b/.test(
+    /\b(patient|patients|clinical|hospital|ehr|epic|hipaa|rn|bsn|physician|doctor|md|nurse|pharmacy|medical center|enfermer[oa]|cl[ií]nica|paciente|hospitalario)\b/.test(
       lower
     );
   const hasAdminSignals =
@@ -1012,9 +1047,9 @@ export function detectFutureproofIndustry(resumeText: string): IndustryCategory 
     return "legal_compliance";
   }
 
-  // Separate Retail Store / Operations managers distinctly from Office Admin (ART-019)
+  // Separate Retail Store / Operations managers (English & Spanish) cleanly from general admin (ART-019 / ART-141)
   const hasRetailOrOpsSignals =
-    /\b(retail|store manager|assistant manager|merchandising|pos|point of sale|shrink|floor associate|warehouse|inventory|forklift|fulfillment|logistics)\b/.test(
+    /\b(retail|store manager|assistant manager|merchandising|pos|point of sale|shrink|floor associate|warehouse|inventory|forklift|fulfillment|logistics|almac[eé]n|inventario|env[ií]os|log[ií]stica|gerente de operaciones|jefe de almac[eé]n|operaciones|cadena de suministro)\b/.test(
       lower
     );
   if (hasRetailOrOpsSignals && !hasAdminSignals && !hasSoftwareRoleSignals) {
@@ -1051,43 +1086,104 @@ export function extractNegatedToolIdsFromResume(resumeText: string): Set<string>
   return negated;
 }
 
+export interface ToolMentionAnalysis {
+  mentionedTools: Array<{
+    id: string;
+    name: string;
+    tier: ToolTier;
+    matchedText: string;
+  }>;
+  aspirationalTools: Array<{
+    id: string;
+    name: string;
+    matchedText: string;
+  }>;
+  timelineWarnings: Array<{
+    toolId: string;
+    toolName: string;
+    claimedYear: number;
+    introducedYear: number;
+    message: string;
+  }>;
+}
+
 /**
- * Extract AI tools the candidate ALREADY named in their resume verbatim (ART-014 / ART-117).
- * Uses clause-scoped negation so "never used Harvey AI; occasionally use ChatGPT" excludes Harvey AI
- * and preserves ChatGPT.
+ * Inspect tool mentions in a resume with full clause context (ART-117, ART-132, ART-133):
+ * - Excludes direct negation ("never used Harvey AI"), third-party attribution ("my manager uses Harvey AI"),
+ *   training-only ("completed training on X but never used it"), and future intent ("starting next month I will begin using X").
+ * - Routes aspirational claims ("want to learn Microsoft 365 Copilot someday") into aspirationalTools.
+ * - Flags timeline anachronisms (e.g. "Used ChatGPT daily since 2019" when ChatGPT launched in 2022).
  */
-export function extractMentionedToolsFromResume(resumeText: string): Array<{
-  id: string;
-  name: string;
-  tier: ToolTier;
-  matchedText: string;
-}> {
+export function analyzeToolMentionsWithContext(resumeText: string): ToolMentionAnalysis {
   const text = resumeText || "";
   const lower = text.toLowerCase();
-  const found: Array<{ id: string; name: string; tier: ToolTier; matchedText: string }> = [];
-  const seenIds = new Set<string>();
+  const mentionedTools: ToolMentionAnalysis["mentionedTools"] = [];
+  const aspirationalTools: ToolMentionAnalysis["aspirationalTools"] = [];
+  const timelineWarnings: ToolMentionAnalysis["timelineWarnings"] = [];
+  const seenMentioned = new Set<string>();
+  const seenAspirational = new Set<string>();
+  const seenWarned = new Set<string>();
 
   for (const tool of AI_TOOL_REGISTRY) {
     const aliases = tool.aliases?.length ? tool.aliases : [tool.name.toLowerCase()];
     for (const alias of aliases) {
       const escaped = alias.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      // Ensure "Claude" doesn't match "Claude Enterprise" (separate canonical tiers!)
-      const extraBoundary =
-        tool.id === "claude-consumer" ? "(?!\\s+enterprise)" : "";
+      const extraBoundary = tool.id === "claude-consumer" ? "(?!\\s+enterprise)" : "";
       const re = new RegExp(`\\b${escaped}${extraBoundary}\\b`, "ig");
       let m: RegExpExecArray | null;
+
       while ((m = re.exec(lower)) !== null) {
-        const clauseBefore = getClauseBeforeMatch(lower, m.index);
-        if (CLAUSE_NEGATION_RE.test(clauseBefore)) {
+        const { clauseBefore, sentence } = getSentenceBounds(lower, m.index);
+        const rawMatch = text.slice(m.index, m.index + m[0].length);
+
+        if (
+          CLAUSE_NEGATION_RE.test(clauseBefore) ||
+          /\b(?:have\s+not|haven't|do\s+not|don't|never)\s+used\b/i.test(sentence) ||
+          THIRD_PARTY_CLAUSE_RE.test(sentence) ||
+          TRAINING_ONLY_TRAILER_RE.test(sentence) ||
+          FUTURE_INTENT_CLAUSE_RE.test(sentence)
+        ) {
           continue;
         }
-        if (!seenIds.has(tool.id)) {
-          seenIds.add(tool.id);
-          found.push({
+
+        if (ASPIRATIONAL_CLAUSE_RE.test(sentence)) {
+          if (!seenAspirational.has(tool.id)) {
+            seenAspirational.add(tool.id);
+            aspirationalTools.push({
+              id: tool.id,
+              name: tool.name,
+              matchedText: rawMatch,
+            });
+          }
+          continue;
+        }
+
+        // Timeline anachronism check: e.g. "Used ChatGPT daily since 2019" -> 2019 < 2022
+        const sinceMatch = sentence.match(
+          /\b(?:since|from|back\s+in)\s+((?:19|20)\d{2})\b/i
+        );
+        const claimedYear = sinceMatch ? parseInt(sinceMatch[1], 10) : null;
+        if (claimedYear && claimedYear < tool.introducedYear) {
+          if (!seenWarned.has(tool.id)) {
+            seenWarned.add(tool.id);
+            timelineWarnings.push({
+              toolId: tool.id,
+              toolName: tool.name,
+              claimedYear,
+              introducedYear: tool.introducedYear,
+              message: `${tool.name} launched in ${tool.introducedYear} — cannot verify ${claimedYear} start year. Verify your actual usage year before adding it to work history.`,
+            });
+          }
+          continue;
+        }
+
+        if (!seenMentioned.has(tool.id)) {
+          seenMentioned.add(tool.id);
+          mentionedTools.push({
             id: tool.id,
             name: tool.name,
             tier: tool.toolTier || (tool.comfortTier === "automator" ? "enterprise" : "consumer"),
-            matchedText: text.slice(m.index, m.index + m[0].length),
+            matchedText: rawMatch,
           });
         }
         break;
@@ -1095,20 +1191,33 @@ export function extractMentionedToolsFromResume(resumeText: string): Array<{
     }
   }
 
-  return found;
+  return { mentionedTools, aspirationalTools, timelineWarnings };
+}
+
+/**
+ * Extract AI tools the candidate ALREADY named in their resume verbatim (ART-014 / ART-117 / ART-132).
+ */
+export function extractMentionedToolsFromResume(resumeText: string): Array<{
+  id: string;
+  name: string;
+  tier: ToolTier;
+  matchedText: string;
+}> {
+  return analyzeToolMentionsWithContext(resumeText).mentionedTools;
 }
 
 /**
  * Score and return curated AI tools matched to the user's detected industry and role.
  * ART-013: NEVER pre-selects any tool at any comfort level (every tool starts un-attested).
  * ART-019 / ART-117 / ART-118 / ART-119: Respects industryOverride, excludes negated tools,
- * and gates retail POS tools strictly away from non-retail/warehouse resumes.
+ * lowers enterprise bloat on sparse/low-confidence resumes, and gates retail POS tools.
  */
 export function getRecommendedToolsForResume(params: {
   resumeText: string;
   industry?: IndustryCategory;
   hasExplicitIndustry?: boolean;
   comfortLevel?: ComfortLevel;
+  lowConfidence?: boolean;
   limit?: number;
 }): {
   industry: IndustryCategory;
@@ -1186,9 +1295,9 @@ export function getRecommendedToolsForResume(params: {
 
     if (comfortLevel === "everyday") {
       if (effectiveTier === "enterprise" && !mentionedIds.has(tool.id)) {
-        score -= isExecutiveAdmin && subRoleHits > 0 ? 15 : 85;
+        score -= isExecutiveAdmin && subRoleHits > 0 ? 15 : params.lowConfidence ? 120 : 85;
       } else if (effectiveTier === "consumer") {
-        score += 40;
+        score += params.lowConfidence ? 75 : 40;
       }
       if (tool.isIndustryStandard && effectiveTier !== "enterprise") score += 20;
     } else {

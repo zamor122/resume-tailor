@@ -547,9 +547,9 @@ function matchCategoryInText(text: string): IndustryCategory {
     return 'sales_marketing';
   }
 
-  // 10. Operations & Logistics
+  // 10. Operations & Logistics (English & Spanish)
   if (
-    /\b(supply chain|logistics|warehouse|procurement|inventory|fulfillment|shipping|distribution center|dispatcher|fleet|operations manager|manufacturing manager)\b/.test(
+    /\b(supply chain|logistics|warehouse|procurement|inventory|fulfillment|shipping|distribution center|dispatcher|fleet|operations manager|manufacturing manager|almac[eé]n|inventario|log[ií]stica|env[ií]os|distribuci[oó]n|cadena de suministro|gerente de operaciones|jefe de almac[eé]n|montacargas|recepci[oó]n)\b/i.test(
       text
     )
   ) {

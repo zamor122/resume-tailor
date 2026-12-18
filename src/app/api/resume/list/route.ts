@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
-import { getFreeResumeIdsServer } from "@/app/utils/accessManagerServer";
+import {
+  getAccessInfoServer,
+  getFreeResumeIdsServer,
+} from "@/app/utils/accessManagerServer";
 import { getGuestTokenFromRequest } from "@/app/lib/authCookies";
 import {
   hashGuestToken,
   isLegacyTimestampSessionId,
   isValidGuestToken,
 } from "@/app/utils/guestToken";
+import { serializeResumeResult } from "@/app/utils/resultSerializer";
+import type { ResumeSuggestion } from "@/app/types/humanize";
 
 export const runtime = 'nodejs';
 export const preferredRegion = 'auto';
@@ -119,8 +124,16 @@ export async function GET(req: NextRequest) {
       paymentMap.set(payment.resume_id, payment);
     });
 
-    // Get first 3 free resume IDs for user (when userId provided)
-    const freeResumeIds = userId ? await getFreeResumeIdsServer(userId) : [];
+    // Check active pass & first N free resume IDs for user (when userId provided)
+    const [accessInfo, freeResumeIds] = userId
+      ? await Promise.all([
+          typeof getAccessInfoServer === "function"
+            ? getAccessInfoServer(userId)
+            : Promise.resolve(null),
+          getFreeResumeIdsServer(userId),
+        ])
+      : [null, [] as string[]];
+    const hasActivePass = Boolean(accessInfo?.hasAccess && !accessInfo.isExpired);
 
     const resumeList = pageApplications.map((resume) => {
       const displayTitle = buildResumeDisplayTitle(
@@ -129,13 +142,53 @@ export async function GET(req: NextRequest) {
         resume.job_description
       );
       const payment = paymentMap.get(resume.id);
-      const isUnlocked = freeResumeIds.includes(resume.id) || !!payment;
+      const isUnlocked = hasActivePass || freeResumeIds.includes(resume.id) || !!payment;
+
+      // ART-127: Never leak raw locked suggestions, sectionGroups, or resumeAST through /api/resume/list
+      const rawMetrics =
+        resume.improvement_metrics && typeof resume.improvement_metrics === "object"
+          ? ({ ...(resume.improvement_metrics as Record<string, unknown>) })
+          : {};
+
+      let safeImprovementMetrics: Record<string, unknown> = rawMetrics;
+      if (!isUnlocked) {
+        const rawSuggestions = Array.isArray(rawMetrics.suggestions)
+          ? (rawMetrics.suggestions as ResumeSuggestion[])
+          : [];
+        const rawSectionGroups = Array.isArray(rawMetrics.sectionGroups)
+          ? (rawMetrics.sectionGroups as any[])
+          : [];
+        const rawAst =
+          rawMetrics.resumeAST && typeof rawMetrics.resumeAST === "object"
+            ? (rawMetrics.resumeAST as Record<string, unknown>)
+            : null;
+        const redacted = serializeResumeResult(
+          {
+            originalResume: "",
+            tailoredResume: "",
+            suggestions: rawSuggestions,
+            sectionGroups: rawSectionGroups,
+            resumeAST: rawAst,
+          },
+          false
+        );
+        delete rawMetrics.tailoredResume;
+        delete rawMetrics.tailoredContent;
+        delete rawMetrics.fullText;
+        safeImprovementMetrics = {
+          ...rawMetrics,
+          ...(Array.isArray(rawMetrics.suggestions) ? { suggestions: redacted.suggestions } : {}),
+          ...(Array.isArray(rawMetrics.sectionGroups) ? { sectionGroups: redacted.sectionGroups } : {}),
+          ...(rawMetrics.resumeAST ? { resumeAST: redacted.resumeAST } : {}),
+        };
+      }
+
       return {
         id: resume.id,
         createdAt: resume.created_at,
         jobTitle: displayTitle,
         matchScore: (resume.match_score as { after?: number; before?: number })?.after ?? (resume.match_score as { after?: number; before?: number })?.before ?? 0,
-        improvementMetrics: resume.improvement_metrics || {},
+        improvementMetrics: safeImprovementMetrics,
         isPaid: !!payment,
         isUnlocked,
         payment: payment ? {

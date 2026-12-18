@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJsonBodyWithCap, enforceDistributedRateLimit, apiErrorResponse } from "@/app/utils/apiSecurity";
+import {
+  parseJsonBodyWithCap,
+  enforceDistributedRateLimit,
+  apiErrorResponse,
+  methodNotAllowed,
+} from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -20,6 +35,23 @@ const ApplyAffiliateSchema = z.object({
   }),
 });
 
+export function normalizeAndValidateChannelUrl(rawUrl: string): string | null {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    const host = parsed.hostname;
+    if (!host || !host.includes(".") || host.startsWith(".") || host.endsWith(".")) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const parsed = await parseJsonBodyWithCap(req, ApplyAffiliateSchema);
   if (!parsed.ok) return parsed.response;
@@ -34,6 +66,18 @@ export async function POST(req: NextRequest) {
   if (!rate.allowed) return rate.response;
 
   const { name, email, channelUrl, audienceSummary, preferredCode } = parsed.data;
+  const normalizedUrl = normalizeAndValidateChannelUrl(channelUrl);
+  if (!normalizedUrl) {
+    return apiErrorResponse({
+      code: "VALIDATION_ERROR",
+      message: "Please enter a valid website or social channel URL (e.g. https://example.com).",
+      status: 400,
+      fields: {
+        channelUrl: "Enter a valid website or channel URL with a domain name (e.g. https://example.com).",
+      },
+      requestId: parsed.requestId,
+    });
+  }
   const cleanCode = (preferredCode || name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 12) || "PARTNER").toUpperCase();
 
   try {
@@ -42,6 +86,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       code: cleanCode,
+      channelUrl: normalizedUrl,
       referralLink: `https://airesumetailor.com/?ref=${encodeURIComponent(cleanCode)}`,
       message: `Application received for ${email.toLowerCase()}. Share ?ref=${cleanCode} once approved — minimum payout $25 monthly after 7-day refund hold.`,
     });

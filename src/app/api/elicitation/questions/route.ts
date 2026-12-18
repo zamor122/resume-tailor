@@ -12,9 +12,20 @@ import {
   apiErrorResponse,
   checkResumeLikeness,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { FREE_AUDIT_LIMIT } from "@/app/config/pricing";
@@ -167,7 +178,10 @@ export async function POST(req: NextRequest) {
       maxTokens: 1200,
       temperature: 0,
     });
-    const questions = parseElicitationQuestions(stripModelThinking(res.text || ""));
+    const questions = parseElicitationQuestions(stripModelThinking(res.text || ""), {
+      resume: trimmedResume,
+      jobDescription: trimmedJd,
+    });
     if (questions.length > 0) {
       if (questionCache.size > 500) questionCache.clear();
       questionCache.set(cacheKey, questions);

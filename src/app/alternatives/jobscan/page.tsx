@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Jobscan - AI Resume Tailor",
+  title: "Free Alternative to Jobscan (No Subscription)",
   description:
     "Looking for a free Jobscan alternative? AI Resume Tailor offers free ATS resume audits, missing-keyword analysis, and sample bullet previews—with one-time passes from $9 and zero subscriptions.",
   keywords: [

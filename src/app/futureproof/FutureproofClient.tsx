@@ -666,7 +666,7 @@ export default function FutureproofClient({
               <span className="text-sm font-sans text-[#4B5563]">
                 {remainingGenerations !== null
                   ? `${remainingGenerations} free preview generation${remainingGenerations === 1 ? "" : "s"} remaining`
-                  : "1 free guest generation (+1 with free email account)"}
+                  : "1 free guest preview · 2 total free previews with a free email account"}
               </span>
               <button
                 type="button"
@@ -746,6 +746,29 @@ export default function FutureproofClient({
                     </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {analysis.timelineWarnings && analysis.timelineWarnings.length > 0 && (
+              <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#DC2626] text-xs font-sans text-[#991B1B] space-y-1">
+                {analysis.timelineWarnings.map((tw) => (
+                  <p key={tw.toolId}>
+                    <strong>Timeline check ({tw.toolName}):</strong> {tw.message}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {analysis.languageNotice && (
+              <div className="p-3 rounded-lg bg-[#F4F1EA] border border-[#1C2028]/30 text-xs font-sans text-[#374151]">
+                {analysis.languageNotice}
+              </div>
+            )}
+
+            {analysis.aspirationalTools && analysis.aspirationalTools.length > 0 && (
+              <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#D97706] text-xs font-sans text-[#92400E]">
+                <strong>Detected learning goals (not counted as past work):</strong>{" "}
+                {analysis.aspirationalTools.map((t) => t.name).join(", ")} — select &ldquo;Want to learn&rdquo; below to include them transparently as Learning Goals.
               </div>
             )}
 

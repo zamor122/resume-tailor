@@ -24,7 +24,7 @@ export default function Footer() {
             <div
               className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
                 isPom
-                  ? "bg-[#EA375D] border-[2px] border-[#3A0C22] shadow-[0_3px_0_#3A0C22]"
+                  ? "bg-[#C8224A] border-[2px] border-[#3A0C22] shadow-[0_3px_0_#3A0C22]"
                   : "bg-[#FAEAE4] border border-[#D65A38]/25"
               }`}
             >
@@ -67,6 +67,18 @@ export default function Footer() {
             </Link>
             <Link href="/alternatives/jobscan" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Alternatives
+            </Link>
+            <Link href="/cover-letter" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
+              Cover Letter
+            </Link>
+            <Link href="/linkedin" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
+              LinkedIn Review
+            </Link>
+            <Link href="/coaches" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
+              Coaches
+            </Link>
+            <Link href="/affiliates" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
+              Affiliates
             </Link>
             <Link href="/privacy" className="min-h-[44px] inline-flex items-center px-2.5 hover:text-[var(--design-ink)] transition-colors">
               Privacy

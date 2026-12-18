@@ -313,20 +313,21 @@ export function parseResume(resumeText: string): ParsedResume {
     "i"
   );
   
-  // Extract summary: all lines between Summary header and next section header or first job
+  // Extract summary: all lines between Summary (or Objective fallback) header and next section header or first job
   let summary: string | null = null;
   let inSummary = false;
   const summaryLines: string[] = [];
+  const targetHeaderForSummary = sections.includes('Summary') ? 'Summary' : 'Objective';
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const sec = isSectionHeader(line);
-    if (sec === 'Summary') {
+    if (sec === targetHeaderForSummary) {
       inSummary = true;
       continue;
     }
     if (inSummary) {
-      if (sec && sec !== 'Summary') {
+      if (sec && sec !== targetHeaderForSummary) {
         inSummary = false;
         break;
       }
@@ -404,20 +405,35 @@ export function parseResume(resumeText: string): ParsedResume {
       continue;
     }
 
-    // Check if line is a job header with date range (e.g. "Ticketmaster | LiveNation Technical Manager... | April 2026 – Present")
-    const dateMatch = !isBullet(line) && line.match(dateRangeRegex);
+    // Check if line is a job header with date range, even if accidentally dash-prefixed
+    // e.g. "- STORE ASSOCIATE, BRIGHTHOME RETAIL (2016–2018)" (ART-128)
+    const strippedBulletPrefix = line.replace(/^[-•*–—]\s+/, "").trim();
+    const looksLikeDashedJobHeader =
+      inExperienceSection &&
+      isBullet(line) &&
+      (dateRangeRegex.test(strippedBulletPrefix) ||
+        (/^[A-Z0-9][A-Z0-9\s/&.,'-]{3,70}$/.test(strippedBulletPrefix) &&
+          strippedBulletPrefix.includes(",") &&
+          strippedBulletPrefix.length < 85 &&
+          i + 1 < lines.length &&
+          dateRangeRegex.test(lines[i + 1].trim())));
+
+    const headerCandidate = looksLikeDashedJobHeader ? strippedBulletPrefix : line;
+    const dateMatch = (!isBullet(line) || looksLikeDashedJobHeader) ? headerCandidate.match(dateRangeRegex) : null;
 
     if (dateMatch) {
       const dateStr = dateMatch[0].replace(/^\|\s*/, "").trim();
-      const beforeDate = line
+      const beforeDate = headerCandidate
         .replace(dateMatch[0], "")
+        .replace(/\(\s*$/, "")
+        .replace(/\(\s*\)/g, "")
         .trim()
-        .replace(/^[-–—|]+\s*/, "")
-        .replace(/\|\s*$/, "")
+        .replace(/^[-–—|,\s]+/, "")
+        .replace(/[-–—|,\s(]+$/, "")
         .trim();
 
       // Detect caregiving gap / career break entries without merging them into previous role
-      if (/\b(caregiving|sabbatical|career break|parental leave)\b/i.test(beforeDate || line)) {
+      if (/\b(caregiving|sabbatical|career break|parental leave)\b/i.test(beforeDate || headerCandidate)) {
         continue;
       }
 
@@ -425,6 +441,27 @@ export function parseResume(resumeText: string): ParsedResume {
       if (beforeDate.length === 0 && currentExp && !currentExp.dates && !currentExp.description) {
         currentExp.dates = dateStr;
         continue;
+      }
+
+      // If standalone date range follows a title/company bullet line (e.g. "- STORE ASSOCIATE, BRIGHTHOME RETAIL" then "2016 - 2018")
+      if (beforeDate.length === 0 && currentExp && currentExp.description) {
+        const descLines: string[] = String(currentExp.description).split("\n");
+        const lastDesc = (descLines[descLines.length - 1] || "").replace(/^[-•*]\s*/, "").trim();
+        if (lastDesc.length > 0 && lastDesc.length <= 90 && !/[.!?]$/.test(lastDesc)) {
+          descLines.pop();
+          currentExp.description = descLines.join("\n").trim();
+          experience.push(currentExp);
+          const roleParts = lastDesc.includes(",") ? lastDesc.split(",").map((p: string) => p.trim()).filter(Boolean) : [lastDesc];
+          currentExp = {
+            title: roleParts[0] || lastDesc,
+            company: roleParts.length > 1 ? roleParts.slice(1).join(", ") : lastDesc,
+            dates: dateStr,
+            location: null,
+            description: "",
+          };
+          inExperienceSection = true;
+          continue;
+        }
       }
 
       inExperienceSection = true;
@@ -435,18 +472,20 @@ export function parseResume(resumeText: string): ParsedResume {
       let company = beforeDate;
       let title = beforeDate;
       if (beforeDate.includes("|")) {
-        const parts = beforeDate.split("|").map(p => p.trim());
-        company = parts[0];
-        title = parts.slice(1).join(" - ");
+        const parts = beforeDate.split("|").map(p => p.trim()).filter(Boolean);
+        company = parts[0] || "";
+        title = parts.slice(1).join(" - ") || company;
       } else if (beforeDate.includes(" - ") || beforeDate.includes(" — ") || beforeDate.includes(" – ")) {
-        const parts = beforeDate.split(/\s+[-—–]\s+/).map(p => p.trim());
-        const isPart2Title = /(Engineer|Developer|Architect|Manager|Director|Lead|Consultant|Analyst|Designer|Admin|Specialist|Associate|Representative|Assistant|Coordinator|Supervisor|Technician|Nurse|Advisor|Officer|Executive|Administrator)\b/i.test(parts[1] || "");
-        if (isPart2Title) {
-          company = parts[0];
-          title = parts.slice(1).join(" - ");
-        } else {
-          title = parts[0];
-          company = parts.slice(1).join(" - ");
+        const parts = beforeDate.split(/\s+[-—–]\s+/).map(p => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          const isPart2Title = /(Engineer|Developer|Architect|Manager|Director|Lead|Consultant|Analyst|Designer|Admin|Specialist|Associate|Representative|Assistant|Coordinator|Supervisor|Technician|Nurse|Advisor|Officer|Executive|Administrator)\b/i.test(parts[1] || "");
+          if (isPart2Title) {
+            company = parts[0];
+            title = parts.slice(1).join(" - ");
+          } else {
+            title = parts[0];
+            company = parts.slice(1).join(" - ");
+          }
         }
       } else if (beforeDate.includes(",")) {
         const parts = beforeDate.split(",").map(p => p.trim()).filter(Boolean);
@@ -454,21 +493,40 @@ export function parseResume(resumeText: string): ParsedResume {
         if (parts.length >= 2 && part1IsTitle) {
           title = parts[0];
           company = parts.slice(1).join(", ");
+        } else if (parts.length >= 2) {
+          company = parts[0];
+          title = parts.slice(1).join(", ");
         }
       } else {
-        const titleMatch = beforeDate.match(/(.+?)\s+(Senior|Lead|Principal|Staff|Full Stack|Software|Technical|Engineering|Frontend|Backend|Mobile|Cloud|DevOps|Product|Project|Architect|Manager|Director|Engineer|Developer|Specialist)\b(.*)/i);
+        const titleMatch = beforeDate.match(/(.+?)\s+(Senior|Lead|Principal|Staff|Full Stack|Software|Technical|Engineering|Frontend|Backend|Mobile|Cloud|DevOps|Product|Project|Architect|Manager|Director|Engineer|Developer|Specialist|Associate)\b(.*)/i);
         if (titleMatch) {
           company = titleMatch[1].trim();
           title = `${titleMatch[2]}${titleMatch[3]}`.trim();
         }
       }
 
+      const cleanTitle = (title || company || "Role").trim();
+      const cleanCompany = (company || title || "Experience").trim();
       currentExp = {
-        title: title || company,
-        company: company || "Company",
+        title: cleanTitle,
+        company: cleanCompany,
         dates: dateStr,
         location: null,
         description: '',
+      };
+      continue;
+    }
+
+    if (looksLikeDashedJobHeader) {
+      inExperienceSection = true;
+      if (currentExp) experience.push(currentExp);
+      const parts = strippedBulletPrefix.split(",").map((p) => p.trim()).filter(Boolean);
+      currentExp = {
+        title: parts[0] || strippedBulletPrefix,
+        company: parts.length > 1 ? parts.slice(1).join(", ") : strippedBulletPrefix,
+        dates: null,
+        location: null,
+        description: "",
       };
       continue;
     }

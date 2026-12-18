@@ -7,9 +7,20 @@ import {
   checkJobDescriptionLikeness,
   checkResumeLikeness,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { CerebrasProvider } from "@/app/services/providers/cerebras";

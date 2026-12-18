@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { COVER_LETTER_BUMP, getTierConfig } from "@/app/config/pricing";
+import {
+  ALL_VALID_CHECKOUT_TIERS,
+  COVER_LETTER_BUMP,
+  getTierConfig,
+} from "@/app/config/pricing";
+import {
+  getCoverLetterPriceId,
+  getStripePriceIdForTier,
+} from "@/app/config/pricingServer";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { getURL } from "@/app/utils/siteUrl";
@@ -35,9 +43,16 @@ export async function POST(req: NextRequest) {
     const isGuestEmailCheckout =
       guestCheckout && !userId && Boolean(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
 
+    if (guestCheckout && !userId && !isGuestEmailCheckout) {
+      return NextResponse.json(
+        { error: "Enter a valid email address for instant guest checkout, or sign in." },
+        { status: 400 }
+      );
+    }
+
     if (!userId && !isGuestEmailCheckout) {
       return NextResponse.json(
-        { error: "Authentication required. Please sign in to purchase access." },
+        { error: "Authentication required. Enter your email for instant guest checkout or sign in." },
         { status: 401 }
       );
     }
@@ -69,15 +84,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!tier) {
+    const validPublicTiers =
+      ALL_VALID_CHECKOUT_TIERS ?? new Set(["2D", "14D", "30D", "90D", "BUNDLE"]);
+    if (!tier || !validPublicTiers.has(tier)) {
       return NextResponse.json(
-        { error: "tier is required (2D, 14D, 30D, 90D, or BUNDLE)" },
+        { error: tier ? "Invalid tier or price not configured" : "tier is required (2D, 14D, 30D, 90D, or BUNDLE)" },
         { status: 400 }
       );
     }
 
     const tierConfig = getTierConfig(tier);
-    if (!tierConfig || (!tierConfig.priceId && typeof tierConfig.price !== "number")) {
+    const resolvedPriceId =
+      (typeof getStripePriceIdForTier === "function" ? getStripePriceIdForTier(tier) : "") ||
+      tierConfig?.priceId ||
+      "";
+    if (!tierConfig || (!resolvedPriceId && typeof tierConfig.price !== "number")) {
       return NextResponse.json(
         { error: "Invalid tier or price not configured" },
         { status: 400 }
@@ -100,10 +121,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const coverLetterPriceId =
+      (typeof getCoverLetterPriceId === "function" ? getCoverLetterPriceId() : "") ||
+      (COVER_LETTER_BUMP as { priceId?: string })?.priceId ||
+      "";
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
-      tierConfig.priceId && tierConfig.priceId.startsWith("price_")
+      resolvedPriceId && resolvedPriceId.startsWith("price_")
         ? {
-            price: tierConfig.priceId,
+            price: resolvedPriceId,
             quantity: 1,
           }
         : {
@@ -120,9 +145,9 @@ export async function POST(req: NextRequest) {
     ];
     if (includeCoverLetterBump && tier !== "BUNDLE") {
       lineItems.push(
-        COVER_LETTER_BUMP.priceId && COVER_LETTER_BUMP.priceId.startsWith("price_")
+        coverLetterPriceId && coverLetterPriceId.startsWith("price_")
           ? {
-              price: COVER_LETTER_BUMP.priceId,
+              price: coverLetterPriceId,
               quantity: 1,
             }
           : {

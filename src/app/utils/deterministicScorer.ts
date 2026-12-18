@@ -5,8 +5,9 @@ import {
   type SourceFactSet,
 } from "@/app/utils/honestyGrounding";
 
-export const RUBRIC_VERSION = "2026-12-17.v3";
+export const RUBRIC_VERSION = "2026-12-17.v4";
 export const RUBRIC_CHANGELOG = [
+  "2026-12-17.v4: Contextual keyword-evidence weighting + keyword-stuffing detection (ART-129), English -e/-ed/-ing verb stem normalization, and expanded Spanish possessive stoplist (ART-088).",
   "2026-12-17.v3: Unicode-preserving tokenization for Spanish accents, expanded English/Spanish filler stoplists, clinical priority tokens, and removal of bare 'lead'->'leadership' overmatch.",
   "2026-12-17.v2: Expanded filler/function-word stoplist (requires/to/grow/drive/staff/capability), calibrated 100-pt band (removed +10 double-dip bonus), and enforced full-resume line honesty guard.",
   "2026-12-17.v1: Deterministic rubric scoring (45 keyword alignment / 20 concrete impact / 20 role & section fit / 15 ATS cleanliness), filler-word stoplist, synonym normalization, floor guarantee & honesty gate.",
@@ -38,6 +39,7 @@ export const SCORE_FILLER_STOPLIST = new Set<string>([
   "equipo", "cliente", "clientes", "puesto", "cargo", "área", "area", "año", "años", "ano", "anos", "buen",
   "buena", "alta", "alto", "nivel", "uso", "manejo", "conocimiento", "conocimientos", "capacidad", "habilidades",
   "funciones", "responsabilidades", "disponibilidad", "jornada", "tiempo", "completo", "oferta", "salario", "perfil",
+  "nuestra", "nuestro", "nuestras", "nuestros", "también", "tambien", "además", "ademas", "todos", "todas", "cada",
 ]);
 
 const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
@@ -84,6 +86,27 @@ function termAppearsInText(term: string, normalizedText: string): boolean {
     normTerm.replace(/\./g, ""),
     normTerm.replace(/-/g, " "),
   ]);
+
+  // Handle single-word English inflection around silent-e verbs & -ed/-ing forms
+  // e.g. "supervise" <-> "supervised"/"supervising", "schedule" <-> "scheduled"/"scheduling"
+  if (!normTerm.includes(" ") && normTerm.length >= 4) {
+    if (normTerm.endsWith("e") && !normTerm.endsWith("ee")) {
+      const stem = normTerm.slice(0, -1);
+      variants.add(`${stem}ed`);
+      variants.add(`${stem}ing`);
+      variants.add(`${stem}es`);
+      variants.add(`${stem}s`);
+    } else if (normTerm.endsWith("ed") && normTerm.length >= 5) {
+      variants.add(normTerm.slice(0, -2));
+      variants.add(`${normTerm.slice(0, -2)}e`);
+      variants.add(`${normTerm.slice(0, -2)}ing`);
+    } else if (normTerm.endsWith("ing") && normTerm.length >= 6) {
+      variants.add(normTerm.slice(0, -3));
+      variants.add(`${normTerm.slice(0, -3)}e`);
+      variants.add(`${normTerm.slice(0, -3)}ed`);
+    }
+  }
+
   for (const [canonical, aliases] of Object.entries(SYNONYM_EQUIVALENCE)) {
     if (normTerm === canonical || aliases.includes(normTerm)) {
       variants.add(canonical);
@@ -220,7 +243,92 @@ export interface DeterministicScoreBreakdown {
   evidenceScore: number;
   structureScore: number;
   cleanlinessScore: number;
+  keywordStuffingDetected?: boolean;
+  stuffedKeywordWarning?: string;
   keywordPanel: ReturnType<typeof computeKeywordPanel>;
+}
+
+const CONTEXT_ACTION_LINE_RE =
+  /\b(led|built|developed|architected|managed|coordinated|reduced|increased|improved|taught|delivered|administered|resolved|trained|automated|streamlined|saved|operated|oversaw|supervised|scheduled|implemented|designed|launched|maintained|analyzed|prepared|conducted|drove|created|established|picked|packed|audited|monitored|processed|sorted|loaded|unloaded|verified|reconciled|optimized)\b/i;
+
+function analyzeContextualKeywordGrounding(
+  resume: string,
+  foundKeywords: string[]
+): {
+  weightedMatchedCount: number;
+  keywordStuffingDetected: boolean;
+  stuffedKeywordWarning?: string;
+} {
+  const rawLines = resume
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  const actionLines: string[] = [];
+  const stuffedDumpLines: string[] = [];
+  let hasRepetitiveDump = false;
+
+  for (const line of rawLines) {
+    const words = line.toLowerCase().match(/[\p{L}\p{N}#+.\/-]{3,}/gu) || [];
+    const wordCounts = new Map<string, number>();
+    for (const w of words) {
+      if (SCORE_FILLER_STOPLIST.has(w)) continue;
+      wordCounts.set(w, (wordCounts.get(w) || 0) + 1);
+    }
+    const maxRepeatOnLine = Math.max(0, ...wordCounts.values());
+    const hasActionVerb = CONTEXT_ACTION_LINE_RE.test(line);
+    const hasMetric = /\b\d+(?:\.\d+)?%|\$\d+|\b\d+\+\b/.test(line);
+    const isSkillsHeader = /^(?:skills|technical skills|core competencies|keywords)\b/i.test(line);
+
+    // Flag repetitive keyword dumps (e.g. "churn account health time-to-value ... x5") or dense verb-less list lines
+    if (
+      maxRepeatOnLine >= 3 ||
+      (!hasActionVerb && !hasMetric && !isSkillsHeader && words.length >= 12 && wordCounts.size <= words.length * 0.65)
+    ) {
+      hasRepetitiveDump = true;
+      stuffedDumpLines.push(normalizeKeywordTerm(line));
+      continue;
+    }
+
+    if ((hasActionVerb || hasMetric) && line.length >= 24) {
+      actionLines.push(normalizeKeywordTerm(line));
+    }
+  }
+
+  // Fallback action pool when resume is prose without explicit action verbs in our short regex
+  const cleanNonDumpText = rawLines
+    .filter((l) => !stuffedDumpLines.includes(normalizeKeywordTerm(l)))
+    .join("\n");
+  const normCleanActionText = actionLines.join("\n");
+
+  let weightedMatchedCount = 0;
+  let ungroundedDumpOnlyHits = 0;
+
+  for (const kw of foundKeywords) {
+    if (normCleanActionText && termAppearsInText(kw, normCleanActionText)) {
+      weightedMatchedCount += 1.0;
+    } else if (
+      cleanNonDumpText &&
+      termAppearsInText(kw, normalizeKeywordTerm(cleanNonDumpText))
+    ) {
+      // Appears only in a plain skills list or non-action line -> high trust only when supported by real action bullets
+      weightedMatchedCount += actionLines.length >= 2 ? 1.0 : actionLines.length === 1 ? 0.85 : 0.35;
+    } else {
+      // Appeared ONLY inside a stuffed/repetitive dump line -> zero credit
+      ungroundedDumpOnlyHits += 1;
+    }
+  }
+
+  const keywordStuffingDetected = hasRepetitiveDump || ungroundedDumpOnlyHits >= 2;
+  const stuffedKeywordWarning = keywordStuffingDetected
+    ? "Repeated or uncontextualized keyword lists were detected and excluded from match credit. Integrate target skills into authentic action bullets backed by real responsibilities."
+    : undefined;
+
+  return {
+    weightedMatchedCount,
+    keywordStuffingDetected,
+    stuffedKeywordWarning,
+  };
 }
 
 const DOMAIN_SIGNAL_GROUPS: Array<{ name: string; terms: RegExp }> = [
@@ -256,13 +364,16 @@ export function scoreResumeDeterministically(params: {
   const resume = (params.resumeText || "").trim();
   const jd = (params.jobDescription || "").trim();
   const keywordPanel = computeKeywordPanel(resume, jd);
+  const { weightedMatchedCount, keywordStuffingDetected, stuffedKeywordWarning } =
+    analyzeContextualKeywordGrounding(resume, keywordPanel.foundInResume);
 
-  // 1. Keyword alignment (0-45 points)
+  // 1. Keyword alignment (0-45 points) — gated on contextual occurrence (ART-129)
   const kwRatio =
     keywordPanel.totalKeywords > 0
-      ? keywordPanel.matchedCount / keywordPanel.totalKeywords
+      ? Math.min(1, weightedMatchedCount / keywordPanel.totalKeywords)
       : 0;
-  const keywordScore = Math.round(kwRatio * 45);
+  const stuffingPenalty = keywordStuffingDetected ? 10 : 0;
+  const keywordScore = Math.max(0, Math.round(kwRatio * 45) - stuffingPenalty);
 
   // 2. Concrete evidence & action verbs (0-20 points)
   const metricsCount = (resume.match(/\b\d+(?:\.\d+)?%|\$\d+[\d,.]*|\b\d+\+\b/g) || []).length;
@@ -295,15 +406,16 @@ export function scoreResumeDeterministically(params: {
   const hasPlaceholder = /\[(?:X%?|Metric|Company|Number)\]/i.test(resume);
   const hasReasonableLength = resume.length >= 200 && resume.length <= 25000;
   const hasBullets = /(?:^|\n)\s*[-*•○●]/m.test(resume);
-  const cleanlinessScore =
-    (hasReasonableLength ? 7 : 3) + (hasBullets ? 5 : 2) + (hasPlaceholder ? 0 : 3);
+  const rawCleanliness =
+    (hasReasonableLength ? 7 : 3) + (hasBullets ? 5 : 2) + (hasPlaceholder || keywordStuffingDetected ? 0 : 3);
+  const cleanlinessScore = keywordStuffingDetected ? Math.min(6, rawCleanliness) : rawCleanliness;
 
   const rawTotal =
     keywordScore +
     evidenceScore +
     structureScore +
     cleanlinessScore +
-    (resumeDomain && resumeDomain === jdDomain ? 8 : 0);
+    (!keywordStuffingDetected && resumeDomain && resumeDomain === jdDomain ? 8 : 0);
   // Calibrated ceiling (92 max; leaves clear room to distinguish fair vs near-exact matches)
   const boundedScore = Math.max(15, Math.min(92, rawTotal));
 
@@ -314,6 +426,7 @@ export function scoreResumeDeterministically(params: {
     evidenceScore,
     structureScore,
     cleanlinessScore,
+    ...(keywordStuffingDetected ? { keywordStuffingDetected, stuffedKeywordWarning } : {}),
     keywordPanel,
   };
 }

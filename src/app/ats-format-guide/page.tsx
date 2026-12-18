@@ -68,6 +68,13 @@ export default function AtsFormatGuidePage() {
             </ul>
           </section>
 
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">7. File Naming, Bullet Scannability &amp; Recency Sizing</h2>
+            <p>
+              Name every exported resume cleanly using <code>FirstName_LastName_Role_Resume.pdf</code> or <code>.docx</code> without spaces or odd punctuation that some recruiter portals strip or reject. Keep bullets concise at one to two lines, prioritize measurable outcomes from the past three to five years with deeper bullet detail, and keep foundational career entries crisp and strictly chronological so both automated rankers and hiring managers scan your most relevant impact in under ten seconds.
+            </p>
+          </section>
+
           <div className="pt-4 border-t border-gray-200 flex flex-wrap gap-3">
             <Link href="/#tailorResume" className="neo-btn min-h-[44px] inline-flex items-center px-5 py-2.5 bg-[#B8320A] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
               Audit Your Resume Format Free →

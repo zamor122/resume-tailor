@@ -7,7 +7,7 @@ import FreeAuditEmailCapture from "./FreeAuditEmailCapture";
 export const metadata: Metadata = {
   title: "Free ATS Resume Audit — January Hiring Sprint",
   description:
-    `Run ${FREE_AUDIT_LIMIT} free deterministic ATS resume audits, inspect missing keywords and 2–3 unlocked sample bullet rewrites, and upgrade only if needed ($9–$49 one-time).`,
+    `Run ${FREE_AUDIT_LIMIT} free deterministic ATS resume audits, inspect missing keywords and 2–3 unlocked sample bullet rewrites, and upgrade only if needed ($9–$79 one-time).`,
   alternates: { canonical: "https://airesumetailor.com/free-audit" },
   openGraph: {
     title: "Free ATS Resume Audit — January Hiring Sprint",
@@ -21,6 +21,7 @@ export const metadata: Metadata = {
 export default function FreeAuditPage() {
   const entryTier = TIME_BASED_TIERS.find((t) => t.tier === "2D");
   const seasonTier = TIME_BASED_TIERS.find((t) => t.tier === "90D");
+  const bundleTier = TIME_BASED_TIERS.find((t) => t.tier === "BUNDLE");
 
   return (
     <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-12 px-4">
@@ -60,7 +61,7 @@ export default function FreeAuditPage() {
               href="/pricing"
               className="min-h-[44px] inline-flex items-center px-3 text-sm font-mono font-bold underline text-[#1C2028]"
             >
-              See ${entryTier?.price ?? 9}–${seasonTier?.price ?? 49} One-Time Passes
+              See ${entryTier?.price ?? 9}–${bundleTier?.price ?? 79} One-Time Passes
             </Link>
           </div>
         </section>
@@ -94,11 +95,19 @@ export default function FreeAuditPage() {
             Unlike pay-walled builders that hide every diagnostic number until you enter a credit card, your first guest audit (plus {FREE_AUDIT_LIMIT} free audits on a confirmed account) immediately displays your before/projected match score, a clean missing-keyword breakdown, full document structure health checks, and 2–3 real unlocked tailored bullets you can inspect side-by-side against your original lines.
           </p>
           <p>
-            When you&apos;re ready to export every approved change into Workday-safe PDF or editable Microsoft Word (<code>.docx</code>), choose a 48-hour weekend sprint pass (${entryTier?.price ?? 9}), a 14-day or 30-day active search pass, or the full ${seasonTier?.price ?? 49} 90-day seasonal pass with zero auto-renewals. Explore our{" "}
+            When you&apos;re ready to export every approved change into Workday-safe PDF or editable Microsoft Word (<code>.docx</code>), choose a 48-hour weekend sprint pass (${entryTier?.price ?? 9}), a 14-day or 30-day active search pass, the ${seasonTier?.price ?? 49} 90-day seasonal pass, or the complete ${bundleTier?.price ?? 79} Career Bundle with zero auto-renewals. Explore our{" "}
             <Link href="/templates" className="underline font-bold text-[#1C2028]">
               single-column ATS templates
-            </Link>{" "}
-            or learn how we compare in our{" "}
+            </Link>
+            ,{" "}
+            <Link href="/cover-letter" className="underline font-bold text-[#1C2028]">
+              AI cover letter generator
+            </Link>
+            ,{" "}
+            <Link href="/linkedin" className="underline font-bold text-[#1C2028]">
+              LinkedIn optimizer
+            </Link>
+            , or learn how we compare in our{" "}
             <Link href="/vs/jobscan" className="underline font-bold text-[#1C2028]">
               Jobscan comparison
             </Link>

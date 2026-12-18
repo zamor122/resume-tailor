@@ -931,16 +931,26 @@ export function groupSuggestionsBySection(
           Boolean(s.section && exp.company && s.section.toLowerCase().includes(exp.company.toLowerCase())))
     );
 
+    const companyClean = (exp.company || "").trim();
+    const titleClean = (exp.title || "").trim();
+    const headingParts: string[] = [];
+    if (companyClean && companyClean !== "Company") headingParts.push(companyClean);
+    if (titleClean && titleClean.toLowerCase() !== companyClean.toLowerCase()) {
+      headingParts.push(titleClean);
+    }
+    const groupTitle = headingParts.join(" – ") || exp.dates || `Role ${i + 1}`;
+    const auditTarget = companyClean && companyClean !== "Company" ? companyClean : (titleClean || "this role");
+
     groups.push({
       id: `section-exp-${i}`,
       sectionType: "experience",
-      title: `${exp.company} – ${exp.title}`,
+      title: groupTitle,
       subtitle: [exp.dates, exp.location].filter(Boolean).join(" • "),
       jobIndex: i,
       orderIndex: groups.length,
       status: matchingSugs.length > 0 ? "ready" : "unchanged",
       auditRationale: matchingSugs.length > 0
-        ? `Targeted keyword and metric enhancements for ${exp.company}`
+        ? `Targeted keyword and metric enhancements for ${auditTarget}`
         : "Preserved authentic original tenure without edits",
       suggestions: matchingSugs,
       originalContent: exp.description || "",

@@ -57,6 +57,19 @@ export function apiErrorResponse(params: {
   );
 }
 
+/**
+ * Consistent HTTP 405 response with Allow header & JSON error envelope (ART-142).
+ */
+export function methodNotAllowed(allowedMethods: string[] = ["POST"]): NextResponse {
+  const allowValue = allowedMethods.join(", ");
+  return apiErrorResponse({
+    code: "METHOD_NOT_ALLOWED",
+    message: `Method not allowed. Use ${allowValue}.`,
+    status: 405,
+    headers: { Allow: allowValue },
+  });
+}
+
 // ============================================================================
 // Shared JSON Parse + Size Cap + Zod Validation Guard (ART-063, ART-066, ART-068)
 // ============================================================================
@@ -465,7 +478,7 @@ export interface ResumeLikenessResult {
 }
 
 const RESUME_SECTION_RE =
-  /\b(experience|work history|employment|education|skills|summary|objective|projects|certifications|experiencia|educación|habilidades|resumen|berufserfahrung|ausbildung|fähigkeiten)\b/i;
+  /^\s*(?:#+\s*)?(?:experience|work history|work experience|professional experience|employment|employment history|education|skills|core competencies|summary|professional summary|objective|projects|certifications|experiencia|educación|habilidades|resumen|berufserfahrung|ausbildung|fähigkeiten)\s*(?::|\n|$)/im;
 const DATE_RANGE_OR_YEAR_RE = /\b(19\d{2}|20[0-2]\d|present|current|actualidad|gegenwart)\b/i;
 const ROLE_TITLE_RE =
   /\b(engineer|developer|manager|director|lead|analyst|consultant|designer|coordinator|supervisor|specialist|administrator|nurse|physician|teacher|representative|associate|assistant|architect|technician|accountant|intern|gerente|ingeniero|desarrollador|enfermer[oa]|profesor)\b/i;
@@ -511,16 +524,25 @@ export function checkResumeLikeness(rawText: string): ResumeLikenessResult {
   }
 
   const hasSection = RESUME_SECTION_RE.test(text);
+  const hasBulletList = /(?:^|\n)\s*[-*•●○▪]\s+\S+/m.test(text);
   const hasDates = DATE_RANGE_OR_YEAR_RE.test(text);
   const hasRole = ROLE_TITLE_RE.test(text);
   const hasContact = CONTACT_RE.test(text);
 
-  // Cover letter detection: salutation + first-person prose without resume sections/dates
-  const looksLikeCoverLetter =
-    /\b(dear\s+(hiring manager|recruiter|sir|madam|team)|to whom it may concern|sincerely|warm regards|best regards)\b/i.test(
+  // Cover letter detection (ART-065 regression): catch salutations, closings, and first-person
+  // application prose even when repeated/duplicated or when casual words like "experience" appear inside prose.
+  const coverSalutationOrClosing =
+    /\b(dear\s+(?:hiring\s+manager|hiring\s+team|recruiter|recruiters|sir|madam|talent\s+team|[\w.\s]{1,24}\s+team)|to\s+whom\s+it\s+may\s+concern|sincerely|respectfully|warm\s+regards|best\s+regards|kind\s+regards)\b/i.test(
       text
-    ) &&
-    !hasSection;
+    );
+  const coverBodySignals = (
+    text.match(
+      /\b(i\s+am\s+writing\s+to\s+(?:express|apply)|excited\s+to\s+apply|please\s+accept\s+my\s+application|attached\s+(?:please\s+find|is)\s+my\s+resume|thank\s+you\s+for\s+(?:your\s+)?time\s+and\s+consideration|position\s+(?:of|at)|make\s+me\s+a\s+strong\s+(?:fit|candidate))\b/gi
+    ) || []
+  ).length;
+  const looksLikeCoverLetter =
+    (coverSalutationOrClosing && !hasSection && !hasBulletList) ||
+    (coverBodySignals >= 2 && !hasSection && !hasBulletList);
 
   if (looksLikeCoverLetter) {
     return {

@@ -59,12 +59,13 @@ export async function generateMetadata({
       url,
       type: "website",
       siteName: "AI Resume Tailor",
+      images: ["https://airesumetailor.com/opengraph-image"],
     },
     keywords: [
-      `add AI experience to ${role} resume`,
-      `AI tools for ${roleName.toLowerCase()} resume`,
-      `${role} AI skills resume examples`,
-      "Futureproof AI Resume Tailor",
+      `frame real AI work on ${role} resume`,
+      `AI workflows for ${roleName.toLowerCase()}`,
+      `${role} AI fluency resume examples`,
+      "Futureproof Honest AI Builder",
     ],
   };
 }
@@ -93,8 +94,8 @@ export default async function FutureproofRolePage({
         .join(", ")} tied directly to responsibilities already on your resume.`,
     },
     {
-      q: `How do I add AI experience if I haven't formally used AI at work yet?`,
-      a: `Futureproof analyzes your existing work history, matches verified ${roleName.toLowerCase()} AI tools to your daily workflows, protects your timeline (never placing 2023+ tools on older roles), and gives you plain-English 30-second interview scripts.`,
+      q: `How does Futureproof help if I haven't formally used AI tools at work yet?`,
+      a: `We never fabricate prior AI work history. You confirm only tools you have genuinely used (and Futureproof places any tools you want to learn into a clearly labeled Learning Goals section with plain-English 30-second interview scripts).`,
     },
     {
       q: `Does Futureproof require a monthly subscription?`,
@@ -197,7 +198,7 @@ export default async function FutureproofRolePage({
                 <Link
                   key={r}
                   href={`/futureproof/${r}`}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-[#1C2028] font-mono text-xs font-bold text-[#1C2028] hover:bg-[#FF5722] hover:text-white transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-lg bg-white border border-[#1C2028] font-mono text-xs font-bold text-[#1C2028] hover:bg-[#B8320A] hover:text-white transition-colors"
                 >
                   {ROLE_DISPLAY_NAMES[r] || r}
                 </Link>

@@ -38,13 +38,33 @@ export interface RecommendedToolView {
   shortDescription: string;
 }
 
+export interface MentionedToolContext {
+  id: string;
+  name: string;
+  tier: ToolTier;
+  matchedText: string;
+  confidenceNote?: string;
+}
+
+export interface TimelineWarningItem {
+  toolId: string;
+  toolName: string;
+  claimedYear: number;
+  introducedYear: number;
+  message: string;
+}
+
 export interface FutureproofAnalyzeResponse {
   industry: IndustryCategory;
   industryDisplayName: string;
   subRoleLabel: string;
   detectedRoles: DetectedRole[];
   hasRecentRoles: boolean;
-  mentionedTools?: Array<{ id: string; name: string; tier: ToolTier; matchedText: string }>;
+  mentionedTools?: MentionedToolContext[];
+  aspirationalTools?: Array<{ id: string; name: string; matchedText: string }>;
+  timelineWarnings?: TimelineWarningItem[];
+  detectedLanguage?: "en" | "es" | "other";
+  languageNotice?: string;
   classificationConfidence?: "high" | "medium" | "low";
   recommendedTools: RecommendedToolView[];
 }
@@ -96,6 +116,7 @@ export interface FutureproofGenerateResponse {
   unlockedCount: number;
   cached?: boolean;
   rubricVersion?: string;
+  timelineWarnings?: TimelineWarningItem[];
   remainingGenerations?: number | null;
 }
 

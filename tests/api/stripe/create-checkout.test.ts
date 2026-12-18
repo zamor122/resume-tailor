@@ -29,6 +29,7 @@ vi.mock('@/app/utils/accessManagerServer', () => ({
 
 vi.mock('@/app/config/pricing', () => ({
   getTierConfig: (...args: unknown[]) => mockGetTierConfig(...args),
+  ALL_VALID_CHECKOUT_TIERS: new Set(['2D', '14D', '30D', '90D', 'BUNDLE']),
   COVER_LETTER_BUMP: {
     tier: 'COVER_LETTER',
     price: 7.0,
@@ -36,6 +37,16 @@ vi.mock('@/app/config/pricing', () => ({
     label: 'AI Cover Letter Add-On (+$7)',
     description: 'Honest cover letter add-on',
   },
+}));
+
+vi.mock('@/app/config/pricingServer', () => ({
+  getStripePriceIdForTier: (tier: string) => {
+    if (tier === '14D') return 'price_14d_test';
+    if (tier === '2D') return 'price_2d_test';
+    if (tier === '30D') return 'price_30d_test';
+    return '';
+  },
+  getCoverLetterPriceId: () => '',
 }));
 
 vi.mock('@/app/utils/siteUrl', () => ({
@@ -49,9 +60,9 @@ describe('POST /api/stripe/create-checkout', () => {
     mockVerifyUserIdMatch.mockReturnValue({ ok: true });
     mockGetAccessInfoServer.mockResolvedValue({ hasAccess: false, isExpired: true });
     mockGetTierConfig.mockImplementation((tier: string) => {
-      if (tier === '7D') return { tier: '7D', priceId: 'price_7d_test', durationDays: 7 };
-      if (tier === '2D') return { tier: '2D', priceId: 'price_2d_test', durationDays: 2 };
-      if (tier === '30D') return { tier: '30D', priceId: 'price_30d_test', durationDays: 30 };
+      if (tier === '14D') return { tier: '14D', price: 19.0, durationDays: 14 };
+      if (tier === '2D') return { tier: '2D', price: 9.0, durationDays: 2 };
+      if (tier === '30D') return { tier: '30D', price: 29.0, durationDays: 30 };
       return undefined;
     });
     mockCreateSession.mockResolvedValue({
@@ -101,7 +112,7 @@ describe('POST /api/stripe/create-checkout', () => {
 
     const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
       method: 'POST',
-      body: JSON.stringify({ userId: 'user-123', tier: '7D' }),
+      body: JSON.stringify({ userId: 'user-123', tier: '14D' }),
     });
 
     const res = await POST(req);
@@ -143,7 +154,7 @@ describe('POST /api/stripe/create-checkout', () => {
 
     const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
       method: 'POST',
-      body: JSON.stringify({ userId: 'user-123', tier: 'INVALID_TIER' }),
+      body: JSON.stringify({ userId: 'user-123', tier: '30D' }),
     });
 
     const res = await POST(req);
@@ -157,7 +168,7 @@ describe('POST /api/stripe/create-checkout', () => {
       method: 'POST',
       body: JSON.stringify({
         userId: 'user-123',
-        tier: '7D',
+        tier: '14D',
         email: 'candidate@example.com',
         resumeId: 'resume-xyz',
       }),
@@ -174,9 +185,9 @@ describe('POST /api/stripe/create-checkout', () => {
       payment_method_types: ['card', 'amazon_pay'],
       allow_promotion_codes: true,
       invoice_creation: { enabled: true },
-      line_items: [{ price: 'price_7d_test', quantity: 1 }],
+      line_items: [{ price: 'price_14d_test', quantity: 1 }],
       metadata: {
-        tier: '7D',
+        tier: '14D',
         resumeId: 'resume-xyz',
         userId: 'user-123',
       },
@@ -228,7 +239,7 @@ describe('POST /api/stripe/create-checkout', () => {
 
     const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
       method: 'POST',
-      body: JSON.stringify({ userId: 'user-123', tier: '7D' }),
+      body: JSON.stringify({ userId: 'user-123', tier: '14D' }),
     });
 
     const res = await POST(req);

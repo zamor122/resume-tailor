@@ -113,13 +113,94 @@ ${jobDescription.slice(0, 3000)}
 Output ONLY a JSON array of 3 to 5 strings, e.g. ["Question one?", "Question two?"]. No other text.`;
 }
 
+function bigrams(s: string): Set<string> {
+  const clean = s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const out = new Set<string>();
+  for (let i = 0; i < clean.length - 1; i++) {
+    out.add(clean.slice(i, i + 2));
+  }
+  return out;
+}
+
+function diceSimilarity(a: string, b: string): number {
+  const ba = bigrams(a);
+  const bb = bigrams(b);
+  if (ba.size === 0 || bb.size === 0) return 0;
+  let overlap = 0;
+  for (const g of ba) if (bb.has(g)) overlap += 1;
+  return (2 * overlap) / (ba.size + bb.size);
+}
+
+function toTitleCaseEntity(s: string): string {
+  return s
+    .split(/\s+/)
+    .map((w) => (w.length <= 2 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .join(" ");
+}
+
+/**
+ * Prevents entity hallucination in generated elicitation questions (ART-130):
+ * if a question invents a multi-word proper noun (e.g. "Brighthouse Retail" when the resume
+ * says "BRIGHTHOME RETAIL"), snap to the closest verbatim entity from the resume/JD or strip it.
+ */
+export function sanitizeElicitationEntities(
+  question: string,
+  sourceResume: string,
+  jobDescription: string
+): string {
+  const combinedSource = `${sourceResume || ""}\n${jobDescription || ""}`;
+  const lowerCombined = combinedSource.toLowerCase();
+  if (!lowerCombined.trim()) return question;
+
+  // Collect candidate 2-4 word organization/product phrases from source (e.g. "BRIGHTHOME RETAIL", "Acme Corp")
+  const sourceEntityMatches =
+    combinedSource.match(/\b[A-Z][A-Za-z0-9&'.-]{1,}(?:[ \t]+[A-Z][A-Za-z0-9&'.-]{1,}){1,3}\b/g) || [];
+  const sourceEntities = Array.from(new Set(sourceEntityMatches.map((e) => e.trim())));
+
+  const IGNORE_LEAD_WORDS = new Set([
+    "What", "How", "When", "Where", "Which", "Who", "Why", "Did", "Do", "Does",
+    "Can", "Could", "Would", "Tell", "Think", "During", "Across", "Between", "Roughly",
+  ]);
+
+  return question.replace(
+    /\b([A-Z][a-z]{2,}(?:[ \t]+(?:[A-Z][a-z]{2,}|[A-Z]{2,})){1,3})\b/g,
+    (fullMatch) => {
+      const words = fullMatch.split(/\s+/);
+      if (IGNORE_LEAD_WORDS.has(words[0])) {
+        const rest = words.slice(1).join(" ");
+        if (!rest.includes(" ")) return fullMatch;
+        if (lowerCombined.includes(rest.toLowerCase())) return fullMatch;
+      }
+      if (lowerCombined.includes(fullMatch.toLowerCase())) {
+        return fullMatch;
+      }
+      let bestMatch: string | null = null;
+      let bestScore = 0;
+      for (const src of sourceEntities) {
+        const sim = diceSimilarity(fullMatch, src);
+        if (sim > bestScore) {
+          bestScore = sim;
+          bestMatch = src;
+        }
+      }
+      if (bestMatch && bestScore >= 0.58) {
+        return bestMatch === bestMatch.toUpperCase() ? toTitleCaseEntity(bestMatch) : bestMatch;
+      }
+      return "that role";
+    }
+  );
+}
+
 /**
  * Parse a model response into 3-5 clean, jargon-free questions.
  * Returns [] when the model produced nothing usable, so the caller can fall back to the
  * generic questions AND label them as such — padding here used to make a silent model
  * miss indistinguishable from a real generation (the route labelled both "generated").
  */
-export function parseElicitationQuestions(rawText: string): ElicitationQuestion[] {
+export function parseElicitationQuestions(
+  rawText: string,
+  context?: { resume?: string; jobDescription?: string }
+): ElicitationQuestion[] {
   const candidates: string[] = [];
 
   try {
@@ -144,15 +225,16 @@ export function parseElicitationQuestions(rawText: string): ElicitationQuestion[
   }
 
   // The model does not always honour "Output ONLY a JSON array" — it may reply with a
-  // numbered or bulleted list of questions in prose. This is the line-based fallback the
-  // comment above always advertised but which was never implemented, so genuinely
-  // tailored questions were being thrown away and replaced by the generic ones.
+  // numbered or bulleted list of questions in prose.
   if (candidates.length === 0) {
     candidates.push(...extractLineQuestions(rawText));
   }
 
   const unique: string[] = [];
-  for (const q of candidates) {
+  for (const rawQ of candidates) {
+    const q = context?.resume
+      ? sanitizeElicitationEntities(rawQ, context.resume, context.jobDescription || "")
+      : rawQ;
     if (!isPlainEnglish(q)) continue;
     if (unique.some((existing) => existing.toLowerCase() === q.toLowerCase())) continue;
     unique.push(q);

@@ -33,6 +33,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: {
       canonical: `https://airesumetailor.com/keywords/${role.slug}`,
     },
+    openGraph: {
+      title: `${role.title} Resume Keywords & ATS Guide (2026)`,
+      description: `Discover the top ATS keywords, required technical skills, and high-impact action verbs to tailor your ${role.title} resume for top employers.`,
+      url: `https://airesumetailor.com/keywords/${role.slug}`,
+      images: ["https://airesumetailor.com/opengraph-image"],
+    },
   };
 }
 
@@ -176,6 +182,9 @@ export default async function RoleKeywordPage({ params }: Props) {
         </p>
         <p>
           To strengthen your {role.title} application ethically, map each target keyword back to real projects, tools, workflows, and measurable outcomes you directly owned. Keep formatting single-column, place certifications under a dedicated section rather than merging them into education headers, and export selectable PDF or editable Microsoft Word (<code>.docx</code>) files before submitting.
+        </p>
+        <p>
+          When comparing competing {role.title} applicants, screening systems score both exact phrase alignment and supporting accomplishment context: pairing tools such as {role.keywords.slice(0, 3).join(", ")} directly with verifiable operational metrics or team scope distinguishes real hands-on delivery from bare keyword stuffing.
         </p>
         <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 pt-2">
           Pre-Submission {role.title} ATS &amp; Recruiter Checklist

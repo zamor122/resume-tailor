@@ -6,11 +6,13 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SECRET_KEY = 'test-secret-key';
 
 const mockGetFreeResumeIdsServer = vi.fn();
+const mockGetAccessInfoServer = vi.fn();
 const mockRequireAuth = vi.fn();
 const mockVerifyUserIdMatch = vi.fn();
 
 vi.mock('@/app/utils/accessManagerServer', () => ({
   getFreeResumeIdsServer: (...args: unknown[]) => mockGetFreeResumeIdsServer(...args),
+  getAccessInfoServer: (...args: unknown[]) => mockGetAccessInfoServer(...args),
 }));
 
 vi.mock('@/app/utils/auth', () => ({

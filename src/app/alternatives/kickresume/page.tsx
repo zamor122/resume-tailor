@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Kickresume - AI Resume Tailor",
+  title: "Free Alternative to Kickresume (No Subscription)",
   description:
     "Looking for a free Kickresume alternative? AI Resume Tailor offers free ATS audits and sample bullet previews tailored to any job posting—plus one-time passes from $9 and zero templates required.",
   keywords: [

@@ -435,20 +435,20 @@ export default function AuthModal({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="neo-btn w-full px-4 py-2.5 rounded-lg bg-[#FF5722] hover:bg-[#E64A19] text-white font-mono font-bold text-xs uppercase tracking-wider border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="neo-btn min-h-[44px] w-full px-4 py-2.5 rounded-lg bg-[#C8224A] hover:bg-[#A91B3D] text-white font-mono font-bold text-xs uppercase tracking-wider border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? "CONNECTING..." : mode === "signup" ? "⚡ CREATE FREE ACCOUNT" : "⚡ SIGN IN"}
                 </button>
               </form>
 
               {/* Toggle Mode */}
-              <div className="mt-4 text-center text-xs font-mono text-gray-600">
+              <div className="mt-4 text-center text-xs font-mono text-gray-700">
                 {mode === "signin" ? (
                   <>
                     New to AI Resume Tailor?{" "}
                     <button
                       onClick={() => setMode("signup")}
-                      className="text-[#FF5722] font-bold hover:underline"
+                      className="min-h-[44px] inline-flex items-center px-1 text-[#C8224A] font-bold hover:underline"
                     >
                       Create account
                     </button>
@@ -458,7 +458,7 @@ export default function AuthModal({
                     Already registered?{" "}
                     <button
                       onClick={() => setMode("signin")}
-                      className="text-[#FF5722] font-bold hover:underline"
+                      className="min-h-[44px] inline-flex items-center px-1 text-[#C8224A] font-bold hover:underline"
                     >
                       Sign in
                     </button>
@@ -472,7 +472,7 @@ export default function AuthModal({
           <div className="mt-4 pt-3 border-t border-[#1C2028]/15 text-center">
             <button
               onClick={handleClose}
-              className="text-xs font-mono text-gray-500 hover:text-[#1C2028] transition-colors"
+              className="min-h-[44px] inline-flex items-center px-3 text-xs font-mono text-[#4B5563] hover:text-[#1C2028] transition-colors"
             >
               Continue as guest (preview mode)
             </button>
