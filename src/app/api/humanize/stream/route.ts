@@ -37,9 +37,20 @@ import {
   checkJobDescriptionLikeness,
   checkResumeLikeness,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import { getGuestTokenFromRequest, setGuestTokenCookie } from "@/app/lib/authCookies";
 import {
   GUEST_RUN_TTL_MS,
@@ -371,10 +382,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (authenticatedUserId) {
-    // ART-003: Pre-flight entitlement check BEFORE calibration / cache replay for new jobs / Cerebras inference
+    // ART-003 + ART-131: Pre-flight entitlement check & quota count resolution (even on cache hits)
     try {
       const accessInfo = await getAccessInfoServer(authenticatedUserId);
-      if (!accessInfo?.hasAccess && !existingOwnerResumeId) {
+      if (!accessInfo?.hasAccess) {
         const { count } = await supabaseAdmin
           .from("resumes")
           .select("id", { count: "exact", head: true })
@@ -382,7 +393,7 @@ export async function POST(req: NextRequest) {
           .eq("counted_against_quota", true);
         const used = count ?? 0;
         remainingAuditsBeforeRun = Math.max(0, FREE_AUDIT_LIMIT - used);
-        if (used >= FREE_AUDIT_LIMIT) {
+        if (!existingOwnerResumeId && used >= FREE_AUDIT_LIMIT) {
           await recordExhaustedAccountSubnetLock(req);
           return apiErrorResponse({
             code: "FREE_AUDITS_EXHAUSTED",
@@ -457,19 +468,6 @@ export async function POST(req: NextRequest) {
       ? Boolean((await getAccessInfoServer(authenticatedUserId))?.hasAccess)
       : false;
     const obfuscationCache = obfuscateResume(resume, cachedWinner.tailoredResume);
-    const serializedCache = serializeResumeResult(
-      {
-        originalResume: resume,
-        tailoredResume: cachedWinner.tailoredResume,
-        obfuscatedResume: obfuscationCache.obfuscatedResume,
-        contentMap: obfuscationCache.contentMap,
-        suggestions: cachedWinner.suggestions as any[],
-        sectionGroups: cachedWinner.sectionGroups as any[],
-        resumeAST: cachedWinner.resumeAST as any,
-        freeReveal: obfuscationCache.freeReveal,
-      },
-      isUnlockedCache
-    );
     const cacheScoreDelta = cachedWinner.afterScore - cachedWinner.beforeScore;
     const jdForCache = jobDescription || "";
     const detCachePanel = jdForCache ? computeKeywordPanel(resume, jdForCache) : null;
@@ -479,6 +477,47 @@ export async function POST(req: NextRequest) {
           missingKeywords: detCachePanel.missingKeywords,
         }
       : cachedWinner.keywordGap;
+
+    const cacheKeywordGrounding = groundKeywordsWithEvidence({
+      sourceResume: resume,
+      candidateKeywords: [
+        ...(finalCacheKeywordGap?.missingKeywords || []),
+        ...(finalCacheKeywordGap?.foundInResume || []),
+      ],
+      calibrationAnswers: userSuppliedFacts,
+    });
+    const cacheUngroundedSet = new Set(
+      cacheKeywordGrounding.optionalIfTrueKeywords.map((k) => k.keyword.toLowerCase())
+    );
+    const vettedCachedSuggestions = (cachedWinner.suggestions || []).map((sug: any) => {
+      if (sug?.honestyReverted || !Array.isArray(sug?.addedMissingKeywords)) {
+        return sug?.honestyReverted ? { ...sug, addedMissingKeywords: [] } : sug;
+      }
+      const finalText = String(sug.suggestedText || "").toLowerCase();
+      return {
+        ...sug,
+        addedMissingKeywords: sug.addedMissingKeywords.filter(
+          (kw: string) =>
+            typeof kw === "string" &&
+            !cacheUngroundedSet.has(kw.trim().toLowerCase()) &&
+            finalText.includes(kw.trim().toLowerCase())
+        ),
+      };
+    });
+
+    const serializedCache = serializeResumeResult(
+      {
+        originalResume: resume,
+        tailoredResume: cachedWinner.tailoredResume,
+        obfuscatedResume: obfuscationCache.obfuscatedResume,
+        contentMap: obfuscationCache.contentMap,
+        suggestions: vettedCachedSuggestions,
+        sectionGroups: cachedWinner.sectionGroups as any[],
+        resumeAST: cachedWinner.resumeAST as any,
+        freeReveal: obfuscationCache.freeReveal,
+      },
+      isUnlockedCache
+    );
 
     let cachedResumeId = existingOwnerResumeId;
     if (!cachedResumeId) {
@@ -557,6 +596,8 @@ export async function POST(req: NextRequest) {
                   ? "Final tailored match score"
                   : "Projected match score if you unlock all changes",
                 keywordGap: finalCacheKeywordGap,
+                groundedKeywords: cacheKeywordGrounding.groundedKeywords,
+                optionalIfTrueKeywords: cacheKeywordGrounding.optionalIfTrueKeywords,
                 validationResult: null,
                 contentMap: serializedCache.contentMap,
                 freeReveal: serializedCache.freeReveal,
@@ -679,7 +720,7 @@ export async function POST(req: NextRequest) {
 
         // Execute graph with live per-tool & node-by-node update streaming
         let agentResult: AgentState = {} as AgentState;
-        const GRAPH_TIMEOUT_MS = 46_000;
+        const GRAPH_TIMEOUT_MS = 52_000;
         let graphTimedOut = false;
         let graphTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -813,8 +854,6 @@ export async function POST(req: NextRequest) {
         const tailoredResume = selectedCandidate.winner.tailoredResume || placeholderSanitized;
         const finalBeforeScore = selectedCandidate.beforeScore;
         const finalAfterScore = selectedCandidate.afterScore;
-        const vettedSuggestions = selectedCandidate.winner.suggestions;
-        // ART-042 / ART-088: keywordGap.foundInResume is strictly computed against raw source resume
         const detPanel = jdForScoring
           ? computeKeywordPanel(resume, jdForScoring)
           : null;
@@ -832,6 +871,29 @@ export async function POST(req: NextRequest) {
             ...(finalKeywordGap?.foundInResume || []),
           ],
           calibrationAnswers: userSuppliedFacts,
+        });
+
+        // ART-006: Never label ungrounded JD buzzwords or reverted terms as "added" keywords on suggestions
+        const ungroundedSet = new Set(
+          keywordGrounding.optionalIfTrueKeywords.map((k) => k.keyword.toLowerCase())
+        );
+        const vettedSuggestions = selectedCandidate.winner.suggestions.map((sug: any) => {
+          if (sug?.honestyReverted || !Array.isArray(sug?.addedMissingKeywords)) {
+            return sug?.honestyReverted
+              ? { ...sug, addedMissingKeywords: [] }
+              : sug;
+          }
+          const finalText = String(sug.suggestedText || "").toLowerCase();
+          const filteredAdded = sug.addedMissingKeywords.filter(
+            (kw: string) =>
+              typeof kw === "string" &&
+              !ungroundedSet.has(kw.trim().toLowerCase()) &&
+              finalText.includes(kw.trim().toLowerCase())
+          );
+          return {
+            ...sug,
+            addedMissingKeywords: filteredAdded,
+          };
         });
 
         // Obfuscate for unauthorized / teaser view & persist canonical run (defer section streaming until isUnlocked is resolved — ART-022)

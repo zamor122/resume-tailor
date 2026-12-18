@@ -9,9 +9,20 @@ import {
   apiErrorResponse,
   checkResumeLikeness,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 
 export const runtime = "nodejs";
 export const maxDuration = 45;

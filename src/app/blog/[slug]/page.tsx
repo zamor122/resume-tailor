@@ -35,8 +35,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Post Not Found" };
   }
   const url = `${SITE_URL}/blog/${slug}`;
+  // Root layout template appends " | AI Resume Tailor"; clamp slug title cleanly to avoid bloated >75ch SERP titles (ART-140)
+  const conciseTitle =
+    post.title.length > 52
+      ? `${post.title.slice(0, 49).replace(/\s+\S*$/, "")}...`
+      : post.title;
+  const ogImage = `${SITE_URL}/opengraph-image`;
+
   return {
-    title: `${post.title} - AI Resume Tailor Field Manual`,
+    title: conciseTitle,
     description: post.description,
     alternates: {
       canonical: url,
@@ -49,11 +56,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       publishedTime: post.published_at,
       modifiedTime: post.created_at,
       siteName: "AI Resume Tailor",
+      images: [{ url: ogImage, width: 1200, height: 630, alt: post.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: post.title,
       description: post.description,
+      images: [ogImage],
     },
     robots: {
       index: true,
@@ -183,7 +192,14 @@ export default async function BlogPostPage({ params }: PageProps) {
             className="prose prose-slate max-w-none text-[#1C2028] font-sans leading-relaxed space-y-4"
             itemProp="articleBody"
           >
-            <ReactMarkdown>{post.body}</ReactMarkdown>
+            <ReactMarkdown
+              components={{
+                // ART-140: Header already renders the sole semantic <h1>; demote any markdown # H1 to <h2>
+                h1: ({ children }) => <h2>{children}</h2>,
+              }}
+            >
+              {post.body.replace(/^\s*#\s+[^\n]+\n+/, "")}
+            </ReactMarkdown>
           </div>
 
           {/* High-Converting Embedded TailorBot CTA Banner */}

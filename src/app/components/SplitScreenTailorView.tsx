@@ -892,7 +892,7 @@ export default function SplitScreenTailorView() {
                     }}
                     className={`neo-btn min-h-[44px] px-6 py-3 text-sm font-extrabold flex items-center gap-2 ${
                       isPom
-                        ? "bg-[#EA375D] hover:bg-[#C9224A] text-white"
+                        ? "bg-[#C8224A] hover:bg-[#A91B3D] text-white"
                         : "bg-[#2B6B5A] hover:bg-[#225648] text-[#FFFDF8]"
                     }`}
                   >
@@ -947,7 +947,7 @@ export default function SplitScreenTailorView() {
                       <div className="text-xl font-extrabold leading-none text-[#3A0C22]">58%</div>
                       <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Before</div>
                     </div>
-                    <div className="w-[74px] h-[74px] -my-4 -mx-1 rounded-full bg-[#EA375D] border-[2px] border-[#3A0C22] shadow-[0_4px_0_#3A0C22] flex items-center justify-center shrink-0 z-10">
+                    <div className="w-[74px] h-[74px] -my-4 -mx-1 rounded-full bg-[#C8224A] border-[2px] border-[#3A0C22] shadow-[0_4px_0_#3A0C22] flex items-center justify-center shrink-0 z-10">
                       <div className="w-[58px] h-[58px] rounded-full bg-[#FFFDF5] border-[1.5px] border-[#3A0C22] flex items-center justify-center">
                         <TailorBot state="celebrating" size={44} onPoke={() => pokeMascot()} />
                       </div>
@@ -1263,7 +1263,7 @@ export default function SplitScreenTailorView() {
               id="tailor-output-lang"
               value={outputLanguage}
               onChange={(e) => setOutputLanguage(e.target.value as "auto" | "en" | "es")}
-              className="px-3 py-1.5 min-h-[38px] text-xs font-mono border border-[#1C2028] rounded-lg bg-white text-[#1C2028]"
+              className="px-3 py-1.5 min-h-[44px] text-xs font-mono border border-[#1C2028] rounded-lg bg-white text-[#1C2028]"
             >
               <option value="auto">Auto-detect (English / Español)</option>
               <option value="en">English</option>

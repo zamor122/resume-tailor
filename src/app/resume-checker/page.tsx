@@ -162,6 +162,15 @@ export default function ResumeCheckerPage() {
             Inspect a sample tailored resume →
           </Link>
         </div>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 pt-2">
+          Common Formatting Mistakes That Drop Qualified Candidates Before Recruiter Review
+        </h3>
+        <p>
+          Even highly experienced candidates routinely score lower than expected in legacy ATS pipelines for mechanical reasons: exported Figma or Canva templates flatten headings inside text boxes, headers split employers across multiple table columns, or role chronology merges promotion stints under ambiguous titles. Running an automated ATS check prior to every application ensures your work history, dates, technical skills, and industry credentials remain clean plain-text entries regardless of whether the target company uses Workday, Greenhouse, Lever, or iCIMS.
+        </p>
+        <p>
+          Unlike subscription scanners that require a recurring monthly membership just to inspect multiple drafts, AI Resume Tailor lets you run deterministic audits up front and view unlocked sample edits side by side before choosing an optional one-time pass ($9–$79) with downloadable single-column PDF and editable Microsoft Word (<code>.docx</code>) templates.
+        </p>
       </article>
 
       {/* FAQ Section */}

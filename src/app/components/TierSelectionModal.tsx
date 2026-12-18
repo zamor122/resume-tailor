@@ -213,9 +213,9 @@ export default function TierSelectionModal({
         </p>
 
         <div className="mb-4 p-3 rounded-lg bg-[#ECFDF5] border border-[#10B981] text-sm font-sans text-[#065F46]">
-          <strong>One All-Access Pass unlocks every service:</strong> Unlimited{" "}
+          <strong>Core Passes Unlock:</strong> Unlimited{" "}
           <strong>Resume Tailor</strong>, PDF/DOCX/Markdown exports, and{" "}
-          <strong>Futureproof AI Builder</strong> + 30-sec interview scripts.
+          <strong>Futureproof AI Builder</strong> + 30-sec interview scripts (Cover Letter +$7 add-on; LinkedIn Review &amp; Interview Pack included in Career Bundle).
         </div>
 
         {!user && !activePass && (
@@ -240,7 +240,7 @@ export default function TierSelectionModal({
                 playSfx("click");
                 setShowAuthModal(true);
               }}
-              className="text-xs font-mono font-bold text-[#FF5722] hover:underline"
+              className="min-h-[44px] inline-flex items-center px-1 text-xs font-mono font-bold text-[#C8224A] hover:underline"
             >
               Already have an account? Sign In →
             </button>
@@ -354,7 +354,7 @@ export default function TierSelectionModal({
             playSfx("boop");
             onClose();
           }}
-          className="w-full py-2 text-xs font-mono text-gray-500 hover:text-[#1C2028] transition-colors text-center"
+          className="w-full min-h-[44px] py-2 text-xs font-mono text-[#4B5563] hover:text-[#1C2028] transition-colors text-center"
         >
           Cancel
         </button>
@@ -374,8 +374,8 @@ export default function TierSelectionModal({
             setTimeout(() => handleSelectTier(tier), 150);
           }
         }}
-        title="Sign in to purchase access"
-        description="Create an account or sign in to unlock your tailored resumes."
+        title="Sign in to sync your pass"
+        description="Sign in to apply an existing pass or link this purchase to your account — or close and pay directly via guest email above."
       />
     </div>
   );

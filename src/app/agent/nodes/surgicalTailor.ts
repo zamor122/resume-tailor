@@ -93,6 +93,13 @@ export function isRejectedByQualityGate(judge: JevJudgeResult): boolean {
   return judge.overallImpactScore <= 1;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallbackValue: T): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallbackValue), ms)),
+  ]);
+}
+
 export async function surgicalTailorNode(
   state: AgentState
 ): Promise<Partial<AgentState>> {
@@ -189,15 +196,19 @@ export async function surgicalTailorNode(
         progress: Math.min(72, 62 + jobIndex * 3),
       });
       try {
-        diagnosis = await diagnoseChunkWithJev(
-          {
-            title: exp.title,
-            company: exp.company,
-            bulletsText,
-          },
-          jdSnippet,
-          state.jobTitle,
-          state.sessionApiKeys?.['TYPESAFE_API_KEY']
+        diagnosis = await withTimeout(
+          diagnoseChunkWithJev(
+            {
+              title: exp.title,
+              company: exp.company,
+              bulletsText,
+            },
+            jdSnippet,
+            state.jobTitle,
+            state.sessionApiKeys?.['TYPESAFE_API_KEY']
+          ),
+          2500,
+          undefined
         );
       } catch (diagErr) {
         console.warn(`[surgicalTailor] Jev pre-diagnosis failed for jobIndex ${jobIndex}:`, diagErr);
@@ -297,11 +308,15 @@ export async function surgicalTailorNode(
           const origBullet = sug.originalText;
           const newBullet = sug.suggestedText;
           try {
-            const judge = await judgeSuggestionWithJev(
-              origBullet,
-              newBullet,
-              jdSnippet,
-              state.sessionApiKeys?.['TYPESAFE_API_KEY']
+            const judge = await withTimeout(
+              judgeSuggestionWithJev(
+                origBullet,
+                newBullet,
+                jdSnippet,
+                state.sessionApiKeys?.['TYPESAFE_API_KEY']
+              ),
+              3000,
+              undefined
             );
             return { sug, judge };
           } catch (judgeErr) {
@@ -375,11 +390,15 @@ export async function surgicalTailorNode(
           const origBullet = sug.originalText;
           const newBullet = sug.suggestedText;
           try {
-            const judge = await judgeSuggestionWithJev(
-              origBullet,
-              newBullet,
-              jdSnippet,
-              state.sessionApiKeys?.['TYPESAFE_API_KEY']
+            const judge = await withTimeout(
+              judgeSuggestionWithJev(
+                origBullet,
+                newBullet,
+                jdSnippet,
+                state.sessionApiKeys?.['TYPESAFE_API_KEY']
+              ),
+              3000,
+              undefined
             );
             return { sug, judge };
           } catch (judgeErr) {

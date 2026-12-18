@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Teal - AI Resume Tailor",
+  title: "Free Alternative to Teal HQ (No Subscription)",
   description:
     "Looking for a free Teal resume builder alternative? AI Resume Tailor offers free ATS audits and sample bullet previews—plus one-time passes from $9 with zero monthly subscriptions.",
   keywords: [

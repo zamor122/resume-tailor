@@ -95,7 +95,7 @@ export default function FutureproofPage() {
                 <Link
                   key={hub.slug}
                   href={`/futureproof/${hub.slug}`}
-                  className="px-4 py-3 rounded-xl bg-white border-2 border-[#1C2028] font-mono text-xs sm:text-sm font-bold text-[#1C2028] hover:bg-[#FFF4EF] hover:border-[#FF5722] transition-colors flex items-center justify-between"
+                  className="min-h-[44px] px-4 py-3 rounded-xl bg-white border-2 border-[#1C2028] font-mono text-xs sm:text-sm font-bold text-[#1C2028] hover:bg-[#FFF4EF] hover:border-[#FF5722] transition-colors flex items-center justify-between"
                 >
                   <span>{hub.label}</span>
                   <span aria-hidden="true">→</span>
@@ -103,6 +103,18 @@ export default function FutureproofPage() {
               ))}
             </div>
           </div>
+
+          <article className="neo-box bg-white p-6 border-2 border-[#1C2028] rounded-xl space-y-3 text-sm font-sans text-[#374151] leading-relaxed">
+            <h2 className="text-xl font-mono font-extrabold text-[#1C2028]">
+              How Futureproof Keeps AI Resume Upgrades Strictly Honest &amp; Verifiable
+            </h2>
+            <p>
+              Employers increasingly screen for practical fluency with industry-standard AI tools—whether ambient clinical documentation in healthcare, enterprise copilots in finance and legal ops, or practical drafting workflows in retail and education—yet generic &ldquo;prompt engineering&rdquo; fluff fails technical and behavioral interviews immediately. Futureproof bridges that gap without inventing work you never performed.
+            </p>
+            <p>
+              During Step 1, our clause-aware analyzer scans your real resume roles and dates, strips negated phrases (&ldquo;never used X&rdquo;), excludes third-party team tools, checks tool launch years (preventing impossible pre-launch claims such as 2019 ChatGPT usage), and recommends verified tools mapped strictly to your industry. In Step 2, nothing is pre-selected: you attest solely to tools you genuinely used or select &ldquo;Want to learn&rdquo; to place aspirational tools into a separate Learning Goals section paired with 30-second honest interview talking points.
+            </p>
+          </article>
 
           <div className="space-y-4">
             <h2 className="text-xl font-mono font-extrabold">

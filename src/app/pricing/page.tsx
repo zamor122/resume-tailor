@@ -447,7 +447,10 @@ export default function PricingPage() {
                     <li className="flex items-start gap-2">
                       <span className="text-[#FF5722] font-bold" aria-hidden="true">✓</span>
                       <span>
-                        <strong>All-Access:</strong> Every service unlocked for {tier.durationLabel}
+                        <strong>{tier.tier === "BUNDLE" ? "Complete Bundle:" : "Core Access:"}</strong>{" "}
+                        {tier.tier === "BUNDLE"
+                          ? `Everything unlocked for ${tier.durationLabel}`
+                          : `Tailor + Futureproof + Exports for ${tier.durationLabel}`}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
@@ -506,6 +509,20 @@ export default function PricingPage() {
             <p className="text-sm font-sans font-medium text-[#1C2028] leading-relaxed">
               🛡️ {NON_SUBSCRIPTION_MESSAGE}
             </p>
+            <div className="pt-2 flex flex-wrap justify-center gap-3 text-xs font-mono">
+              <Link href="/cover-letter" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
+                Cover Letter Add-On
+              </Link>
+              <Link href="/linkedin" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
+                LinkedIn Review
+              </Link>
+              <Link href="/coaches" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
+                Coaches &amp; Universities
+              </Link>
+              <Link href="/affiliates" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
+                Affiliate Program (25%)
+              </Link>
+            </div>
           </div>
 
           {error && (

@@ -123,7 +123,7 @@ export default function Navigation() {
       <header
         className={`sticky top-0 z-50 w-full transition-colors ${
           isPom
-            ? "bg-[#EA375D] text-white border-b-2 border-[#3A0C22]"
+            ? "bg-[#C8224A] text-white border-b-2 border-[#3A0C22]"
             : "bg-[#F6F0E4]/95 backdrop-blur-sm text-[#241F1A] border-b border-[#241F1A]/10"
         }`}
       >
@@ -159,7 +159,7 @@ export default function Navigation() {
           <div className="flex items-center gap-2">
             <DesignSwitcher variant="compact" className="hidden md:inline-flex" />
             {hasActivePass ? (
-              <span className="px-2.5 py-1 rounded-full bg-[#E6F7EF] border border-[#128C66]/40 text-[#125D44] text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-[#E6F7EF] border border-[#0D7A58]/40 text-[#065F46] text-xs font-bold">
                 ✓ Pass Active
               </span>
             ) : (
@@ -183,7 +183,7 @@ export default function Navigation() {
       ref={menuContainerRef}
       className={`sticky top-0 z-50 w-full transition-colors ${
         isPom
-          ? "bg-[#EA375D] border-b-[2px] border-[#3A0C22]"
+          ? "bg-[#C8224A] border-b-[2px] border-[#3A0C22]"
           : "bg-[#F6F0E4]/95 backdrop-blur-sm border-b border-[#241F1A]/12"
       }`}
     >
@@ -500,7 +500,7 @@ export default function Navigation() {
                   className={`neo-btn w-full rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-left transition-transform active:translate-y-0.5 ${
                     service.active
                       ? isPom
-                        ? "bg-[#EA375D] hover:bg-[#C9224A] text-white"
+                        ? "bg-[#C8224A] hover:bg-[#A91B3D] text-white"
                         : "bg-[#2B6B5A] hover:bg-[#225648] text-[#FFFDF8]"
                       : isPom
                       ? "bg-white hover:bg-[#F6F1E4] text-[#3A0C22]"

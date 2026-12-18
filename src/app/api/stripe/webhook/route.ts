@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getTierConfig } from "@/app/config/pricing";
+import { getStripePriceIdForTier } from "@/app/config/pricingServer";
 import { stripe } from "@/app/lib/stripe";
 
 export const runtime = "nodejs";
@@ -249,7 +250,7 @@ async function handleCheckoutCompleted(
       priceId = lineItems.data[0]?.price?.id || "";
     } catch (lineItemErr) {
       console.error("[Webhook] listLineItems failed; using the configured price id:", lineItemErr);
-      priceId = getTierConfig(tier)?.priceId || "";
+      priceId = getStripePriceIdForTier(tier) || "";
     }
     const amountTotal = session.amount_total ?? 0;
     const amountDiscount = session.total_details?.amount_discount ?? 0;

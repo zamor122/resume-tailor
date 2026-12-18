@@ -73,7 +73,7 @@ const ResumeInput: React.FC<ResumeInputProps> = ({
             charCount === 0
               ? "bg-[var(--design-surface-tint)] text-[var(--design-ink-muted)]"
               : isSufficient
-                ? "bg-[#128C66] text-white"
+                ? "bg-[#0D7A58] text-white"
                 : "bg-[#F7B93E] text-[#3A0C22]"
           }`}
         >

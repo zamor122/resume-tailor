@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Resume.io - AI Resume Tailor",
+  title: "Free Alternative to Resume.io (No Subscription)",
   description:
     "Looking for a free Resume.io alternative? AI Resume Tailor offers free ATS audits and sample bullet previews—plus one-time passes from $9 with zero auto-renewing subscriptions.",
   keywords: [

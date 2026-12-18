@@ -2,9 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   apiErrorResponse,
+  methodNotAllowed,
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import {
   RUBRIC_VERSION,
   scoreResumeDeterministically,

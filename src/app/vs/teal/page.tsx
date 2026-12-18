@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata: Metadata = {
-  title: "AI Resume Tailor vs Teal HQ (2026 Comparison)",
+  title: "Compared to Teal HQ (2026 One-Time Passes)",
   description:
     "Compare AI Resume Tailor vs Teal: pay once from $9 instead of $29/mo, keep strict zero-fabrication grounding, and export native ATS PDF & DOCX resumes.",
   alternates: { canonical: "https://airesumetailor.com/vs/teal" },

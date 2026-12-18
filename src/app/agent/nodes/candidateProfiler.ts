@@ -40,17 +40,24 @@ export async function candidateProfilerNode(
       progress: 34,
     });
     const snippet = state.rawResume.slice(0, 1500);
-    const result = await generateWithFallback(
-      PROFILE_PROMPT(snippet),
-      resolveStepModel("readResume", state.modelKey),
-      { maxTokens: 250, temperature: 0.1 },
-      state.sessionApiKeys
-    );
+    const result = await Promise.race([
+      generateWithFallback(
+        PROFILE_PROMPT(snippet),
+        resolveStepModel("readResume", state.modelKey),
+        { maxTokens: 250, temperature: 0.1 },
+        state.sessionApiKeys
+      ),
+      new Promise<{ text: string }>((resolve) =>
+        setTimeout(() => resolve({ text: "" }), 3500)
+      ),
+    ]);
 
-    const parsedProfile = parseJSONFromText<CandidateProfile>(result.text);
+    const parsedProfile = result.text
+      ? parseJSONFromText<CandidateProfile>(result.text)
+      : null;
 
     // Prioritize target jobTitle over candidate's historical resume title for role classification
-    const targetTitle = state.jobTitle || parsedProfile?.primaryTitle || "Professional";
+    const targetTitle = state.jobTitle || parsedProfile?.primaryTitle || state.resumeAST?.experience?.[0]?.title || "Professional";
     const seniorityTier: SeniorityTier = classifySeniorityTier(targetTitle, jd);
     const successPillars = extractSuccessPillars(jd, targetTitle);
     const careerArc = buildCareerArcContext(state.resumeAST?.experience, parsedProfile?.domain);
@@ -59,11 +66,14 @@ export async function candidateProfilerNode(
     const canonicalRole = resolveCanonicalTitle(targetTitle, industryCategory);
     let jobKnowledge = undefined;
     try {
-      jobKnowledge = await getOrSynthesizeJobKnowledge(
-        targetTitle,
-        jd,
-        state.sessionApiKeys?.["GOOGLE_GENERATIVE_AI_API_KEY"] || state.sessionApiKeys?.["GEMINI_API_KEY"]
-      );
+      jobKnowledge = await Promise.race([
+        getOrSynthesizeJobKnowledge(
+          targetTitle,
+          jd,
+          state.sessionApiKeys?.["GOOGLE_GENERATIVE_AI_API_KEY"] || state.sessionApiKeys?.["GEMINI_API_KEY"]
+        ),
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3000)),
+      ]);
     } catch {
       // Fallback silently if knowledge resolution fails
     }

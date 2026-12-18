@@ -90,14 +90,14 @@ export default function MobileBottomNav() {
                   active ? "bg-[#F6F1E4] text-[#3A0C22]" : "text-[#6B3F52]"
                 }`}
               >
-                {tab.icon(active ? "#EA375D" : "#3A0C22")}
+                {tab.icon(active ? "#C8224A" : "#3A0C22")}
                 <span className="text-[9px] font-extrabold tracking-wide">
                   {tab.short}
                 </span>
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#EA375D] border-[1.75px] border-[#3A0C22]"
+                    className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#C8224A] border-[1.75px] border-[#3A0C22]"
                   />
                 )}
               </Link>

@@ -192,7 +192,7 @@ export default function SaveToMyResumeModal({
 
         {savedSuccess ? (
           <div className="space-y-4 py-2">
-            <div className="rounded-2xl bg-[#E6F7EF] border border-[#128C66]/30 p-4 text-xs text-[#125D44] space-y-1">
+            <div className="rounded-2xl bg-[#E6F7EF] border border-[#0D7A58]/30 p-4 text-xs text-[#065F46] space-y-1">
               <p className="font-extrabold">
                 Saved as {savedSuccess.title} — v{savedSuccess.versionNumber}!
               </p>
@@ -205,9 +205,9 @@ export default function SaveToMyResumeModal({
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/resume"
-                className={`neo-btn px-4 py-2 rounded-full text-xs font-extrabold ${
+                className={`neo-btn min-h-[44px] inline-flex items-center px-4 py-2 rounded-full text-xs font-extrabold ${
                   isPom
-                    ? "bg-[#EA375D] text-white"
+                    ? "bg-[#C8224A] text-white"
                     : "bg-[#2B6B5A] text-white"
                 }`}
               >
@@ -216,7 +216,7 @@ export default function SaveToMyResumeModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-full text-xs font-bold text-[var(--design-ink-muted)]"
+                className="min-h-[44px] px-4 py-2 rounded-full text-xs font-bold text-[var(--design-ink-muted)]"
               >
                 Done
               </button>
@@ -336,9 +336,9 @@ export default function SaveToMyResumeModal({
               <button
                 type="submit"
                 disabled={saving || loadingMasters}
-                className={`neo-btn px-5 py-2 rounded-full text-xs font-extrabold ${
+                className={`neo-btn min-h-[44px] px-5 py-2 rounded-full text-xs font-extrabold ${
                   isPom
-                    ? "bg-[#EA375D] text-white"
+                    ? "bg-[#C8224A] text-white"
                     : "bg-[#2B6B5A] text-white"
                 } disabled:opacity-50`}
               >
@@ -347,7 +347,7 @@ export default function SaveToMyResumeModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-full text-xs font-bold text-[var(--design-ink-muted)]"
+                className="min-h-[44px] px-4 py-2 rounded-full text-xs font-bold text-[var(--design-ink-muted)]"
               >
                 Cancel
               </button>

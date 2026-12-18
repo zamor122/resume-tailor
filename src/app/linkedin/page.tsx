@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import TierSelectionModal from "@/app/components/TierSelectionModal";
 
 export default function LinkedInReviewPage() {
@@ -192,6 +193,12 @@ export default function LinkedInReviewPage() {
             <li>Anchor your first two About sentences with real domain scope (years in field, core stack or compliance environment, and one measurable verified win).</li>
             <li>Mirror exact canonical spellings between your tailored resume and LinkedIn profile (e.g., <code>PostgreSQL</code>, <code>HIPAA-conscious workflows</code>, <code>OSHA safety</code>) while removing stale pre-search noise.</li>
           </ul>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Syncing Resume Metrics &amp; Career Narrative Across Platforms
+          </h3>
+          <p>
+            Recruiters compare your submitted PDF/Word resume directly against your public LinkedIn profile during pre-screen verification. Disparities in job titles, tenure ranges, or core tools trigger unnecessary follow-ups. After tuning your target resume in our <Link href="/" className="underline font-bold text-[#1C2028]">ATS Tailor Studio</Link>, paste your Headline and About summary here—unlockable as part of the complete <Link href="/pricing" className="underline font-bold text-[#1C2028]">$79 Career Bundle</Link>.
+          </p>
         </section>
       </div>
       <TierSelectionModal isOpen={showTierModal} onClose={() => setShowTierModal(false)} />

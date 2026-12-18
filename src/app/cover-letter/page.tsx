@@ -191,6 +191,12 @@ export default function CoverLetterPage() {
           <p>
             Add one-time Cover Letter generation as a $7 add-on during any pass checkout, or get full unlimited generation bundled automatically inside the $79 Career Bundle (plus all 90-day resume tailoring, Futureproof AI, LinkedIn review, and PDF/DOCX downloads).
           </p>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Frequently Asked Questions About Grounded Cover Letters
+          </h3>
+          <p>
+            Every draft avoids robotic transitions (&ldquo;I am writing to express my enthusiastic interest&rdquo;), keeps length under 300 readable words so busy hiring managers skim key proof points effortlessly, and preserves exact dates, employer names, and credentials verified from your resume. Review our <Link href="/pricing" className="underline font-bold text-[#1C2028]">one-time passes</Link> or audit your core resume first on the <Link href="/free-audit" className="underline font-bold text-[#1C2028]">Free ATS Audit</Link> page.
+          </p>
         </section>
       </div>
       <TierSelectionModal isOpen={showTierModal} onClose={() => setShowTierModal(false)} />

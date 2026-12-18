@@ -3,7 +3,7 @@ import { generateContentWithFallback } from "@/app/services/ai-provider";
 import { resolveStepModel } from "@/app/runtime/cost-guard";
 import {
   AI_TOOL_REGISTRY,
-  extractMentionedToolsFromResume,
+  analyzeToolMentionsWithContext,
   getRecommendedToolsForResume,
   isRoleRecentForAi,
   resolveVerifiedTools,
@@ -11,6 +11,7 @@ import {
   type AiToolEntry,
   type ComfortLevel,
 } from "@/app/config/aiToolRegistry";
+import { parseResume } from "@/app/utils/resumeParser";
 import type { IndustryCategory } from "@/app/config/domainTaxonomy";
 import { extractJSONFromText } from "@/app/utils/json-extractor";
 import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproducibilityCache";
@@ -26,7 +27,38 @@ import {
   type RecommendedToolView,
 } from "@/app/utils/futureproofSanitizer";
 
-export const FUTUREPROOF_RUBRIC_VERSION = "2026-12-17.v1";
+export const FUTUREPROOF_RUBRIC_VERSION = "2026-12-18.v2";
+
+function detectResumeLanguage(text: string): "en" | "es" | "other" {
+  const lower = (text || "").toLowerCase();
+  const spanishHits = (
+    lower.match(
+      /\b(experiencia|educaci[oó]n|habilidades|gerente|almac[eé]n|inventario|env[ií]os|responsable|empresa|trabajo|log[ií]stica|actualidad|año|años|coordinaci[oó]n)\b/g
+    ) || []
+  ).length;
+  return spanishHits >= 3 ? "es" : "en";
+}
+
+function extractFallbackDetectedRoles(resumeText: string): DetectedRole[] {
+  try {
+    const parsed = parseResume(resumeText);
+    return (parsed.experience || [])
+      .filter((e) => e && (e.title || e.company || e.dates))
+      .slice(0, 5)
+      .map((e, idx) => {
+        const dateRange = (e.dates || "").trim();
+        return {
+          id: `role-${idx}`,
+          title: (e.title || "Role").trim(),
+          company: (e.company && e.company !== "Company" ? e.company : "").trim(),
+          dateRange,
+          isRecentForAi: isRoleRecentForAi(dateRange),
+        };
+      });
+  } catch {
+    return [];
+  }
+}
 
 interface CachedClassification {
   industry: IndustryCategory;
@@ -317,7 +349,11 @@ export async function analyzeResumeForFutureproof(
   }
 
   const boundedResume = resumeText.slice(0, 24000);
-  const mentionedTools = extractMentionedToolsFromResume(boundedResume);
+  const mentionAnalysis = analyzeToolMentionsWithContext(boundedResume);
+  const mentionedTools = mentionAnalysis.mentionedTools;
+  const aspirationalTools = mentionAnalysis.aspirationalTools;
+  const resumeTimelineWarnings = mentionAnalysis.timelineWarnings;
+  const detectedLanguage = detectResumeLanguage(boundedResume);
 
   // ART-018: Classification is a function of RESUME CONTENT ONLY — never comfortLevel!
   // Cached by resume hash + classifier version so toggling comfortLevel keeps industry identical.
@@ -413,7 +449,7 @@ Rules:
         ? (llmParsed.industry as IndustryCategory)
         : baseline.industry;
 
-    const detectedRoles: DetectedRole[] = (llmParsed?.roles || [])
+    const llmRoles: DetectedRole[] = (llmParsed?.roles || [])
       .filter((r) => r && (r.title || r.company))
       .slice(0, 5)
       .map((r, idx) => {
@@ -426,6 +462,8 @@ Rules:
           isRecentForAi: isRoleRecentForAi(dateRange),
         };
       });
+    const detectedRoles: DetectedRole[] =
+      llmRoles.length > 0 ? llmRoles : extractFallbackDetectedRoles(boundedResume);
 
     cachedClassification = {
       industry: detectedIndustry,
@@ -447,20 +485,36 @@ Rules:
       ? input.industryOverride
       : cachedClassification.industry;
 
+  const detectedRoles =
+    cachedClassification.detectedRoles.length > 0
+      ? cachedClassification.detectedRoles
+      : extractFallbackDetectedRoles(boundedResume);
+  // ART-141: NEVER return hasRecentRoles: true when 0 roles were detected
+  const hasRecentRoles =
+    detectedRoles.length > 0 && detectedRoles.some((r) => r.isRecentForAi);
+  const overrideChangedIndustry = Boolean(
+    input.industryOverride && input.industryOverride !== cachedClassification.industry
+  );
+
+  // ART-019: Compute honest classificationConfidence ("high" | "medium" | "low")
+  const wordCount = boundedResume.split(/\s+/).filter(Boolean).length;
+  const isSparseOrVague =
+    wordCount < 45 ||
+    (detectedRoles.length === 0 && mentionedTools.length === 0 && !input.industryOverride);
+  const classificationConfidence: "high" | "medium" | "low" = isSparseOrVague
+    ? "low"
+    : mentionedTools.length > 0 || (detectedRoles.length >= 2 && effectiveIndustry !== "general_business")
+      ? "high"
+      : "medium";
+
   const finalRecommendation = getRecommendedToolsForResume({
     resumeText: boundedResume,
     industry: effectiveIndustry,
     hasExplicitIndustry: Boolean(input.industryOverride),
     comfortLevel,
+    lowConfidence: classificationConfidence === "low",
     limit: 6,
   });
-
-  const detectedRoles = cachedClassification.detectedRoles;
-  const hasRecentRoles =
-    detectedRoles.length === 0 || detectedRoles.some((r) => r.isRecentForAi);
-  const overrideChangedIndustry = Boolean(
-    input.industryOverride && input.industryOverride !== cachedClassification.industry
-  );
 
   const recommendedTools: RecommendedToolView[] = finalRecommendation.tools.map(
     (tool) => ({
@@ -491,7 +545,16 @@ Rules:
     detectedRoles,
     hasRecentRoles,
     mentionedTools,
-    classificationConfidence: mentionedTools.length > 0 || detectedRoles.length > 0 ? "high" : "medium",
+    ...(aspirationalTools.length > 0 ? { aspirationalTools } : {}),
+    ...(resumeTimelineWarnings.length > 0 ? { timelineWarnings: resumeTimelineWarnings } : {}),
+    detectedLanguage,
+    ...(detectedLanguage === "es"
+      ? {
+          languageNotice:
+            "Spanish-language resume detected: industry classification matches Spanish role terms and recommended bullets are generated in English unless translated.",
+        }
+      : {}),
+    classificationConfidence,
     recommendedTools,
   };
 }
@@ -562,8 +625,13 @@ export async function generateFutureproofUpgrades(
     return isUnlocked ? clone : sanitizeFutureproofForLocked(clone);
   }
 
-  // Split attestations into confirmed 'used' vs 'want_to_learn' learning goals (ART-013 / ART-015)
+  // Split attestations into confirmed 'used' vs 'want_to_learn' learning goals (ART-013 / ART-015 / ART-133)
   const registryById = new Map(AI_TOOL_REGISTRY.map((t) => [t.id, t]));
+  const resumeMentionAnalysis = analyzeToolMentionsWithContext(boundedResume);
+  const resumeWarningByTool = new Map(
+    resumeMentionAnalysis.timelineWarnings.map((w) => [w.toolId, w])
+  );
+  const generateTimelineWarnings: typeof resumeMentionAnalysis.timelineWarnings = [];
   const attestedEntries: AiToolEntry[] = [];
   const learningGoals: LearningGoalItem[] = [];
   const evidenceNotesByTool = new Map<string, string>();
@@ -572,9 +640,30 @@ export async function generateFutureproofUpgrades(
     for (const att of rawAttestations) {
       const reg = registryById.get(att.id);
       const toolName = reg?.name || att.name?.trim() || att.id;
+      const introducedYear = reg?.introducedYear ?? 2023;
+      const resumeWarning = resumeWarningByTool.get(att.id);
+      const noteYearMatch = att.evidenceNote?.match(/\b(?:since|from)\s+((?:19|20)\d{2})\b/i);
+      const claimedYear =
+        (typeof att.sinceYear === "number" ? att.sinceYear : null) ??
+        (noteYearMatch ? parseInt(noteYearMatch[1], 10) : null) ??
+        resumeWarning?.claimedYear ??
+        null;
+      const hasAnachronism = claimedYear !== null && claimedYear < introducedYear;
+
+      if (hasAnachronism && claimedYear !== null) {
+        generateTimelineWarnings.push({
+          toolId: att.id,
+          toolName,
+          claimedYear,
+          introducedYear,
+          message: `${toolName} launched in ${introducedYear}, so "${claimedYear}" was excluded from past-role claims.`,
+        });
+      }
+
       const isTimelineEligible =
-        hasRecentRoles !== false ||
-        (typeof att.sinceYear === "number" && att.sinceYear >= 2023);
+        !hasAnachronism &&
+        (hasRecentRoles !== false ||
+          (typeof att.sinceYear === "number" && att.sinceYear >= introducedYear));
 
       if (att.status === "used" && isTimelineEligible) {
         if (att.evidenceNote?.trim()) {
@@ -633,6 +722,9 @@ export async function generateFutureproofUpgrades(
         totalUpgrades: 0,
         unlockedCount: 0,
         rubricVersion: FUTUREPROOF_RUBRIC_VERSION,
+        ...(generateTimelineWarnings.length > 0
+          ? { timelineWarnings: generateTimelineWarnings }
+          : {}),
       };
       if (generateResultCache.size > 200) generateResultCache.clear();
       generateResultCache.set(genCacheKey, learningOnlyRes);
@@ -943,6 +1035,9 @@ Return ONLY valid JSON with this exact shape:
     totalUpgrades: bulletUpgrades.length,
     unlockedCount: bulletUpgrades.length,
     rubricVersion: FUTUREPROOF_RUBRIC_VERSION,
+    ...(generateTimelineWarnings.length > 0
+      ? { timelineWarnings: generateTimelineWarnings }
+      : {}),
   };
 
   if (generateResultCache.size > 200) generateResultCache.clear();

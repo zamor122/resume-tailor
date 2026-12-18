@@ -5,7 +5,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import BlogCtaBanner from "@/app/components/BlogCtaBanner";
 
 export const metadata: Metadata = {
-  title: "Free Alternatives to Popular Resume Tools - AI Resume Tailor",
+  title: "Free Alternatives to Jobscan, Teal & Rezi",
   description:
     "Compare AI Resume Tailor with Jobscan, Teal, Rezi, Kickresume, Resume.io and Zety. Free ATS audit & diff preview, plus one-time passes from $9 with zero auto-renewals.",
   alternates: {

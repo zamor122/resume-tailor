@@ -200,17 +200,29 @@ export default function AgentsPage() {
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 href="/"
-                className="neo-btn bg-[#FF5722] text-white border-2 border-[#1C2028] px-5 py-2.5 font-mono text-xs font-bold uppercase"
+                className="neo-btn min-h-[44px] inline-flex items-center bg-[#B8320A] text-white border-2 border-[#1C2028] px-5 py-2.5 font-mono text-xs font-bold uppercase"
               >
                 Open Tailor Console →
               </Link>
               <Link
                 href="/futureproof"
-                className="neo-btn bg-[#1C2028] text-white border-2 border-[#1C2028] px-5 py-2.5 font-mono text-xs font-bold uppercase"
+                className="neo-btn min-h-[44px] inline-flex items-center bg-[#1C2028] text-white border-2 border-[#1C2028] px-5 py-2.5 font-mono text-xs font-bold uppercase"
               >
                 Open Futureproof →
               </Link>
             </div>
+          </section>
+
+          <section className="neo-box bg-white p-6 border-2 border-[#1C2028] rounded-xl space-y-3 text-sm font-sans text-[#374151] leading-relaxed">
+            <h2 className="text-xl font-mono font-extrabold text-[#1C2028]">
+              Deterministic Honesty Architecture for Career Assistants &amp; MCP Clients
+            </h2>
+            <p>
+              Career coaches, personal AI assistants, and autonomous job-search agents often hesitate to recommend resume tools that rewrite candidates&apos; histories into generic prose or silently invent unverified credentials. AI Resume Tailor pairs our Model Context Protocol / OpenAPI endpoints with deterministic pre-checks and post-generation grounding gates: every claim must trace directly back to the uploaded resume or explicit candidate attestation, every score runs deterministically under a published rubric version with temperature 0, and free previews redact locked paid segments cleanly on the server.
+            </p>
+            <p>
+              Integrators can retrieve our live machine-readable schema at <code>/openapi.json</code>, inspect supported tool endpoints and pricing tiers inside <code>/.well-known/agent.json</code>, or read plain-Markdown usage instructions in <code>/llms-full.txt</code>. Pricing stays strictly non-subscription ($9 for 48 hours, $19 for 14 days, $29 for 30 days, $49 for 90 days, or $79 Career Bundle) with zero auto-renewals, and institutional cohorts can request discounted bulk passes at <code>/coaches</code>.
+            </p>
           </section>
         </div>
       </div>

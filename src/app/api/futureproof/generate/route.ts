@@ -14,9 +14,20 @@ import {
   apiErrorResponse,
   checkResumeLikeness,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import { extractIPAddress, extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { getGuestTokenFromRequest, setGuestTokenCookie } from "@/app/lib/authCookies";
 import {

@@ -505,7 +505,7 @@ export default function ResumeSuggestionReviewer({
                 type="button"
                 onClick={handleAcceptAllRemaining}
                 disabled={remainingCount === 0}
-                className="neo-btn px-2 py-0.5 text-[10px] font-bold uppercase text-white bg-[#10B981] hover:bg-[#059669] disabled:opacity-30 disabled:pointer-events-none rounded border border-white/20 transition-colors"
+                className="neo-btn min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase text-white bg-[#0D7A58] hover:bg-[#065F46] disabled:opacity-30 disabled:pointer-events-none rounded border border-white/20 transition-colors"
                 title="Accept all remaining unreviewed changes"
               >
                 {!isUnlocked ? "🔒 Unlock to Accept All" : "Accept All Remaining"}
@@ -515,7 +515,7 @@ export default function ResumeSuggestionReviewer({
                 type="button"
                 onClick={handleKeepAllRemaining}
                 disabled={remainingCount === 0}
-                className="neo-btn px-2 py-0.5 text-[10px] font-bold uppercase text-gray-200 bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none rounded border border-white/20 transition-colors"
+                className="neo-btn min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase text-gray-200 bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none rounded border border-white/20 transition-colors"
                 title="Keep all remaining unreviewed changes as original"
               >
                 Keep All Remaining
@@ -531,7 +531,7 @@ export default function ResumeSuggestionReviewer({
               type="button"
               disabled={activeIndex === 0}
               onClick={handlePrevious}
-              className="neo-btn px-3 py-1 text-xs font-bold rounded-lg bg-white text-[#1C2028] hover:bg-[#F4F1EA] disabled:opacity-30 disabled:pointer-events-none transition-colors border border-[#1C2028]"
+              className="neo-btn min-h-[44px] px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-[#1C2028] hover:bg-[#F4F1EA] disabled:opacity-30 disabled:pointer-events-none transition-colors border border-[#1C2028]"
             >
               ← Previous
             </button>
@@ -539,7 +539,7 @@ export default function ResumeSuggestionReviewer({
               type="button"
               disabled={activeIndex === totalCount - 1}
               onClick={handleNext}
-              className="neo-btn px-3 py-1 text-xs font-bold rounded-lg bg-white text-[#1C2028] hover:bg-[#F4F1EA] disabled:opacity-30 disabled:pointer-events-none transition-colors border border-[#1C2028]"
+              className="neo-btn min-h-[44px] px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-[#1C2028] hover:bg-[#F4F1EA] disabled:opacity-30 disabled:pointer-events-none transition-colors border border-[#1C2028]"
             >
               Next →
             </button>
@@ -549,7 +549,7 @@ export default function ResumeSuggestionReviewer({
             <button
               type="button"
               onClick={onFinalize}
-              className="neo-btn px-3.5 py-1 text-xs font-bold uppercase rounded-lg text-white bg-[#FF5722] hover:bg-[#E64A19] border border-[#1C2028] shadow-[1px_1px_0px_#1C2028] transition-all active:scale-95"
+              className="neo-btn min-h-[44px] px-3.5 py-1.5 text-xs font-bold uppercase rounded-lg text-white bg-[#B8320A] hover:bg-[#9A2908] border border-[#1C2028] shadow-[1px_1px_0px_#1C2028] transition-all active:scale-95"
             >
               ✓ Finish &amp; View Resume →
             </button>

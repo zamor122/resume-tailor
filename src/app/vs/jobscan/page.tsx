@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata: Metadata = {
-  title: "AI Resume Tailor vs Jobscan (2026 Comparison)",
+  title: "Compared to Jobscan (2026 One-Time Passes)",
   description:
     "Compare AI Resume Tailor vs Jobscan: one-time $9–$79 passes vs $49.95/mo subscriptions, zero-fabrication bullet rewrites, deterministic ATS scoring, and DOCX/PDF exports.",
   alternates: { canonical: "https://airesumetailor.com/vs/jobscan" },

@@ -5,8 +5,19 @@ import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
 import {
   apiErrorResponse,
   enforceDistributedRateLimit,
+  methodNotAllowed,
   parseJsonBodyWithCap,
 } from "@/app/utils/apiSecurity";
+
+export async function GET() {
+  return methodNotAllowed(["POST"]);
+}
+export async function PUT() {
+  return methodNotAllowed(["POST"]);
+}
+export async function DELETE() {
+  return methodNotAllowed(["POST"]);
+}
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { scoreResumeDeterministically } from "@/app/utils/deterministicScorer";
