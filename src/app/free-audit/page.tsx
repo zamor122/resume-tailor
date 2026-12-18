@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
+import FreeAuditEmailCapture from "./FreeAuditEmailCapture";
 
 export const metadata: Metadata = {
   title: "Free ATS Resume Audit — January Hiring Sprint",
@@ -104,6 +105,8 @@ export default function FreeAuditPage() {
             .
           </p>
         </section>
+
+        <FreeAuditEmailCapture />
       </div>
     </div>
   );

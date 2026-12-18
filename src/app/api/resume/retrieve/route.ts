@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
-import { getAccessInfoServer, isWithinFreeResumeLimitServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer, isWithinFreeResumeLimitServer } from "@/app/utils/accessManagerServer";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
 import { getGuestTokenFromRequest } from "@/app/lib/authCookies";
 import {

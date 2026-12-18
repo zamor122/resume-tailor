@@ -15,7 +15,7 @@ vi.mock("@/app/utils/auth", () => ({
   requireAuth: (...args: unknown[]) => mockRequireAuth(...args),
 }));
 
-vi.mock("@/app/utils/accessManager", () => ({
+vi.mock("@/app/utils/accessManagerServer", () => ({
   getAccessInfoServer: (...args: unknown[]) => mockGetAccessInfoServer(...args),
 }));
 

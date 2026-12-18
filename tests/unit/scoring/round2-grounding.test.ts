@@ -103,7 +103,7 @@ describe("Round 2 Regressions — Deterministic Scoring, Honesty Gate & Resume P
       jobDescription: jd,
     });
 
-    expect(RUBRIC_VERSION).toBe("2026-12-17.v2");
+    expect(RUBRIC_VERSION).toBe("2026-12-17.v3");
     expect(res1.beforeScore).toBe(res2.beforeScore);
     expect(res1.afterScore).toBe(res2.afterScore);
     expect(res1.afterScore).toBeGreaterThanOrEqual(res1.beforeScore);

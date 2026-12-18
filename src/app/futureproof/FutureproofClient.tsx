@@ -22,7 +22,7 @@ import type {
   FutureproofGenerateResponse,
 } from "@/app/utils/futureproofSanitizer";
 import {
-  clearSharedResumeDraft,
+  clearResumeData,
   loadSharedResumeDraft,
   saveSharedResumeDraft,
 } from "@/app/utils/dataPersistence";
@@ -542,7 +542,7 @@ export default function FutureproofClient({
                   <button
                     type="button"
                     onClick={() => {
-                      clearSharedResumeDraft();
+                      clearResumeData();
                       setSharedDraftCandidate(null);
                     }}
                     className="px-3 py-2 min-h-[44px] font-mono text-xs underline text-gray-700"
@@ -596,7 +596,7 @@ export default function FutureproofClient({
                   <button
                     type="button"
                     onClick={() => {
-                      clearSharedResumeDraft();
+                      clearResumeData();
                       setLoadedDefaultMeta(null);
                       setResumeText("");
                     }}

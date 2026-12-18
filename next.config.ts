@@ -4,6 +4,8 @@ import path from "path";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
+  generateBuildId: async () =>
+    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || "airesumetailor-static-v1",
   turbopack: {
     root: path.resolve(process.cwd()),
   },

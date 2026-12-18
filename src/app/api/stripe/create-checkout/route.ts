@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { COVER_LETTER_BUMP, getTierConfig } from "@/app/config/pricing";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { getURL } from "@/app/utils/siteUrl";
 import { stripe } from "@/app/lib/stripe";
 

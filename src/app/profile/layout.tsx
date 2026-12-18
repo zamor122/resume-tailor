@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Your Profile & Pass Status",
@@ -10,6 +13,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ProfileLayout({ children }: { children: React.ReactNode }) {
+export default async function ProfileLayout({ children }: { children: React.ReactNode }) {
+  await headers();
   return <>{children}</>;
 }

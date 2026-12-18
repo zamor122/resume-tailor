@@ -9,6 +9,12 @@ import type { Metadata } from "next";
 export const revalidate = 300;
 const POSTS_PER_PAGE = 16;
 
+export async function generateStaticParams() {
+  const allPosts = await getAllPosts().catch(() => []);
+  const totalPages = Math.max(1, Math.ceil(allPosts.length / POSTS_PER_PAGE));
+  return Array.from({ length: totalPages }, (_, idx) => ({ page: String(idx + 1) }));
+}
+
 export async function generateMetadata({
   params,
 }: {

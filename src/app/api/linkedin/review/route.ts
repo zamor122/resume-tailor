@@ -7,7 +7,7 @@ import {
   enforceDistributedRateLimit,
   parseJsonBodyWithCap,
 } from "@/app/utils/apiSecurity";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { scoreResumeDeterministically } from "@/app/utils/deterministicScorer";
 import { CerebrasProvider } from "@/app/services/providers/cerebras";

@@ -16,7 +16,7 @@ import {
   validateTextFieldCaps,
 } from "@/app/utils/apiSecurity";
 import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { FREE_AUDIT_LIMIT } from "@/app/config/pricing";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproducibilityCache";

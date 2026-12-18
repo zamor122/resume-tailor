@@ -221,7 +221,7 @@ export default function PricingPage() {
                   type="button"
                   aria-expanded={showWhyDetails}
                   onClick={() => setShowWhyDetails((v) => !v)}
-                  className="px-3 py-1 rounded-full text-xs font-bold text-[var(--design-accent)] hover:underline"
+                  className="min-h-[44px] px-4 py-2 rounded-full text-xs font-bold text-[var(--design-accent)] hover:underline inline-flex items-center"
                 >
                   {showWhyDetails ? "Hide details ↑" : "Why job seekers switch ↓"}
                 </button>
@@ -397,7 +397,9 @@ export default function PricingPage() {
                 includeCoverLetterBump && tier.tier !== "BUNDLE"
                   ? tier.price + COVER_LETTER_BUMP.price
                   : tier.price;
-              const passEndDate = hasMounted ? formatPassEndDate(tier.durationDays) : null;
+              const passEndDate = hasMounted
+                ? formatPassEndDate(tier.durationDays)
+                : formatPassEndDate(tier.durationDays, undefined, "UTC");
               return (
               <div
                 key={tier.tier}
@@ -433,8 +435,11 @@ export default function PricingPage() {
                       one-time · {tier.durationLabel}
                     </span>
                   </div>
-                  <p className="text-xs font-mono font-semibold text-[#065F46] mb-3">
-                    {passEndDate ? passEndDate : `Full ${tier.durationLabel} pass · zero auto-renewal`}
+                  <p
+                    className="text-xs font-mono font-semibold text-[#065F46] mb-3"
+                    suppressHydrationWarning
+                  >
+                    {passEndDate}
                   </p>
                   <p className="text-[#374151] font-sans text-sm mb-5 leading-relaxed">{tier.description}</p>
 

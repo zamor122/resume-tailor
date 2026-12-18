@@ -222,11 +222,24 @@ export function validateGeneratedBullet(
   }
   if (
     !factSet.complianceQualifiers.hasPipelineTerm &&
-    /\bpipeline\s+(?:continuity|readiness|velocity|management)\b/i.test(text)
+    /\bpipeline(?:\s+(?:continuity|readiness|velocity|management))?\b/i.test(text)
   ) {
     violations.push({
       code: "UNGROUNDED_DOMAIN_JARGON",
       message: "Introduced 'pipeline' claim not present in source resume or calibration.",
+    });
+  }
+  if (
+    !/\b(?:net\s+revenue\s+retention|nrr|book\s+of\s+business|quota\s+attainment|enterprise\s+saas)\b/i.test(
+      factSet.lowerSource
+    ) &&
+    /\b(?:net\s+revenue\s+retention|nrr|book\s+of\s+business|quota\s+attainment|enterprise\s+saas)\b/i.test(
+      text
+    )
+  ) {
+    violations.push({
+      code: "UNGROUNDED_DOMAIN_JARGON",
+      message: "Introduced SaaS/sales attainment claim not present in source resume.",
     });
   }
 
@@ -337,13 +350,20 @@ const KEYWORD_SYNONYM_GROUPS: Record<string, string[]> = {
   "data analysis": ["data analytics", "analytics"],
   "patient care": ["bedside care", "direct patient care"],
   "inventory management": ["inventory control", "stock management"],
-  "team leadership": ["leadership", "team lead", "lead"],
+  "team leadership": ["leadership"],
   "reliability": ["reliable"],
 };
 
 function matchesKeywordInText(kw: string, text: string): boolean {
-  const normKw = kw.toLowerCase().replace(/[^\w.+/#-\s]/g, " ").replace(/\s+/g, " ").trim();
-  const normTxt = text.toLowerCase().replace(/[^\w.+/#-\s]/g, " ").replace(/\s+/g, " ");
+  const normKw = kw
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}.+/#\s-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const normTxt = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}.+/#\s-]/gu, " ")
+    .replace(/\s+/g, " ");
   if (!normKw) return false;
   const variants = new Set<string>([normKw, normKw.replace(/\./g, ""), normKw.replace(/-/g, " ")]);
   for (const [canon, aliases] of Object.entries(KEYWORD_SYNONYM_GROUPS)) {
@@ -354,7 +374,12 @@ function matchesKeywordInText(kw: string, text: string): boolean {
   }
   for (const v of variants) {
     const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`(?:^|[^\\w])${escaped}(?:s|es|ed|ing)?(?=$|[^\\w])`, "i").test(normTxt)) {
+    if (
+      new RegExp(
+        `(?<![\\p{L}\\p{N}_])${escaped}(?:s|es|ed|ing)?(?![\\p{L}\\p{N}_])`,
+        "iu"
+      ).test(normTxt)
+    ) {
       return true;
     }
   }

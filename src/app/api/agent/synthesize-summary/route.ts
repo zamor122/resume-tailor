@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateWithFallback } from "@/app/services/model-fallback";
 import { getHolisticSummaryPrompt } from "@/app/prompts/tailoringSection";
 import { requireAuth } from "@/app/utils/auth";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import type { TailoringPreferences } from "@/app/types/tailoringPreferences";
 
 export const runtime = "nodejs";

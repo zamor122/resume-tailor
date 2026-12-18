@@ -5,10 +5,17 @@ import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { RUBRIC_VERSION } from "@/app/utils/deterministicScorer";
 
 export const metadata: Metadata = {
-  title: "Sample Tailored Resume & ATS Audit | AI Resume Tailor",
+  title: "Sample Tailored Resume & ATS Audit",
   description:
     "Inspect a real anonymized before-and-after tailored resume, keyword gap analysis, and deterministic ATS scoring rubric before uploading your own.",
   alternates: { canonical: "https://airesumetailor.com/sample-result" },
+  openGraph: {
+    title: "Sample Tailored Resume & ATS Audit",
+    description:
+      "Inspect a real anonymized before-and-after tailored resume, keyword gap breakdown, and zero-fabrication honesty rubric.",
+    url: "https://airesumetailor.com/sample-result",
+    images: ["https://airesumetailor.com/opengraph-image"],
+  },
 };
 
 async function getCompletedAuditCount(): Promise<number | null> {
@@ -67,7 +74,7 @@ export default async function SampleResultPage() {
           <div className="neo-box bg-[#ECFDF5] border-2 border-[#10B981] p-5 rounded-xl">
             <p className="text-xs font-mono font-bold uppercase text-[#065F46]">After Grounded Rewrite</p>
             <p className="text-3xl font-mono font-extrabold text-[#065F46] mt-1">81 / 100</p>
-            <p className="text-xs font-sans text-[#065F46] mt-1">+27 deterministic ATS gain</p>
+            <p className="text-xs font-sans text-[#065F46] mt-1">+27 deterministic ATS gain (anonymized fixture)</p>
           </div>
           <div className="neo-box bg-white border-2 border-[#1C2028] p-5 rounded-xl">
             <p className="text-xs font-mono font-bold uppercase text-gray-600">Honesty Gate Check</p>

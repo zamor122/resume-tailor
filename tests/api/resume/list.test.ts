@@ -9,7 +9,7 @@ const mockGetFreeResumeIdsServer = vi.fn();
 const mockRequireAuth = vi.fn();
 const mockVerifyUserIdMatch = vi.fn();
 
-vi.mock('@/app/utils/accessManager', () => ({
+vi.mock('@/app/utils/accessManagerServer', () => ({
   getFreeResumeIdsServer: (...args: unknown[]) => mockGetFreeResumeIdsServer(...args),
 }));
 

@@ -924,7 +924,7 @@ export default function SplitScreenTailorView() {
                       ? `${accessInfo?.tierLabel || "All-Access Pass"} active`
                       : user && typeof remainingAudits === "number"
                       ? `${remainingAudits} of ${FREE_AUDIT_LIMIT} free audits remaining`
-                      : `${FREE_AUDIT_LIMIT} free ATS audits + 2–3 sample bullets`}
+                      : `1 free guest preview (no account) + ${FREE_AUDIT_LIMIT} free ATS audits with free account`}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="text-[var(--design-success)] font-bold">✓</span>
@@ -953,7 +953,7 @@ export default function SplitScreenTailorView() {
                       </div>
                     </div>
                     <div className="flex-1 bg-[#F6F1E4] rounded-r-full py-2.5 pr-3 pl-1 text-center">
-                      <div className="text-xl font-extrabold leading-none text-[#128C66]">92%</div>
+                      <div className="text-xl font-extrabold leading-none text-[#047857]">92%</div>
                       <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">After</div>
                     </div>
                   </div>
@@ -965,12 +965,15 @@ export default function SplitScreenTailorView() {
                       </div>
                     </div>
                     <p className="font-riso-serif text-xl font-bold text-[#241F1A] leading-snug">
-                      Avg. lift{" "}
+                      Illustrative example lift{" "}
                       <span className="text-[#8C7B6B]">58%</span> →{" "}
                       <span className="italic text-[#2B6B5A]">92%</span>
                     </p>
                   </div>
                 )}
+                <p className="text-[11px] font-medium text-[#6B3F52] text-center">
+                  Illustrative example before/after score
+                </p>
               </div>
             </div>
           </div>
@@ -1151,7 +1154,7 @@ export default function SplitScreenTailorView() {
                 <button
                   type="button"
                   onClick={() => {
-                    clearSharedResumeDraft();
+                    clearResumeData();
                     setSharedDraftPrompt(null);
                   }}
                   className="px-3 py-2 min-h-[44px] underline font-bold text-[#991B1B]"

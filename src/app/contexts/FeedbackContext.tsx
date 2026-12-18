@@ -104,6 +104,11 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   );
 
   const handleClose = useCallback(() => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, "1");
+    } catch {
+      // ignore
+    }
     setPrompt(null);
   }, []);
 

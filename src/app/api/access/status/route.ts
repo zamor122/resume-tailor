@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { FREE_AUDIT_LIMIT } from "@/app/config/pricing";

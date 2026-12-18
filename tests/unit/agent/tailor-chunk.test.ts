@@ -3,7 +3,7 @@ import { POST } from "@/app/api/agent/tailor-chunk/route";
 import type { ResumeSectionGroup } from "@/app/agent/state";
 import { generateWithFallback } from "@/app/services/model-fallback";
 import { requireAuth } from "@/app/utils/auth";
-import { getAccessInfoServer } from "@/app/utils/accessManager";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 
 vi.mock("@/app/services/model-fallback", () => ({
   generateWithFallback: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock("@/app/utils/auth", () => ({
   requireAuth: vi.fn().mockResolvedValue({ userId: "user-123" }),
 }));
 
-vi.mock("@/app/utils/accessManager", () => ({
+vi.mock("@/app/utils/accessManagerServer", () => ({
   getAccessInfoServer: vi.fn().mockResolvedValue({ hasAccess: true }),
 }));
 

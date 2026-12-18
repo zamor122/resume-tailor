@@ -21,15 +21,13 @@ import ExitSurveyProvider from './components/ExitSurveyProvider';
 import UmamiVerifier from './components/UmamiVerifier';
 import UtmTracker from './components/UtmTracker';
 import AffiliateTracker from './components/AffiliateTracker';
-import Script from "next/script";
-import { headers } from "next/headers";
 import { RootStructuredData } from './components/StructuredData';
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from './config/pricing';
 
 const META_FREE_DESCRIPTION =
   FREE_RESUME_LIMIT > 0
-    ? `Free AI-powered resume tailoring tool with real-time relevancy scoring. Sign in for free to get started—your first ${FREE_RESUME_LIMIT} tailored ${FREE_RESUME_LIMIT === 1 ? "resume is" : "resumes are"} free. Tailor your resume for each job so recruiters see the right match in seconds. No credit card required.`
-    : `AI-powered resume tailoring tool with real-time ATS relevancy scoring. Run ${FREE_AUDIT_LIMIT} free ATS audits & previews—sign in free, no credit card required. Full tailored PDFs from $9 one-time.`;
+    ? `Free AI resume tailoring tool with real-time relevancy scoring. Your first ${FREE_RESUME_LIMIT} tailored resumes are free. No credit card required.`
+    : `Deterministic ATS resume tailor & keyword matcher. Try 1 free guest preview + ${FREE_AUDIT_LIMIT} free audits. Pay-once passes from $9.`;
 
 const OG_FREE_DESCRIPTION =
   FREE_RESUME_LIMIT > 0
@@ -49,6 +47,8 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 const fredoka = Fredoka({
@@ -193,17 +193,13 @@ export const viewport: Viewport = {
   themeColor: "#FAF7F0",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const headerStore = await headers();
-  const nonce = headerStore.get("x-nonce") || undefined;
-
   return (
     <html lang="en" data-design="pomegranate" suppressHydrationWarning>
       <head>
         <script
-          nonce={nonce}
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: DESIGN_INIT_SCRIPT }}
         />
@@ -212,19 +208,10 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${fredoka.variable} ${plusJakarta.variable} ${fraunces.variable} antialiased min-h-screen flex flex-col pb-20 md:pb-0`}
       >
         <RootStructuredData />
-        <Script 
-          id="umami-analytics"
-          nonce={nonce}
-          src="https://cloud.umami.is/script.js" 
+        <script
+          defer
+          src="https://cloud.umami.is/script.js"
           data-website-id="96fc4b45-d8c8-4941-8a4f-330723725623"
-          strategy="afterInteractive"
-        />
-        <Script 
-          async 
-          nonce={nonce}
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5839711747501766"
-          crossOrigin="anonymous"
-          strategy="lazyOnload"
         />
         <ThemeProvider>
           <AuthProvider>

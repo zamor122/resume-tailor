@@ -82,7 +82,7 @@ export default function CoachesPage() {
             Bulk 30-Day All-Access Passes (40%–60% Off)
           </h1>
           <p className="text-sm sm:text-base font-sans text-[#374151]">
-            Give every client, graduating class, or outplacement cohort private single-use 30-Day All-Access codes—with strict privacy and zero student subscriptions. Verified <code>.edu</code> and <code>.mil</code> emails qualify automatically.
+            Give every client, graduating class, or outplacement cohort private single-use 30-Day All-Access codes—with strict privacy and zero student subscriptions. Qualified <code>.edu</code> and <code>.mil</code> institutions receive 50% academic/service bulk code pricing by emailing <a href="mailto:support@airesumetailor.com?subject=Education%20%2F%20Military%20Bulk%20Code%20Request" className="underline font-semibold text-[#1C2028]">support@airesumetailor.com</a> from their institutional address.
           </p>
         </div>
 
