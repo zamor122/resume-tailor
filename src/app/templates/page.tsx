@@ -40,7 +40,7 @@ export default function TemplatesPage() {
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-mono font-bold">{tpl.name}</h2>
                   {tpl.previewLabel && (
-                    <span className="neo-tag bg-[#FF5722] text-white text-[10px] px-2 py-0.5 font-mono font-bold">
+                    <span className="neo-tag bg-[#B8320A] text-white text-[10px] px-2 py-0.5 font-mono font-bold">
                       {tpl.previewLabel}
                     </span>
                   )}

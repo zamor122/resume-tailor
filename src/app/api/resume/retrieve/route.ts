@@ -8,7 +8,7 @@ import {
   isValidGuestToken,
   verifyGuestTokenHash,
 } from "@/app/utils/guestToken";
-import { serializeResumeResult } from "@/app/utils/resultSerializer";
+import { serializeResumeResult, redactFormatSpec, redactImprovementMetrics } from "@/app/utils/resultSerializer";
 import type { ResumeSuggestion } from "@/app/types/humanize";
 import type { ContentMapEntry } from "@/app/utils/resumeObfuscator";
 
@@ -172,17 +172,13 @@ export async function POST(req: NextRequest) {
       hasAccess
     );
 
-    const safeFormatSpec = resume.format_spec
-      ? hasAccess
-        ? resume.format_spec
-        : {
-            ...resume.format_spec,
-            suggestions: serialized.suggestions,
-            sectionGroups: serialized.sectionGroups,
-            resumeAST: undefined,
-            tailoredContent: undefined,
-          }
-      : null;
+    // ART-127 / Rule 4: Enforce paywall redaction at the shared data layer
+    const safeFormatSpec = redactFormatSpec(resume.format_spec, serialized, hasAccess);
+    const safeImprovementMetrics = redactImprovementMetrics(
+      resume.improvement_metrics,
+      serialized,
+      hasAccess
+    );
 
     return NextResponse.json({
       success: true,
@@ -205,14 +201,7 @@ export async function POST(req: NextRequest) {
       suggestions: serialized.suggestions,
       sectionGroups: serialized.sectionGroups,
       resumeAST: hasAccess ? rawResumeAST : undefined,
-      improvementMetrics: hasAccess
-        ? resume.improvement_metrics
-        : {
-            ...(resume.improvement_metrics || {}),
-            suggestions: serialized.suggestions,
-            sectionGroups: serialized.sectionGroups,
-            resumeAST: undefined,
-          },
+      improvementMetrics: safeImprovementMetrics,
       freeReveal: serialized.freeReveal,
       formatSpec: safeFormatSpec,
       resumeId: resume.id,

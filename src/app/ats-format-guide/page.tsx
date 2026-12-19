@@ -75,6 +75,20 @@ export default function AtsFormatGuidePage() {
             </p>
           </section>
 
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">8. Career Breaks, Caregiving Sabbaticals &amp; Non-Standard Dates</h2>
+            <p>
+              Modern ATS parsers extract employment timelines accurately when planned career breaks, parental leave, or educational fellowships sit chronologically inside your Experience flow with straightforward labels (for example, <code>Career Sabbatical · Family Care (2022 – 2023)</code>) instead of merging gap dates into an adjacent employer. Keeping every prior role anchored to exact truthful month-year bounds prevents automated tenure calculators from flagging false overlapping employments.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-mono font-bold text-[#1C2028]">9. Quick Pre-Upload Verification Test</h2>
+            <p>
+              Open your final exported PDF and press Ctrl+A / Cmd+A, copy all text, and paste it into a plain-text editor before applying. Every section title, job title, company name, date range, and bullet point must read cleanly top-to-bottom in logical order with zero garbled symbols, dropped digits, or merged sidebars.
+            </p>
+          </section>
+
           <div className="pt-4 border-t border-gray-200 flex flex-wrap gap-3">
             <Link href="/#tailorResume" className="neo-btn min-h-[44px] inline-flex items-center px-5 py-2.5 bg-[#B8320A] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
               Audit Your Resume Format Free →

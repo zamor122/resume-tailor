@@ -119,7 +119,7 @@ export default function LinkedInReviewPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neo-btn px-6 py-3 bg-[#FF5722] text-white font-mono font-bold text-sm uppercase border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] disabled:opacity-50"
+            className="neo-btn min-h-[44px] px-6 py-3 bg-[#B8320A] text-white font-mono font-bold text-sm uppercase border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] disabled:opacity-50"
           >
             {loading ? "Analyzing..." : "Audit LinkedIn Profile"}
           </button>
@@ -157,14 +157,14 @@ export default function LinkedInReviewPage() {
             </div>
 
             {!review.isUnlocked && (
-              <div className="p-4 bg-[#FFF7ED] border-2 border-[#FF5722] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 bg-[#FFF7ED] border-2 border-[#B8320A] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs font-sans">
                   Unlock {review.lockedItemsCount ?? 3} additional headline options &amp; feedback items with an All-Access Pass or Career Bundle.
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowTierModal(true)}
-                  className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-[#FF5722] text-white border border-[#1C2028]"
+                  className="neo-btn min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase bg-[#B8320A] text-white border border-[#1C2028]"
                 >
                   Unlock Full Review
                 </button>
@@ -193,6 +193,12 @@ export default function LinkedInReviewPage() {
             <li>Anchor your first two About sentences with real domain scope (years in field, core stack or compliance environment, and one measurable verified win).</li>
             <li>Mirror exact canonical spellings between your tailored resume and LinkedIn profile (e.g., <code>PostgreSQL</code>, <code>HIPAA-conscious workflows</code>, <code>OSHA safety</code>) while removing stale pre-search noise.</li>
           </ul>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Zero-Fabrication Headline Guardrails &amp; Role Transitions
+          </h3>
+          <p>
+            Never place unheld executive titles, aspirational software certifications, or inflated team counts inside a public LinkedIn Headline just to game search filters—hiring managers verify exact scope during reference and background checks. Instead, combine your verified role track with concrete tools and domain specialization you legitimately practiced, and pair new learning initiatives clearly inside dedicated coursework or portfolio projects.
+          </p>
           <h3 className="text-base font-mono font-bold text-[#1C2028]">
             Syncing Resume Metrics &amp; Career Narrative Across Platforms
           </h3>

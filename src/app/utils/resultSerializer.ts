@@ -530,3 +530,78 @@ function buildFreePreviewSkeleton(params: {
 
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+const RAW_TAILORED_METRIC_KEYS = [
+  "tailoredResume",
+  "tailoredContent",
+  "fullText",
+  "tailoredSummary",
+  "tailoredBullets",
+  "obfuscatedResume",
+  "contentMap",
+  "diffHunks",
+  "segments",
+  "freeReveal",
+] as const;
+
+/**
+ * Shared data-layer redactor for `improvement_metrics` JSON payloads across all endpoints
+ * (`/api/resume/list`, `/api/resume/retrieve`, `/api/humanize/stream`) — ART-127 / Rule 4.
+ * When `isUnlocked` is false, strips every raw/nested tailored field and replaces
+ * suggestions, sectionGroups, and resumeAST with serialized paywall-safe copies.
+ */
+export function redactImprovementMetrics(
+  rawMetrics: unknown,
+  serialized: Pick<SerializedResultPayload, "suggestions" | "sectionGroups" | "resumeAST">,
+  isUnlocked: boolean
+): Record<string, unknown> {
+  const base: Record<string, unknown> =
+    rawMetrics && typeof rawMetrics === "object"
+      ? { ...(rawMetrics as Record<string, unknown>) }
+      : {};
+
+  if (isUnlocked) {
+    return base;
+  }
+
+  for (const key of RAW_TAILORED_METRIC_KEYS) {
+    delete base[key];
+  }
+  delete base.resumeAST;
+
+  const redacted: Record<string, unknown> = {
+    ...base,
+    suggestions: serialized.suggestions,
+    sectionGroups: serialized.sectionGroups,
+  };
+  return redacted;
+}
+
+/**
+ * Shared data-layer redactor for `format_spec` JSON payloads (ART-127 / Rule 4).
+ */
+export function redactFormatSpec(
+  rawFormatSpec: unknown,
+  serialized: Pick<SerializedResultPayload, "suggestions" | "sectionGroups" | "resumeAST">,
+  isUnlocked: boolean
+): Record<string, unknown> | null {
+  if (!rawFormatSpec || typeof rawFormatSpec !== "object") {
+    return null;
+  }
+  const base = { ...(rawFormatSpec as Record<string, unknown>) };
+  if (isUnlocked) {
+    return base;
+  }
+
+  for (const key of RAW_TAILORED_METRIC_KEYS) {
+    delete base[key];
+  }
+
+  return {
+    ...base,
+    suggestions: serialized.suggestions,
+    sectionGroups: serialized.sectionGroups,
+    resumeAST: serialized.resumeAST ?? undefined,
+    tailoredContent: undefined,
+  };
+}

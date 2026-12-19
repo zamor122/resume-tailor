@@ -242,6 +242,27 @@ export function validateGeneratedBullet(
       message: "Introduced SaaS/sales attainment claim not present in source resume.",
     });
   }
+  const COMMERCIAL_SAAS_TERMS = [
+    { re: /\brevenue\b/i, label: "revenue" },
+    { re: /\baccount\s+health\b/i, label: "account health" },
+    { re: /\b(?:product|feature|customer)\s+adoption\b/i, label: "adoption" },
+    { re: /\bcrm\b/i, label: "CRM" },
+    { re: /\bsaas\b/i, label: "SaaS" },
+    { re: /\bsalesforce\b/i, label: "Salesforce" },
+    { re: /\bhubspot\b/i, label: "HubSpot" },
+    { re: /\bgainsight\b/i, label: "Gainsight" },
+    { re: /\barr\b/i, label: "ARR" },
+    { re: /\bmrr\b/i, label: "MRR" },
+    { re: /\bqbrs?\b/i, label: "QBR" },
+  ];
+  for (const term of COMMERCIAL_SAAS_TERMS) {
+    if (term.re.test(text) && !term.re.test(factSet.lowerSource)) {
+      violations.push({
+        code: "UNGROUNDED_DOMAIN_JARGON",
+        message: `Introduced ungrounded commercial/SaaS term '${term.label}' not present in source resume.`,
+      });
+    }
+  }
 
   // 5. Reject ungrounded percentage / dollar claims invented by LLM
   const pctMatches = text.match(/\b\d+(?:\.\d+)?%/g) || [];

@@ -945,7 +945,7 @@ export default function SplitScreenTailorView() {
                   <div className="w-full bg-white border-[2px] border-[#3A0C22] rounded-full p-1.5 flex items-center justify-between shadow-[0_4px_0_#3A0C22]">
                     <div className="flex-1 bg-[#F6F1E4] rounded-l-full py-2.5 pl-3 pr-1 text-center">
                       <div className="text-xl font-extrabold leading-none text-[#3A0C22]">58%</div>
-                      <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Before</div>
+                      <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Sample Before</div>
                     </div>
                     <div className="w-[74px] h-[74px] -my-4 -mx-1 rounded-full bg-[#C8224A] border-[2px] border-[#3A0C22] shadow-[0_4px_0_#3A0C22] flex items-center justify-center shrink-0 z-10">
                       <div className="w-[58px] h-[58px] rounded-full bg-[#FFFDF5] border-[1.5px] border-[#3A0C22] flex items-center justify-center">
@@ -954,7 +954,7 @@ export default function SplitScreenTailorView() {
                     </div>
                     <div className="flex-1 bg-[#F6F1E4] rounded-r-full py-2.5 pr-3 pl-1 text-center">
                       <div className="text-xl font-extrabold leading-none text-[#047857]">92%</div>
-                      <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">After</div>
+                      <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Example After</div>
                     </div>
                   </div>
                 ) : (

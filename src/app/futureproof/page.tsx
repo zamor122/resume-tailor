@@ -114,6 +114,26 @@ export default function FutureproofPage() {
             <p>
               During Step 1, our clause-aware analyzer scans your real resume roles and dates, strips negated phrases (&ldquo;never used X&rdquo;), excludes third-party team tools, checks tool launch years (preventing impossible pre-launch claims such as 2019 ChatGPT usage), and recommends verified tools mapped strictly to your industry. In Step 2, nothing is pre-selected: you attest solely to tools you genuinely used or select &ldquo;Want to learn&rdquo; to place aspirational tools into a separate Learning Goals section paired with 30-second honest interview talking points.
             </p>
+            <h3 className="text-base font-mono font-bold text-[#1C2028] pt-2">
+              Consumer Everyday Tools vs Regulated Enterprise Suites
+            </h3>
+            <p>
+              Most job seekers in retail store management, customer support, education, logistics, trades, and small-business operations use practical everyday consumer tools such as ChatGPT, Claude, Gemini, Shopify Magic, or Square POS Insights rather than heavyweight corporate stacks. Futureproof separates consumer everyday assistants from regulated enterprise deployments across HIPAA clinical workflows, legal research platforms, and SAP or Workday supply-chain suites so your resume never misrepresents enterprise software you have not touched.
+            </p>
+            <h3 className="text-base font-mono font-bold text-[#1C2028] pt-2">
+              Timeline Protection &amp; Preparing for Screening Questions
+            </h3>
+            <p>
+              Recruiters routinely challenge impossible timelines such as attributing 2023–2025 generative AI copilots back onto 2017–2021 roles, or listing certifications as classroom attendance only. Every confirmed tool receives realistic 2023–Present date boundaries, keeps consumer brand names verbatim without silently upgrading consumer familiarity into enterprise claims, and includes spoken 30-second interview talking points explaining human verification, privacy controls, and measurable workflow speedups you actually own.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <Link href="/" className="min-h-[44px] inline-flex items-center font-mono text-xs font-bold underline text-[#B8320A]">
+                Open Full ATS Resume Tailor →
+              </Link>
+              <Link href="/pricing" className="min-h-[44px] inline-flex items-center font-mono text-xs font-bold underline text-[#1C2028]">
+                View One-Time Passes ($9–$79) →
+              </Link>
+            </div>
           </article>
 
           <div className="space-y-4">

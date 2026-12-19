@@ -41,7 +41,7 @@ export default function VsTealPage() {
             <li><strong>24h guest auto-cleanup &amp; self-serve deletion:</strong> Your career history stays yours.</li>
           </ul>
           <div className="pt-3 flex flex-wrap gap-3">
-            <Link href="/#tailorResume" className="neo-btn px-5 py-2.5 bg-[#FF5722] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
+            <Link href="/#tailorResume" className="neo-btn min-h-[44px] inline-flex items-center px-5 py-2.5 bg-[#B8320A] text-white font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">
               Try Free ATS Audit →
             </Link>
             <Link href="/sample-result" className="neo-btn px-5 py-2.5 bg-white text-[#1C2028] font-mono font-bold text-xs uppercase border-2 border-[#1C2028]">

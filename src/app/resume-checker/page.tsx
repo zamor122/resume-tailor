@@ -171,6 +171,15 @@ export default function ResumeCheckerPage() {
         <p>
           Unlike subscription scanners that require a recurring monthly membership just to inspect multiple drafts, AI Resume Tailor lets you run deterministic audits up front and view unlocked sample edits side by side before choosing an optional one-time pass ($9–$79) with downloadable single-column PDF and editable Microsoft Word (<code>.docx</code>) templates.
         </p>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 pt-2">
+          Workday, Greenhouse, Lever &amp; iCIMS Checklist Before Submitting
+        </h3>
+        <p>
+          Before uploading any tailored application packet to enterprise recruiting portals such as Workday, Greenhouse, Lever, iCIMS, SmartRecruiters, or Taleo, verify five mechanical requirements directly inside the plain-text layer of your resume. First, place your full name, email address, phone number, and portfolio link inside the primary page body rather than Word header or footer containers that older XML parsers routinely skip. Second, list dates unambiguously beside each role using crisp month-year or year-year bounds such as Jan 2022 – Present so applicant tracking duration calculators neither drop tenure nor merge separate positions.
+        </p>
+        <p>
+          Third, keep skills clearly separated from employment history and place occupational licenses, nursing endorsements, security clearances, or cloud certifications inside a dedicated Certifications section rather than mixing them into Education blocks where automated keyword extractors can overlook them. Fourth, reject fabricated percentage lifts, unverified enterprise tool names, or unresolved placeholders left behind by generic LLM writers; our honesty gate verifies every metric, employer name, credential, and technical term against your original work history so screening conversations align completely with what you lived and delivered.
+        </p>
       </article>
 
       {/* FAQ Section */}

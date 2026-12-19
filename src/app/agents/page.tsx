@@ -223,6 +223,15 @@ export default function AgentsPage() {
             <p>
               Integrators can retrieve our live machine-readable schema at <code>/openapi.json</code>, inspect supported tool endpoints and pricing tiers inside <code>/.well-known/agent.json</code>, or read plain-Markdown usage instructions in <code>/llms-full.txt</code>. Pricing stays strictly non-subscription ($9 for 48 hours, $19 for 14 days, $29 for 30 days, $49 for 90 days, or $79 Career Bundle) with zero auto-renewals, and institutional cohorts can request discounted bulk passes at <code>/coaches</code>.
             </p>
+            <h3 className="text-base font-mono font-bold text-[#1C2028] pt-2">
+              Supported Agent Workflows, Rate Limits &amp; Zero-Fabrication Guarantees
+            </h3>
+            <p>
+              Autonomous agents, CLI scripts, and browser career assistants can sequence clean multi-step checks cleanly without scraping HTML or bypassing paywalls: start with <code>POST /api/resume/score</code> for deterministic 0–100 ATS evaluation under versioned rubric rules, follow with <code>POST /api/futureproof/analyze</code> to inspect profession detection, timeline safety checks, and curated AI tool candidates without login, and review <code>GET /.well-known/agent.json</code> for structured auth requirements and rate headers.
+            </p>
+            <p>
+              Every public JSON endpoint returns clear structured errors (400 validation errors with field details, 405 Method Not Allowed with Allow headers, 422 semantic non-resume rejections, and 429 rate-limit feedback with Retry-After seconds) while protecting user privacy through server-side paywall serialization, automatic 24-hour guest data expiration, and single-click self-serve account and artifact deletion. Explore human user guides in our <Link href="/faq" className="underline font-bold text-[#1C2028]">FAQ</Link>, <Link href="/ats-format-guide" className="underline font-bold text-[#1C2028]">ATS Format Guide</Link>, and <Link href="/pricing" className="underline font-bold text-[#1C2028]">One-Time Pricing</Link>.
+            </p>
           </section>
         </div>
       </div>

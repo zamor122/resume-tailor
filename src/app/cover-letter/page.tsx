@@ -116,7 +116,7 @@ export default function CoverLetterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="neo-btn px-6 py-3 bg-[#FF5722] text-white font-mono font-bold text-sm uppercase border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] disabled:opacity-50"
+              className="neo-btn min-h-[44px] px-6 py-3 bg-[#B8320A] text-white font-mono font-bold text-sm uppercase border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] disabled:opacity-50"
             >
               {loading ? "Generating..." : "Generate Cover Letter"}
             </button>
@@ -150,7 +150,7 @@ export default function CoverLetterPage() {
             </div>
 
             {!result.isUnlocked && (
-              <div className="p-4 rounded-lg bg-[#FFF7ED] border-2 border-[#FF5722] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-lg bg-[#FFF7ED] border-2 border-[#B8320A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs font-sans text-[#1C2028]">
                   <strong>Opening preview shown ({result.lockedParagraphCount ?? 3} closing paragraphs locked).</strong> Unlock full letter export with any All-Access Pass (+$7 add-on or Career Bundle).
                 </p>
@@ -158,11 +158,11 @@ export default function CoverLetterPage() {
                   <button
                     type="button"
                     onClick={() => setShowTierModal(true)}
-                    className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-[#FF5722] text-white border border-[#1C2028]"
+                    className="neo-btn min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase bg-[#B8320A] text-white border border-[#1C2028]"
                   >
                     Unlock Full Letter
                   </button>
-                  <Link href="/pricing" className="px-3 py-2 text-xs font-mono font-bold underline">
+                  <Link href="/pricing" className="min-h-[44px] inline-flex items-center px-3 py-2 text-xs font-mono font-bold underline">
                     View Passes
                   </Link>
                 </div>
@@ -188,6 +188,12 @@ export default function CoverLetterPage() {
             <li><strong>Warm (Healthcare, Education, CS &amp; Coaching):</strong> People-first clarity highlighting patient/client care, cross-team collaboration, and stakeholder communication.</li>
             <li><strong>Executive (Director, VP &amp; Principal):</strong> Strategic framing focused on organizational scope, multi-quarter outcomes, and cross-functional governance.</li>
           </ul>
+          <h3 className="text-base font-mono font-bold text-[#1C2028]">
+            Matching Job Posting Priorities Without Repeating Your Resume Verbatim
+          </h3>
+          <p>
+            An effective cover letter complements your chronological resume rather than acting as a copy-pasted bullet dump. We highlight the top two to three requirements from the job description that match verified wins from your recent roles, preserve exact dates, certifications, and software proficiencies without guessing unconfirmed metrics, and format plain readable text ready to paste directly into Greenhouse, Lever, or Workday application forms.
+          </p>
           <p>
             Add one-time Cover Letter generation as a $7 add-on during any pass checkout, or get full unlimited generation bundled automatically inside the $79 Career Bundle (plus all 90-day resume tailoring, Futureproof AI, LinkedIn review, and PDF/DOCX downloads).
           </p>

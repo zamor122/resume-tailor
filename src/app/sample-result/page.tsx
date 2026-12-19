@@ -72,9 +72,9 @@ export default async function SampleResultPage() {
             <p className="text-xs font-sans text-gray-600 mt-1">Missing 5 explicit role keywords</p>
           </div>
           <div className="neo-box bg-[#ECFDF5] border-2 border-[#10B981] p-5 rounded-xl">
-            <p className="text-xs font-mono font-bold uppercase text-[#065F46]">After Grounded Rewrite</p>
+            <p className="text-xs font-mono font-bold uppercase text-[#065F46]">Example After Grounded Rewrite (Anonymized Sample)</p>
             <p className="text-3xl font-mono font-extrabold text-[#065F46] mt-1">81 / 100</p>
-            <p className="text-xs font-sans text-[#065F46] mt-1">+27 deterministic ATS gain (anonymized fixture)</p>
+            <p className="text-xs font-sans text-[#065F46] mt-1">Projected +27 deterministic ATS gain on illustrative anonymized fixture</p>
           </div>
           <div className="neo-box bg-white border-2 border-[#1C2028] p-5 rounded-xl">
             <p className="text-xs font-mono font-bold uppercase text-gray-600">Honesty Gate Check</p>

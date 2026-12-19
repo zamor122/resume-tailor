@@ -11,7 +11,7 @@ import {
   isLegacyTimestampSessionId,
   isValidGuestToken,
 } from "@/app/utils/guestToken";
-import { serializeResumeResult } from "@/app/utils/resultSerializer";
+import { serializeResumeResult, redactImprovementMetrics } from "@/app/utils/resultSerializer";
 import type { ResumeSuggestion } from "@/app/types/humanize";
 
 export const runtime = 'nodejs';
@@ -144,10 +144,10 @@ export async function GET(req: NextRequest) {
       const payment = paymentMap.get(resume.id);
       const isUnlocked = hasActivePass || freeResumeIds.includes(resume.id) || !!payment;
 
-      // ART-127: Never leak raw locked suggestions, sectionGroups, or resumeAST through /api/resume/list
+      // ART-127 / Rule 4: Enforce paywall redaction via shared data-layer helper
       const rawMetrics =
         resume.improvement_metrics && typeof resume.improvement_metrics === "object"
-          ? ({ ...(resume.improvement_metrics as Record<string, unknown>) })
+          ? (resume.improvement_metrics as Record<string, unknown>)
           : {};
 
       let safeImprovementMetrics: Record<string, unknown> = rawMetrics;
@@ -172,15 +172,7 @@ export async function GET(req: NextRequest) {
           },
           false
         );
-        delete rawMetrics.tailoredResume;
-        delete rawMetrics.tailoredContent;
-        delete rawMetrics.fullText;
-        safeImprovementMetrics = {
-          ...rawMetrics,
-          ...(Array.isArray(rawMetrics.suggestions) ? { suggestions: redacted.suggestions } : {}),
-          ...(Array.isArray(rawMetrics.sectionGroups) ? { sectionGroups: redacted.sectionGroups } : {}),
-          ...(rawMetrics.resumeAST ? { resumeAST: redacted.resumeAST } : {}),
-        };
+        safeImprovementMetrics = redactImprovementMetrics(rawMetrics, redacted, false);
       }
 
       return {

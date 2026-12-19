@@ -198,6 +198,15 @@ export default async function RoleKeywordPage({ params }: Props) {
         <p>
           Want to test your exact {role.title} draft against a live job posting right now? Run our reproducible ATS matcher below—you receive 2 free complete audits with unlocked sample rewrites, a clear found-vs-missing keyword table computed directly from your source text, and optional one-time export passes with zero recurring billing.
         </p>
+        <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 pt-2">
+          Avoiding Keyword Stuffing &amp; Unverified Claims on {role.title} Applications
+        </h3>
+        <p>
+          Automated ranking filters and technical hiring managers quickly penalize raw keyword dumps—such as pasting fifteen disconnected buzzwords at the bottom of a summary without project evidence. Under a deterministic rubric, merely adding a term like {role.keywords[0] || role.title} outside genuine accomplishment bullets provides minimal signal compared to tying exact tools and domain outcomes directly to a real role you performed between verified dates.
+        </p>
+        <p>
+          Before submitting to Workday, Greenhouse, Lever, or corporate talent portals, review every tailored change side by side in plain text: confirm exact employer names, keep bullet length disciplined to one or two scannable lines, separate certifications from education cleanly, and export both a native selectable PDF and an editable Microsoft Word (<code>.docx</code>) version so every parser reads your verified {role.title} background accurately from top to bottom.
+        </p>
         <div className="pt-2 flex flex-wrap gap-3">
           <Link href="/" className="font-bold underline text-cyan-700 dark:text-cyan-400">
             Tailor your {role.title} resume free →

@@ -27,12 +27,56 @@ const SignUpSchema = z.object({
 const UNIFORM_SIGNUP_MESSAGE =
   "Check your email to confirm your account and continue.";
 
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  "mailinator.com",
+  "guerrillamail.com",
+  "guerrillamailblock.com",
+  "tempmail.com",
+  "temp-mail.org",
+  "10minutemail.com",
+  "yopmail.com",
+  "trashmail.com",
+  "sharklasers.com",
+  "getnada.com",
+  "dispostable.com",
+  "throwawaymail.com",
+  "maildrop.cc",
+]);
+
+function getEmailDomain(email: string): string {
+  const parts = email.trim().toLowerCase().split("@");
+  return parts.length === 2 ? parts[1] : "";
+}
+
+function canonicalEmailBucket(email: string): string {
+  const lower = email.trim().toLowerCase();
+  const [local, domain] = lower.split("@");
+  if (!local || !domain) return lower;
+  const plusIdx = local.indexOf("+");
+  let baseLocal = plusIdx >= 0 ? local.slice(0, plusIdx) : local;
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    baseLocal = baseLocal.replace(/\./g, "");
+  }
+  return `${baseLocal}@${domain}`;
+}
+
 export async function POST(req: NextRequest) {
   const parsed = await parseJsonBodyWithCap(req, SignUpSchema, { maxBytes: 16 * 1024 });
   if (!parsed.ok) return parsed.response;
 
   const { email, password, captchaToken, redirectTo } = parsed.data;
   const ip = extractIPAddress(req);
+  const domain = getEmailDomain(email);
+
+  if (!domain || DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+    return apiErrorResponse({
+      code: "DISPOSABLE_EMAIL_BLOCKED",
+      message: "Please sign up using a permanent personal or work email address.",
+      status: 400,
+      fields: { email: "Disposable email addresses are not supported." },
+      requestId: parsed.requestId,
+    });
+  }
 
   const rate = await enforceDistributedRateLimit({
     req,
@@ -42,6 +86,17 @@ export async function POST(req: NextRequest) {
     consumeGlobalBudget: false,
   });
   if (!rate.allowed) return rate.response;
+
+  // ART-035: Canonical inbox alias bucket throttling (prevents user+1..N farming per inbox)
+  const inboxRate = await enforceDistributedRateLimit({
+    req,
+    endpoint: "auth-signup-inbox",
+    userId: canonicalEmailBucket(email),
+    maxPerMinute: 2,
+    maxPerHour: 3,
+    consumeGlobalBudget: false,
+  });
+  if (!inboxRate.allowed) return inboxRate.response;
 
   const captcha = await verifyTurnstileToken(captchaToken, ip);
   if (!captcha.ok) {
