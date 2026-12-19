@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPipeline, type PipelineId } from "@/app/config/pipelines";
 import { trackEventServer } from "@/app/utils/umamiServer";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from "@/app/config/pricing";
+import { requireAuth } from "@/app/utils/auth";
 
 export const runtime = "nodejs";
 export const preferredRegion = "auto";
@@ -14,6 +15,8 @@ async function runHumanizeStream(
     jobDescription: string;
     sessionId?: string;
     userId?: string;
+    cookieHeader?: string | null;
+    authHeader?: string | null;
   }
 ): Promise<{
   tailoredResume: string;
@@ -26,9 +29,13 @@ async function runHumanizeStream(
   freeReveal?: unknown;
   formatSpec?: unknown;
 }> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (params.cookieHeader) headers.cookie = params.cookieHeader;
+  if (params.authHeader) headers.authorization = params.authHeader;
+
   const response = await fetch(`${baseUrl}/api/humanize/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       resume: params.resume,
       jobDescription: params.jobDescription,
@@ -137,19 +144,24 @@ export async function POST(req: NextRequest) {
 
     const config = getPipeline(pipelineId);
 
-    // Auth required when pipeline includes tailor step - first free resume for signed-in users
+    // Auth required when pipeline includes tailor step - verify real session cookie/JWT (never trust body.userId)
     const hasTailorStep = config.steps.some((s) => s.internalStep === "tailor");
-    if (hasTailorStep && !userId) {
-      return NextResponse.json(
-        {
-          error:
-            FREE_RESUME_LIMIT > 0
-              ? `Sign in to tailor your resume. Your first ${FREE_RESUME_LIMIT} is free.`
-              : `Sign in to tailor your resume (${FREE_AUDIT_LIMIT} free ATS audits & previews included).`,
-          requireAuth: true,
-        },
-        { status: 401 }
-      );
+    let verifiedUserId = userId;
+    if (hasTailorStep) {
+      const authResult = await requireAuth(req);
+      if ("error" in authResult) {
+        return NextResponse.json(
+          {
+            error:
+              FREE_RESUME_LIMIT > 0
+                ? `Sign in to tailor your resume. Your first ${FREE_RESUME_LIMIT} is free.`
+                : `Sign in to tailor your resume (${FREE_AUDIT_LIMIT} free ATS audits & previews included).`,
+            requireAuth: true,
+          },
+          { status: 401 }
+        );
+      }
+      verifiedUserId = authResult.userId;
     }
 
     if (config.requiresResume && resume.trim().length < 100) {
@@ -176,7 +188,9 @@ export async function POST(req: NextRequest) {
           resume: currentResume,
           jobDescription: jobDescription?.trim() ?? "",
           sessionId,
-          userId,
+          userId: verifiedUserId,
+          cookieHeader: req.headers.get("cookie"),
+          authHeader: req.headers.get("authorization"),
         });
         results.tailor = tailorResult;
         currentResume = tailorResult.tailoredResume;

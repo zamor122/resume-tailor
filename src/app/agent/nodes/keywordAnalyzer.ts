@@ -65,13 +65,22 @@ export async function keywordAnalyzerNode(
         resume || "",
         state.jobTitle || state.candidateProfile?.primaryTitle
       );
-      const res = await generateWithFallback(
-        prompt,
-        resolveStepModel("extractKeywords", state.modelKey),
-        { maxTokens: 1200, temperature: 0.1 },
-        state.sessionApiKeys
-      );
-      const parsed = parseJSONFromText<Record<string, unknown>>(res.text);
+      // ART-086: Cap JD keyword LLM extraction at 8s so cold runs never stall around progress 48-51
+      let kwTimer: NodeJS.Timeout | null = null;
+      const res = await Promise.race([
+        generateWithFallback(
+          prompt,
+          resolveStepModel("extractKeywords", state.modelKey),
+          { maxTokens: 1200, temperature: 0.1 },
+          state.sessionApiKeys
+        ).finally(() => {
+          if (kwTimer) clearTimeout(kwTimer);
+        }),
+        new Promise<null>((resolve) => {
+          kwTimer = setTimeout(() => resolve(null), 8_000);
+        }),
+      ]);
+      const parsed = res ? parseJSONFromText<Record<string, unknown>>(res.text) : null;
       if (parsed) {
         keywordResult = normalizeJDInterpreterResponse(parsed, cleanedJD);
       } else {

@@ -1279,6 +1279,10 @@ export function getRecommendedToolsForResume(params: {
     /\b(executive assistant|executive administrative|c-suite|board meeting|chief of staff)\b/i.test(
       lowerResume
     );
+  const hasEnterpriseLogisticsSignals =
+    /\b(sap|oracle|erp|tms|wms|project44|global supply chain|enterprise logistics|fortune 500|director of supply chain|vp supply chain)\b/i.test(
+      lowerResume
+    );
 
   const scoreTool = (tool: AiToolEntry, isPrimary: boolean): number => {
     let score = isPrimary ? 105 : 55;
@@ -1294,10 +1298,27 @@ export function getRecommendedToolsForResume(params: {
     }
 
     if (comfortLevel === "everyday") {
+      const isOfficeCopilotTool =
+        tool.id === "microsoft-365-copilot" || tool.id === "claude-enterprise-cowork";
+      const isHeavySupplyChainTool =
+        tool.id === "supply-chain-visibility-ai" || tool.id === "power-automate-copilot";
+
       if (effectiveTier === "enterprise" && !mentionedIds.has(tool.id)) {
         score -= isExecutiveAdmin && subRoleHits > 0 ? 15 : params.lowConfidence ? 120 : 85;
-      } else if (effectiveTier === "consumer") {
-        score += params.lowConfidence ? 75 : 40;
+      } else if (
+        !mentionedIds.has(tool.id) &&
+        isOfficeCopilotTool &&
+        (isRetailStorefront || (isWarehouseLogistics && !hasEnterpriseLogisticsSignals) || params.lowConfidence)
+      ) {
+        score -= isExecutiveAdmin ? 10 : 95;
+      } else if (
+        !mentionedIds.has(tool.id) &&
+        isHeavySupplyChainTool &&
+        ((isWarehouseLogistics && !hasEnterpriseLogisticsSignals) || params.lowConfidence)
+      ) {
+        score -= 75;
+      } else if (effectiveTier === "consumer" && !isOfficeCopilotTool && !isHeavySupplyChainTool) {
+        score += params.lowConfidence ? 85 : isRetailStorefront ? 55 : 40;
       }
       if (tool.isIndustryStandard && effectiveTier !== "enterprise") score += 20;
     } else {

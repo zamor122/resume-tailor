@@ -1058,7 +1058,7 @@
 :where(html[data-design="pomegranate"]) {
   --scrollbar-track: #F6F1E4;
   --scrollbar-thumb: rgba(58, 12, 34, 0.25);
-  --scrollbar-thumb-hover: #EA375D;
+  --scrollbar-thumb-hover: #C8224A;
 }
 
 :where(html[data-design="risograph"]) {

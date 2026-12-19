@@ -153,10 +153,21 @@ export async function reassembleAndScoreNode(
     });
     try {
       const apiKey = state.sessionApiKeys?.['TYPESAFE_API_KEY'];
-      const [beforeEval, afterEval] = await Promise.all([
-        evaluateResumeAlignmentWithJev(rawResume, jd, apiKey),
-        evaluateResumeAlignmentWithJev(finalResume, jd, apiKey),
+      // ART-086: Bound final alignment calls at 4.5s and cleanly fall back to deterministic rubric scores
+      let jevTimer: NodeJS.Timeout | null = null;
+      const evalPair = await Promise.race([
+        Promise.all([
+          evaluateResumeAlignmentWithJev(rawResume, jd, apiKey),
+          evaluateResumeAlignmentWithJev(finalResume, jd, apiKey),
+        ]).finally(() => {
+          if (jevTimer) clearTimeout(jevTimer);
+        }),
+        new Promise<null>((resolve) => {
+          jevTimer = setTimeout(() => resolve(null), 4_500);
+        }),
       ]);
+      const beforeEval = evalPair?.[0];
+      const afterEval = evalPair?.[1];
       if (
         beforeEval &&
         Number.isFinite(beforeEval.matchScore) &&

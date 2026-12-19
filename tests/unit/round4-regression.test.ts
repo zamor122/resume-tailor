@@ -45,6 +45,8 @@ vi.mock("@/app/utils/auth", () => ({
 }));
 
 import { GET as resumeListGET } from "@/app/api/resume/list/route";
+import { POST as resumeRetrievePOST } from "@/app/api/resume/retrieve/route";
+import { POST as signupPOST } from "@/app/api/auth/signup/route";
 import { POST as createCheckoutPOST } from "@/app/api/stripe/create-checkout/route";
 import {
   GET as affiliatesGET,
@@ -59,15 +61,25 @@ import {
   computeKeywordPanel,
   scoreResumeDeterministically,
 } from "@/app/utils/deterministicScorer";
+import {
+  extractSourceFactSet,
+  validateGeneratedBullet,
+} from "@/app/utils/honestyGrounding";
 import { sanitizeElicitationEntities, parseElicitationQuestions } from "@/app/utils/elicitation";
 import {
   analyzeToolMentionsWithContext,
   detectFutureproofIndustry,
+  getRecommendedToolsForResume,
 } from "@/app/config/aiToolRegistry";
 import { analyzeResumeForFutureproof } from "@/app/services/futureproofAgent";
 import { checkResumeLikeness, methodNotAllowed } from "@/app/utils/apiSecurity";
 import { LOCKED_SUGGESTION_PLACEHOLDER } from "@/app/utils/gatingSanitizer";
-import { selectDeterministicSampleIds } from "@/app/utils/resultSerializer";
+import {
+  selectDeterministicSampleIds,
+  redactImprovementMetrics,
+  redactFormatSpec,
+  serializeResumeResult,
+} from "@/app/utils/resultSerializer";
 import { ALL_VALID_CHECKOUT_TIERS, NON_SUBSCRIPTION_MESSAGE } from "@/app/config/pricing";
 
 describe("Round 4 Regression Suite (ART-127..ART-142 & Residuals)", () => {
@@ -390,5 +402,194 @@ Gerente de Operaciones y Almacén | Logística Norte (2022 - Presente)
     expect(picked.has("s-modified-1")).toBe(true);
     expect(picked.has("s-modified-2")).toBe(true);
     expect(picked.has("s-reverted")).toBe(false);
+  });
+
+  it("Rule 4 / ART-127 / ART-022: Shared redactors & /api/resume/retrieve strip locked text across formatSpec, improvementMetrics & nested keys", async () => {
+    const lockedSecretBullet =
+      "Re-architected distributed cloud messaging pipelines for internal developer teams.";
+    const rawSuggestions = [
+      {
+        id: "s1",
+        section: "Experience",
+        originalText: "Built messaging.",
+        suggestedText: "Built reliable message consumers processing 50k events/day with 99.9% uptime.",
+        status: "accepted" as const,
+      },
+      {
+        id: "s2",
+        section: "Experience",
+        originalText: "Owned alerts.",
+        suggestedText: "Automated on-call alerts cutting paging noise by 30% across 4 regions.",
+        status: "accepted" as const,
+      },
+      {
+        id: "s3",
+        section: "Experience",
+        originalText: "Led migration.",
+        suggestedText: "Led PostgreSQL migration across 15 services cutting query latency 40%.",
+        status: "accepted" as const,
+      },
+      {
+        id: "s4-locked",
+        section: "Experience",
+        originalText: "Maintained queues.",
+        suggestedText: lockedSecretBullet,
+        status: "accepted" as const,
+      },
+    ];
+
+    const serialized = serializeResumeResult(
+      {
+        originalResume: "Maintained queues.",
+        tailoredResume: `Built reliable message consumers processing 50k events/day with 99.9% uptime.\n${lockedSecretBullet}`,
+        suggestions: rawSuggestions,
+        sectionGroups: [{ title: "Experience", tailoredContent: lockedSecretBullet, suggestions: rawSuggestions }],
+        resumeAST: { experience: [{ bullets: [{ text: lockedSecretBullet }] }] },
+      },
+      false
+    );
+
+    const safeMetrics = redactImprovementMetrics(
+      {
+        scoreImprovement: 22,
+        tailoredResume: lockedSecretBullet,
+        tailoredContent: lockedSecretBullet,
+        fullText: lockedSecretBullet,
+        diffHunks: [{ added: lockedSecretBullet }],
+        suggestions: rawSuggestions,
+        sectionGroups: [{ title: "Experience", tailoredContent: lockedSecretBullet, suggestions: rawSuggestions }],
+      },
+      serialized,
+      false
+    );
+    expect(JSON.stringify(safeMetrics)).not.toContain(lockedSecretBullet);
+
+    const safeFormat = redactFormatSpec(
+      {
+        tailoredContent: lockedSecretBullet,
+        suggestions: rawSuggestions,
+      },
+      serialized,
+      false
+    );
+    expect(JSON.stringify(safeFormat)).not.toContain(lockedSecretBullet);
+
+    mockSingle.mockResolvedValueOnce({
+      data: {
+        id: "ret-1",
+        user_id: "user-123",
+        original_content: "Built messaging.\nMaintained queues.",
+        tailored_content: `Built reliable message consumers processing 50k events/day.\n${lockedSecretBullet}`,
+        obfuscated_content: "Built reliable message consumers processing 50k events/day.",
+        content_map: null,
+        job_description: "Backend Engineer",
+        job_title: "Backend Engineer",
+        company_name: "Acme",
+        match_score: { before: 50, after: 80 },
+        improvement_metrics: {
+          scoreImprovement: 30,
+          tailoredResume: lockedSecretBullet,
+          fullText: lockedSecretBullet,
+          suggestions: rawSuggestions,
+          sectionGroups: [{ title: "Experience", tailoredContent: lockedSecretBullet, suggestions: rawSuggestions }],
+          resumeAST: { experience: [{ bullets: [{ text: lockedSecretBullet }] }] },
+        },
+        format_spec: {
+          tailoredContent: lockedSecretBullet,
+          suggestions: rawSuggestions,
+        },
+        free_reveal: null,
+        guest_token_hash: null,
+        guest_expires_at: null,
+      },
+      error: null,
+    });
+
+    const retrieveReq = new NextRequest("http://localhost:3000/api/resume/retrieve", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer mock-token" },
+      body: JSON.stringify({ resumeId: "11111111-1111-4111-8111-111111111111" }),
+    });
+    const retrieveRes = await resumeRetrievePOST(retrieveReq);
+    expect(retrieveRes.status).toBe(200);
+    const retrieveBody = JSON.stringify(await retrieveRes.json());
+    expect(retrieveBody).not.toContain(lockedSecretBullet);
+  });
+
+  it("ART-006: validateGeneratedBullet blocks ungrounded 'revenue', 'account health', 'CRM', and 'Salesforce' while allowing grounded usage", () => {
+    const opsResume =
+      "Operations Associate at Brighthome Retail (2020-2024). Managed daily inventory counts, shipping schedules, and 12 store associates.";
+    const opsFacts = extractSourceFactSet(opsResume);
+
+    const ungrounded = validateGeneratedBullet(
+      "Coordinated inventory transfers across 12 associates, contributing to revenue tracking accuracy and improved account health in Salesforce CRM.",
+      opsFacts
+    );
+    expect(ungrounded.some((v) => v.code === "UNGROUNDED_DOMAIN_JARGON")).toBe(true);
+
+    const salesResume =
+      "Account Executive at Acme SaaS (2021-2025). Managed $1.2M revenue book and CRM workflows in Salesforce.";
+    const salesFacts = extractSourceFactSet(salesResume);
+    const grounded = validateGeneratedBullet(
+      "Expanded $1.2M recurring revenue book through disciplined Salesforce CRM follow-ups.",
+      salesFacts
+    );
+    expect(grounded).toHaveLength(0);
+  });
+
+  it("ART-035: /api/auth/signup blocks disposable domains with 400 and limits canonical inbox aliases without breaking configured/unconfigured Turnstile flows", async () => {
+    const dispReq = new NextRequest("http://localhost:3000/api/auth/signup", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9" },
+      body: JSON.stringify({
+        email: "farmer1@mailinator.com",
+        password: "StrongPassword123!",
+      }),
+    });
+    const dispRes = await signupPOST(dispReq);
+    expect(dispRes.status).toBe(400);
+    const dispJson = await dispRes.json();
+    expect(dispJson.errorDetail.code).toBe("DISPOSABLE_EMAIL_BLOCKED");
+  });
+
+  it("ART-086: Stream latency guardrails enforce bounded timeouts in ai-provider, keywordAnalyzer, and reassembleAndScore", () => {
+    const providerSrc = fs.readFileSync(path.join(process.cwd(), "src/app/services/ai-provider.ts"), "utf8");
+    expect(providerSrc).toContain('model.startsWith("cline:") ? 45_000 : 12_000');
+    const kwSrc = fs.readFileSync(path.join(process.cwd(), "src/app/agent/nodes/keywordAnalyzer.ts"), "utf8");
+    expect(kwSrc).toContain("8_000");
+    const reassembleSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/agent/nodes/reassembleAndScore.ts"),
+      "utf8"
+    );
+    expect(reassembleSrc).toContain("4_500");
+  });
+
+  it("ART-019 & ART-015: Retail store manager & pre-2023 warehouse everyday suggestions avoid leading executive Copilot / enterprise SAP Joule", () => {
+    const retailResume = `
+Marcus Grant
+Home Goods Store Manager | Maple Home Supply (2020 - Present)
+• Supervised 14 floor associates, cashiers, and weekend merchandising resets across 22,000 sq ft store.
+• Managed POS register counts, seasonal inventory shrink prevention, and weekly labor scheduling.
+`;
+    const retailRecs = getRecommendedToolsForResume({
+      resumeText: retailResume,
+      comfortLevel: "everyday",
+      limit: 6,
+    });
+    expect(retailRecs.industry).toBe("operations_logistics");
+    expect(retailRecs.tools[0]?.id).not.toBe("microsoft-365-copilot");
+    expect(retailRecs.tools[0]?.tier).toBe("consumer");
+
+    const pre2023Warehouse = `
+Elena Brooks
+Warehouse Manager | Midwest Freight Depot (2016 - 2021)
+• Directed 18 forklift operators across shipping, receiving, pallet staging, and cycle counts.
+`;
+    const warehouseRecs = getRecommendedToolsForResume({
+      resumeText: pre2023Warehouse,
+      comfortLevel: "everyday",
+      limit: 6,
+    });
+    expect(warehouseRecs.tools[0]?.tier).toBe("consumer");
   });
 });

@@ -498,12 +498,16 @@ Rules:
 
   // ART-019: Compute honest classificationConfidence ("high" | "medium" | "low")
   const wordCount = boundedResume.split(/\s+/).filter(Boolean).length;
+  const hasDomainVocabulary =
+    /\b(patient|patients|ehr|epic|hipaa|rn|bsn|physician|nurse|clinical|paralegal|litigation|attorney|lexisnexis|software engineer|backend|frontend|devops|kubernetes|aws|accountant|cpa|gaap|ledger|teacher|curriculum|iep|ferpa|sales|salesforce|hubspot|retail|store manager|pos|merchandising|warehouse|forklift|supply chain|freight|hospitality|restaurant|construction|osha|pilot|aviation)\b/i.test(
+      boundedResume
+    );
   const isSparseOrVague =
-    wordCount < 45 ||
-    (detectedRoles.length === 0 && mentionedTools.length === 0 && !input.industryOverride);
+    wordCount < 55 ||
+    (!hasDomainVocabulary && mentionedTools.length === 0 && !input.industryOverride);
   const classificationConfidence: "high" | "medium" | "low" = isSparseOrVague
     ? "low"
-    : mentionedTools.length > 0 || (detectedRoles.length >= 2 && effectiveIndustry !== "general_business")
+    : mentionedTools.length > 0 || (hasDomainVocabulary && detectedRoles.length >= 2)
       ? "high"
       : "medium";
 

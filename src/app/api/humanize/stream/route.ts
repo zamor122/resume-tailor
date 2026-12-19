@@ -58,7 +58,10 @@ import {
   hashGuestToken,
   isValidGuestToken,
 } from "@/app/utils/guestToken";
-import { serializeResumeResult } from "@/app/utils/resultSerializer";
+import {
+  serializeResumeResult,
+  redactImprovementMetrics,
+} from "@/app/utils/resultSerializer";
 import {
   RUBRIC_VERSION,
   computeKeywordPanel,
@@ -585,10 +588,14 @@ export async function POST(req: NextRequest) {
                 suggestions: serializedCache.suggestions,
                 sectionGroups: serializedCache.sectionGroups,
                 resumeAST: serializedCache.resumeAST,
-                improvementMetrics: {
-                  ...(cachedWinner.improvementMetrics || {}),
-                  scoreImprovement: cacheScoreDelta,
-                },
+                improvementMetrics: redactImprovementMetrics(
+                  {
+                    ...(cachedWinner.improvementMetrics || {}),
+                    scoreImprovement: cacheScoreDelta,
+                  },
+                  serializedCache,
+                  isUnlockedCache
+                ),
                 matchScore: cachedWinner.afterScore,
                 beforeScore: cachedWinner.beforeScore,
                 scoreIsProjected: !isUnlockedCache,
@@ -607,7 +614,12 @@ export async function POST(req: NextRequest) {
                 rubricVersion: cachedWinner.rubricVersion,
                 modelVersion: cachedWinner.modelVersion,
                 cached: true,
-                remainingAudits: remainingAuditsBeforeRun,
+                remainingAudits:
+                  remainingAuditsBeforeRun === null
+                    ? null
+                    : existingOwnerResumeId
+                      ? remainingAuditsBeforeRun
+                      : Math.max(0, remainingAuditsBeforeRun - 1),
                 progress: 100,
               })}\n\n`
             )
@@ -1075,12 +1087,16 @@ export async function POST(req: NextRequest) {
           suggestions: safeSuggestions,
           sectionGroups: safeSectionGroups,
           resumeAST: safeResumeAST,
-          improvementMetrics: {
-            ...(agentResult.improvementMetrics || {}),
-            scoreImprovement: finalAfterScore - finalBeforeScore,
-            rubricVersion: RUBRIC_VERSION,
-            modelVersion: resolvedModelVersion,
-          },
+          improvementMetrics: redactImprovementMetrics(
+            {
+              ...(agentResult.improvementMetrics || {}),
+              scoreImprovement: finalAfterScore - finalBeforeScore,
+              rubricVersion: RUBRIC_VERSION,
+              modelVersion: resolvedModelVersion,
+            },
+            serialized,
+            isUnlocked
+          ),
           matchScore: finalAfterScore,
           beforeScore: finalBeforeScore,
           scoreIsProjected: !isUnlocked,
