@@ -91,10 +91,10 @@ test.describe("Resume Tailor Gating & Anti-Fraud Flow", () => {
 
     // 6. Click "Unlock Plan to Apply" and verify TierSelectionModal opens with pricing passes
     await unlockApplyButton.click();
-    await expect(page.locator("text=Choose Access Plan").first()).toBeVisible();
-    await expect(page.locator("text=2-Day Access")).toBeVisible();
-    await expect(page.locator("text=1-Week Access")).toBeVisible();
-    await expect(page.locator("text=1-Month Access")).toBeVisible();
+    await expect(page.locator("text=Choose All-Access Period").first()).toBeVisible();
+    await expect(page.locator("text=7-Day Sprint Pass")).toBeVisible();
+    await expect(page.locator("text=14-Day Job Hunt Pass")).toBeVisible();
+    await expect(page.locator("text=30-Day Full Access")).toBeVisible();
   });
 
   test("allows full access, unredacted review, and downloads when resume is unlocked", async ({ page }) => {

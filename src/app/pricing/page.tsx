@@ -192,19 +192,19 @@ export default function PricingPage() {
                   All-Access Passes
                 </span>
                 <span className="text-xs font-semibold text-[var(--design-ink-muted)]">
-                  One pass unlocks every service · Zero subscriptions
+                  Core pass: Tailor + Futureproof + exports · Cover letter +$7 or in Bundle · Zero subscriptions
                 </span>
               </div>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[var(--design-ink)]">
                 One-Time All-Access.{" "}
-                <span className="text-[var(--design-success)]">Every Service Included.</span>
+                <span className="text-[var(--design-success)]">Core Tools Included.</span>
               </h1>
               <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-[#F6F1E4] border border-[#3A0C22]/25 text-xs font-mono font-bold text-[#3A0C22]">
                 <span>🗓️ Q1 Hiring Season Ready</span>
                 <span className="text-[#0D7A58]">· $49 90-Day Season Pass (Pay Once)</span>
               </div>
               <p className="text-sm sm:text-base text-[var(--design-ink-muted)] max-w-xl leading-relaxed">
-                Start with {FREE_AUDIT_LIMIT} free ATS audits &amp; previews. Upgrade to an All-Access Pass to unlock unlimited <strong>Resume Tailor</strong>, <strong>Futureproof AI</strong>, interview scripts, and every tool we offer for your entire chosen period — never auto-renews.
+                Start with {FREE_AUDIT_LIMIT} free ATS audits &amp; previews. Upgrade to an All-Access Pass to unlock unlimited <strong>Resume Tailor</strong>, <strong>Futureproof AI</strong>, interview scripts, and PDF/DOCX exports for your entire chosen period — cover letter is a +$7 add-on (included in the $79 Career Bundle with LinkedIn Review) — never auto-renews.
               </p>
 
               {/* Compact Trust Strip + Optional Details Disclosure */}
@@ -466,7 +466,7 @@ export default function PricingPage() {
                     {(tier.includesCoverLetter || includeCoverLetterBump) && (
                       <li className="flex items-start gap-2">
                         <span className="text-[#10B981] font-bold" aria-hidden="true">✓</span>
-                        <span><strong>Honest Cover Letter + LinkedIn Review</strong> included</span>
+                        <span><strong>{tier.includesLinkedInReview ? "Honest Cover Letter + LinkedIn Review" : "Honest Cover Letter"}</strong> included</span>
                       </li>
                     )}
                     <li className="flex items-start gap-2">

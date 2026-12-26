@@ -36,7 +36,7 @@ export default function VsJobscanPage() {
         <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-3">
           <h2 className="text-xl font-mono font-bold">Key Differences</h2>
           <ul className="list-disc pl-5 space-y-2 text-sm font-sans text-[#374151]">
-            <li><strong>Zero Auto-Renewals:</strong> Choose a 48-hour ($9), 14-day ($19), 30-day ($29), or 90-day ($49) pass—expires cleanly on the date shown.</li>
+            <li><strong>Zero Auto-Renewals:</strong> Choose a 7-day ($9), 14-day ($19), 30-day ($29), or 90-day ($49) pass—expires cleanly on the date shown.</li>
             <li><strong>Line-by-Line Honest Rewrites:</strong> Every keyword addition shows its exact rationale backed by your original experience.</li>
             <li><strong>Real PDF &amp; Word (.docx) Exports:</strong> Download native, selectable single-column ATS resumes or inspect a <Link href="/sample-result" className="underline font-bold">live anonymized sample first</Link>.</li>
           </ul>

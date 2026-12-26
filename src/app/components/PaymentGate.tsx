@@ -85,10 +85,10 @@ export default function PaymentGate({
               </div>
               <div className="space-y-1.5">
                 <h3 className="text-xl sm:text-2xl font-mono font-extrabold text-[#1C2028]">
-                  Unlock Access to Every Service
+                  Unlock Tailor, Futureproof & Exports
                 </h3>
                 <p className="text-gray-700 text-xs sm:text-sm font-mono leading-relaxed">
-                  One All-Access Pass unlocks unlimited Resume Tailor, Futureproof AI Experience Builder, interview scripts, and PDF exports for your entire chosen period.
+                  One All-Access Pass unlocks unlimited Resume Tailor, Futureproof AI Experience Builder, interview scripts, and PDF/DOCX exports for your entire chosen period. Cover letter is a +$7 add-on, or included in the $79 Career Bundle with LinkedIn Review.
                 </p>
               </div>
               <button

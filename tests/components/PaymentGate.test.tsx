@@ -22,7 +22,7 @@ describe('PaymentGate', () => {
     );
     await screen.findByText(/resume content/i);
     expect(screen.getByText(/resume content/i)).toBeInTheDocument();
-    expect(screen.queryByText(/unlock access/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/unlock tailor, futureproof/i)).not.toBeInTheDocument();
   });
 
   it('should show overlay when isUnlocked is false and user has no access', async () => {
@@ -31,8 +31,8 @@ describe('PaymentGate', () => {
         <p>Resume content</p>
       </PaymentGate>
     );
-    await screen.findByText(/unlock access/i);
-    expect(screen.getByText(/unlock access/i)).toBeInTheDocument();
+    await screen.findByText(/unlock tailor, futureproof/i);
+    expect(screen.getByText(/unlock tailor, futureproof/i)).toBeInTheDocument();
     expect(screen.getByText(/choose access plan/i)).toBeInTheDocument();
   });
 });

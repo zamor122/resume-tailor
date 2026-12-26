@@ -42,7 +42,7 @@ describe('accessManager utilities', () => {
           JSON.stringify({
             hasAccess: true,
             tier: '2D',
-            tierLabel: '2 Days',
+            tierLabel: '7-Day Sprint Pass',
             expiresAt: futureDate.toISOString(),
             remainingTime: 86400000,
             isExpired: false,
@@ -92,13 +92,13 @@ describe('accessManager utilities', () => {
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + 1);
 
-      (getTierConfig as any).mockReturnValue({ label: '2 Days' });
+      (getTierConfig as any).mockReturnValue({ label: '7-Day Sprint Pass' });
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
         new Response(
           JSON.stringify({
             hasAccess: true,
             tier: '2D',
-            tierLabel: '2 Days',
+            tierLabel: '7-Day Sprint Pass',
             expiresAt: futureDate.toISOString(),
             remainingTime: 86400000,
             isExpired: false,
