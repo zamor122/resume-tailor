@@ -56,3 +56,9 @@ index.scip
 # playwright
 /test-results/
 /playwright-report/
+
+# supabase CLI local state (project ref, pooler URL)
+supabase/.temp/
+
+# local env copies with real-looking values (use .env.example instead)
+stripe-production.env.example
