@@ -161,7 +161,12 @@ async function handleCheckoutCompleted(
 
   const now = new Date();
   const expiresAt = new Date(now);
-  expiresAt.setDate(expiresAt.getDate() + tierConfig.durationDays);
+  const stampedDurationDays = Number.parseInt(String(metadata.durationDays ?? ""), 10);
+  const grantDurationDays =
+    Number.isInteger(stampedDurationDays) && stampedDurationDays > 0 && stampedDurationDays <= 366
+      ? stampedDurationDays
+      : tierConfig.durationDays;
+  expiresAt.setDate(expiresAt.getDate() + grantDurationDays);
 
   // If guest inline checkout (ART-077), find or create Supabase account by customer email
   if (!userId && isGuestCheckout && guestEmail) {

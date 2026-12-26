@@ -61,7 +61,7 @@ describe('POST /api/stripe/create-checkout', () => {
     mockGetAccessInfoServer.mockResolvedValue({ hasAccess: false, isExpired: true });
     mockGetTierConfig.mockImplementation((tier: string) => {
       if (tier === '14D') return { tier: '14D', price: 19.0, durationDays: 14 };
-      if (tier === '2D') return { tier: '2D', price: 9.0, durationDays: 2 };
+      if (tier === '2D') return { tier: '2D', price: 9.0, durationDays: 7, label: '7-Day Sprint Pass', description: 'Unlimited Tailor for 7 days' };
       if (tier === '30D') return { tier: '30D', price: 29.0, durationDays: 30 };
       return undefined;
     });
@@ -188,6 +188,7 @@ describe('POST /api/stripe/create-checkout', () => {
       line_items: [{ price: 'price_14d_test', quantity: 1 }],
       metadata: {
         tier: '14D',
+        durationDays: '14',
         resumeId: 'resume-xyz',
         userId: 'user-123',
       },
@@ -247,6 +248,35 @@ describe('POST /api/stripe/create-checkout', () => {
     const data = await res.json();
     expect(data.error).toBe('Failed to create checkout session');
     consoleSpy.mockRestore();
+  });
+
+  it('rejects legacy 7D tier for new purchases with 400 and creates no session (ART-136)', async () => {
+    const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify({ userId: 'user-123', tier: '7D', email: 'candidate@example.com' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain('Invalid tier');
+    expect(mockCreateSession).not.toHaveBeenCalled();
+  });
+
+  it('stamps durationDays=7 into checkout metadata for the $9 pass', async () => {
+    const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify({ userId: 'user-123', tier: '2D', email: 'candidate@example.com' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockCreateSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line_items: [{ price: 'price_2d_test', quantity: 1 }],
+        metadata: expect.objectContaining({ tier: '2D', durationDays: '7' }),
+      })
+    );
   });
 
   it('uses Stripe price_data fallback for expanded tiers (90D) and +$7 cover letter bump when env Price IDs are unset', async () => {

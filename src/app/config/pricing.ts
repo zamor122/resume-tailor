@@ -1,8 +1,19 @@
 /**
  * Client-safe Pricing & Access Configuration (ART-134, ART-135, ART-136)
- * Supports active one-time access passes: 2D ($9), 14D ($19), 30D ($29), 90D ($49 Season Pass),
- * BUNDLE ($79), plus Cover Letter checkout add-on (+$7).
- * Note: Legacy 7D is retained in getTierConfig() read-only for grandfathered pass labels;
+ * Supports active one-time access passes: $9 Sprint (7 days), 14D ($19), 30D ($29),
+ * 90D ($49 Season Pass), BUNDLE ($79), plus Cover Letter checkout add-on (+$7).
+ *
+ * Tier-code note (Dec 26, 2026 pricing decision): the $9 pass was extended from
+ * 2 days to 7 days. Its internal tier code stays "2D" on purpose — it is a stable
+ * opaque SKU id baked into the access_grants/payments CHECK constraints, Stripe
+ * Price ID env vars, webhook metadata, and existing customers' grant rows.
+ * Renaming it would need a DB migration ordered before deploy or paid checkouts
+ * would fail to grant. Duration is driven by durationDays below, and access is
+ * governed by each grant's stored expires_at, so existing holders keep exactly
+ * the expiry they bought. Do NOT reuse "7D" for this tier: "7D" is the legacy
+ * $19 grandfathered pass, retained in getTierConfig() read-only for existing
+ * holders' labels and in-flight webhook fulfilment; it is not purchasable
+ * (excluded from ALL_VALID_CHECKOUT_TIERS, ART-136).
  * Stripe Price IDs and secret-mode env detection live strictly in pricingServer.ts.
  */
 
@@ -44,12 +55,13 @@ export const LEGACY_7D_TIER: TimeBasedTier = {
 
 export const TIME_BASED_TIERS: TimeBasedTier[] = [
   {
+    // Tier code "2D" is a stable opaque SKU id (see header note); the pass itself is 7 days.
     tier: "2D",
     price: 9.0,
-    label: "2-Day Sprint Pass",
-    description: "Unlimited Resume Tailor, Futureproof AI & PDF/DOCX exports for urgent applications (48 hrs)",
-    durationDays: 2,
-    durationLabel: "2 days",
+    label: "7-Day Sprint Pass",
+    description: "Unlimited Resume Tailor, Futureproof AI & PDF/DOCX exports for a full week of applications (7 days)",
+    durationDays: 7,
+    durationLabel: "7 days",
   },
   {
     tier: "14D",
@@ -113,19 +125,23 @@ export function getDefaultTier(): TimeBasedTier {
   return TIME_BASED_TIERS.find((t) => t.popular) || TIME_BASED_TIERS[1];
 }
 
-export function formatPassEndDate(
-  durationDays: number,
-  fromDate: Date = new Date(),
-  timeZone?: string
-): string {
-  const end = new Date(fromDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
-  const formatted = end.toLocaleDateString("en-US", {
+export function formatPassExpiryDate(expiresAt: Date, timeZone?: string): string {
+  const formatted = expiresAt.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
     ...(timeZone ? { timeZone } : {}),
   });
   return `Ends ${formatted} — nothing to cancel, no auto-renew`;
+}
+
+export function formatPassEndDate(
+  durationDays: number,
+  fromDate: Date = new Date(),
+  timeZone?: string
+): string {
+  const end = new Date(fromDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  return formatPassExpiryDate(end, timeZone);
 }
 
 export const MONEY_BACK_GUARANTEE_TEXT =

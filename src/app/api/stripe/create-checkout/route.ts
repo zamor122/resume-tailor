@@ -186,6 +186,7 @@ export async function POST(req: NextRequest) {
       line_items: lineItems,
       metadata: {
         tier,
+        durationDays: String(tierConfig.durationDays),
         resumeId: resumeId || "",
         userId: resolvedUserId || "",
         ...(isGuestEmailCheckout && cleanEmail ? { guestCheckout: "true", guestEmail: cleanEmail } : {}),
