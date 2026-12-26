@@ -44,14 +44,26 @@ describe('apiRateLimiter utilities', () => {
       expect(ip).toBe('192.168.1.1');
     });
 
-    it('should extract IP from cf-connecting-ip header', () => {
+    it('ignores cf-connecting-ip unless the origin secret matches (ART-062)', () => {
+      delete process.env.CLOUDFLARE_ORIGIN_SECRET;
       const headers = new Headers();
       headers.set('cf-connecting-ip', '192.168.1.1');
-      
+
       const req = new NextRequest('http://localhost:3000', { headers });
-      const ip = extractIPAddress(req);
-      
-      expect(ip).toBe('192.168.1.1');
+      expect(extractIPAddress(req)).toBe('unknown');
+
+      process.env.CLOUDFLARE_ORIGIN_SECRET = 'origin-secret-value';
+      try {
+        const trustedHeaders = new Headers();
+        trustedHeaders.set('cf-connecting-ip', '192.168.1.1');
+        trustedHeaders.set('x-cf-origin-secret', 'origin-secret-value');
+        const trustedReq = new NextRequest('http://localhost:3000', {
+          headers: trustedHeaders,
+        });
+        expect(extractIPAddress(trustedReq)).toBe('192.168.1.1');
+      } finally {
+        delete process.env.CLOUDFLARE_ORIGIN_SECRET;
+      }
     });
 
     it('should return unknown when no IP headers present', () => {
@@ -104,7 +116,7 @@ describe('apiRateLimiter utilities', () => {
   describe('checkApiRateLimit', () => {
     it('should extract IP and check rate limits', async () => {
       const headers = new Headers();
-      headers.set('cf-connecting-ip', '192.168.1.1');
+      headers.set('x-vercel-forwarded-for', '192.168.1.1');
       
       const req = new NextRequest('http://localhost:3000', { headers });
       

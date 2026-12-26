@@ -4,8 +4,13 @@ import { timingSafeEqualString } from "@/app/utils/timingSafe";
  * Client IP extraction with strict edge-trust boundaries (ART-062).
  *
  * ONLY headers overwritten by our trusted edge proxy (Cloudflare / Vercel) are read:
- *   1. `cf-connecting-ip` (when optional CLOUDFLARE_ORIGIN_SECRET matches if configured)
- *   2. `x-vercel-forwarded-for` (set by Vercel's edge router)
+ *   1. `cf-connecting-ip` — ONLY when CLOUDFLARE_ORIGIN_SECRET is configured
+ *      AND the request carries a matching `x-cf-origin-secret` header (set by
+ *      a Cloudflare Transform Rule). Without that proof the header is
+ *      client-spoofable whenever the origin is reachable directly, so it is
+ *      ignored entirely (ART-062/035).
+ *   2. `x-vercel-forwarded-for` (set by Vercel's edge router; clients cannot
+ *      spoof it on Vercel)
  *   3. `x-real-ip` (set by Vercel / reverse proxy)
  *
  * Client-supplied `x-forwarded-for` and `forwarded` headers are NEVER trusted or parsed,
@@ -32,7 +37,9 @@ export function extractIPAddress(req: HeaderCarrier): string {
   }
   const cfSecretExpected = process.env.CLOUDFLARE_ORIGIN_SECRET?.trim();
   const cfSecretActual = req.headers.get("x-cf-origin-secret");
-  const cloudflareTrusted = !cfSecretExpected || timingSafeEqualString(cfSecretActual, cfSecretExpected);
+  const cloudflareTrusted = Boolean(
+    cfSecretExpected && timingSafeEqualString(cfSecretActual, cfSecretExpected)
+  );
 
   if (cloudflareTrusted) {
     const cfIP = normalizeSingleIp(req.headers.get("cf-connecting-ip"));

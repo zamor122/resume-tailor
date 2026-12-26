@@ -108,28 +108,81 @@ export function isTurnstileConfigured(): boolean {
 }
 
 let loggedMissingTurnstileWarning = false;
+let loggedMissingTurnstileError = false;
+
+export interface TurnstileVerification {
+  ok: boolean;
+  error?: string;
+  bypassed?: boolean;
+  /** Machine-readable failure code surfaced by auth routes. */
+  code?: "CAPTCHA_NOT_CONFIGURED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "CAPTCHA_UNAVAILABLE";
+  /** HTTP status auth routes should return for this failure. */
+  status?: number;
+}
+
+/**
+ * When Supabase Auth CAPTCHA protection is enabled in the dashboard, Supabase
+ * verifies the Turnstile token itself (closing the direct-to-Supabase signup
+ * bypass, ART-035). Turnstile tokens are single-use, so the app must NOT
+ * siteverify first in that mode — it only requires the token to be present
+ * and forwards it to the Supabase auth call. Owner flips
+ * TURNSTILE_VERIFIED_BY_SUPABASE=true in the same change window as enabling
+ * dashboard CAPTCHA (see owner dashboard actions doc).
+ */
+export function isTurnstileVerifiedBySupabase(): boolean {
+  return process.env.TURNSTILE_VERIFIED_BY_SUPABASE?.trim().toLowerCase() === "true";
+}
 
 export async function verifyTurnstileToken(
   captchaToken: string | undefined | null,
   remoteIp: string
-): Promise<{ ok: boolean; error?: string; bypassed?: boolean }> {
+): Promise<TurnstileVerification> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   if (!secret || !siteKey) {
-    // ART-112: When Turnstile keys are not both configured in the deployment env,
-    // client browsers cannot render the widget — do not hard-brick email signup/signin/reset.
-    // Enforce strictly as soon as TURNSTILE_SECRET_KEY + NEXT_PUBLIC_TURNSTILE_SITE_KEY are present.
+    if (process.env.NODE_ENV === "production") {
+      // ART-112/035: FAIL CLOSED in production. Silently bypassing bot
+      // protection because env keys are missing reopens free-audit farming;
+      // a loud, clear 503 forces the config fix instead. (This intentionally
+      // reverses the earlier fail-open: keys must be set before deploy —
+      // see owner dashboard actions doc, order of operations.)
+      if (!loggedMissingTurnstileError) {
+        loggedMissingTurnstileError = true;
+        console.error(
+          "[authCookies] FATAL CONFIG: TURNSTILE_SECRET_KEY and/or NEXT_PUBLIC_TURNSTILE_SITE_KEY is unset in production. " +
+            "Auth endpoints are failing closed (503 CAPTCHA_NOT_CONFIGURED) until both are set in the domain-owning Vercel project and redeployed."
+        );
+      }
+      return {
+        ok: false,
+        code: "CAPTCHA_NOT_CONFIGURED",
+        status: 503,
+        error:
+          "Human verification is temporarily unavailable. Please try again shortly.",
+      };
+    }
+    // Dev/test only: keep local work functioning without keys.
     if (!loggedMissingTurnstileWarning && process.env.VITEST !== "true") {
       loggedMissingTurnstileWarning = true;
       console.warn(
-        "[authCookies] Turnstile challenge bypassed because TURNSTILE_SECRET_KEY or NEXT_PUBLIC_TURNSTILE_SITE_KEY is unset."
+        "[authCookies] Turnstile challenge bypassed in non-production because TURNSTILE_SECRET_KEY or NEXT_PUBLIC_TURNSTILE_SITE_KEY is unset."
       );
     }
     return { ok: true, bypassed: true };
   }
 
   if (!captchaToken || !captchaToken.trim()) {
-    return { ok: false, error: "Please complete the human verification challenge." };
+    return {
+      ok: false,
+      code: "CAPTCHA_REQUIRED",
+      status: 400,
+      error: "Please complete the human verification challenge.",
+    };
+  }
+
+  if (isTurnstileVerifiedBySupabase()) {
+    // Supabase verifies (and consumes) the token; do not double-verify.
+    return { ok: true };
   }
 
   try {
@@ -149,10 +202,20 @@ export async function verifyTurnstileToken(
 
     const data = (await verifyRes.json().catch(() => null)) as { success?: boolean } | null;
     if (!data?.success) {
-      return { ok: false, error: "Human verification failed. Please try again." };
+      return {
+        ok: false,
+        code: "CAPTCHA_FAILED",
+        status: 400,
+        error: "Human verification failed. Please try again.",
+      };
     }
     return { ok: true };
   } catch {
-    return { ok: false, error: "Unable to verify security check. Please retry." };
+    return {
+      ok: false,
+      code: "CAPTCHA_UNAVAILABLE",
+      status: 503,
+      error: "Unable to verify security check. Please retry.",
+    };
   }
 }

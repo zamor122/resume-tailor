@@ -7,10 +7,45 @@ const req = (headers: Record<string, string>) => ({
 });
 
 describe("extractIPAddress — trust order", () => {
-  it("prefers cf-connecting-ip (set by the edge; not client-forwardable)", () => {
+  it("ignores cf-connecting-ip without a matching origin secret (ART-062: spoofable direct-to-origin)", () => {
+    delete process.env.CLOUDFLARE_ORIGIN_SECRET;
     expect(
       extractIPAddress(req({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4" }))
-    ).toBe("203.0.113.7");
+    ).toBe("unknown");
+    expect(
+      extractIPAddress(
+        req({
+          "cf-connecting-ip": "203.0.113.7",
+          "x-vercel-forwarded-for": "198.51.100.5",
+        })
+      )
+    ).toBe("198.51.100.5");
+  });
+
+  it("trusts cf-connecting-ip only when CLOUDFLARE_ORIGIN_SECRET matches", () => {
+    process.env.CLOUDFLARE_ORIGIN_SECRET = "origin-secret-value";
+    try {
+      expect(
+        extractIPAddress(
+          req({
+            "cf-connecting-ip": "203.0.113.7",
+            "x-cf-origin-secret": "origin-secret-value",
+            "x-vercel-forwarded-for": "198.51.100.5",
+          })
+        )
+      ).toBe("203.0.113.7");
+      expect(
+        extractIPAddress(
+          req({
+            "cf-connecting-ip": "203.0.113.7",
+            "x-cf-origin-secret": "wrong",
+            "x-vercel-forwarded-for": "198.51.100.5",
+          })
+        )
+      ).toBe("198.51.100.5");
+    } finally {
+      delete process.env.CLOUDFLARE_ORIGIN_SECRET;
+    }
   });
 
   it("prefers x-real-ip over x-forwarded-for", () => {

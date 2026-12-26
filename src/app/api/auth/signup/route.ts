@@ -101,9 +101,9 @@ export async function POST(req: NextRequest) {
   const captcha = await verifyTurnstileToken(captchaToken, ip);
   if (!captcha.ok) {
     return apiErrorResponse({
-      code: "CAPTCHA_REQUIRED",
+      code: captcha.code || "CAPTCHA_REQUIRED",
       message: captcha.error || "Human verification failed.",
-      status: 400,
+      status: captcha.status || 400,
       requestId: parsed.requestId,
     });
   }
@@ -150,7 +150,10 @@ export async function POST(req: NextRequest) {
   const { data, error } = await client.auth.signUp({
     email: email.trim().toLowerCase(),
     password,
-    options: { emailRedirectTo: safeRedirect },
+    options: {
+      emailRedirectTo: safeRedirect,
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   });
 
   // Non-enumerating signup response (ART-026):
