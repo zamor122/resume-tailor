@@ -1,5 +1,6 @@
 import type { AiToolEntry, ComfortLevel, ToolTier } from "@/app/config/aiToolRegistry";
 import type { IndustryCategory } from "@/app/config/domainTaxonomy";
+import { containsLockedOverlap } from "@/app/utils/resultSerializer";
 
 export interface DetectedRole {
   id: string;
@@ -166,13 +167,41 @@ export function sanitizeFutureproofForLocked(
     return response;
   }
 
+  const lockedBulletTexts = [
+    ...response.bulletUpgrades
+      .slice(FREE_PREVIEW_UPGRADE_COUNT)
+      .map((b) => b.upgradedBullet),
+    // mergedResume is fully locked; its lines are locked text too.
+    ...(response.mergedResume ? response.mergedResume.split("\n") : []),
+  ].filter(
+    (text) =>
+      Boolean(text) &&
+      !response.bulletUpgrades
+        .slice(0, FREE_PREVIEW_UPGRADE_COUNT)
+        .some((b) => b.upgradedBullet === text)
+  );
+
   const sanitizedUpgrades: BulletUpgrade[] = response.bulletUpgrades.map(
     (item, idx) => {
+      // Allowlist-rebuild every bullet: unknown fields never pass through.
+      const base: BulletUpgrade = {
+        id: item.id,
+        roleTitle: item.roleTitle,
+        company: item.company,
+        dateRange: item.dateRange,
+        placementType: item.placementType,
+        toolId: item.toolId,
+        toolName: item.toolName,
+        originalBullet: item.originalBullet,
+        upgradedBullet: item.upgradedBullet,
+        rationale: item.rationale,
+        isLocked: item.isLocked,
+      };
       if (idx < FREE_PREVIEW_UPGRADE_COUNT) {
-        return { ...item, isLocked: false };
+        return { ...base, isLocked: false };
       }
       return {
-        ...item,
+        ...base,
         upgradedBullet: LOCKED_BULLET_PLACEHOLDER,
         addedHighlight: undefined,
         rationale: "Unlock your pass to view this tailored AI upgrade.",
@@ -186,11 +215,17 @@ export function sanitizeFutureproofForLocked(
 
   // ART-021: Unlock 1 complete sample interview script tied to an attested unlocked bullet
   // (or the illustrative learning-goal tip if user attested zero tools), lock all remaining scripts.
+  // A script that quotes/paraphrases a locked bullet is never the free sample.
   let freeScriptAssigned = false;
   const sanitizedTalkingPoints: InterviewTalkingPoint[] =
     response.interviewTalkingPoints.map((tp, idx) => {
+      const scriptLeaksLocked = containsLockedOverlap(
+        tp.thirtySecondAnswer || "",
+        lockedBulletTexts
+      );
       const canBeFreeSample =
         !freeScriptAssigned &&
+        !scriptLeaksLocked &&
         (tp.framing === "learning_goal_example" ||
           unlockedToolIds.has(tp.toolId) ||
           (unlockedUpgrades.length === 0 && idx === 0));
@@ -198,7 +233,12 @@ export function sanitizeFutureproofForLocked(
       if (canBeFreeSample) {
         freeScriptAssigned = true;
         return {
-          ...tp,
+          toolId: tp.toolId,
+          toolName: tp.toolName,
+          complianceBadges: tp.complianceBadges,
+          plainEnglishSummary: tp.plainEnglishSummary,
+          thirtySecondAnswer: tp.thirtySecondAnswer,
+          framing: tp.framing,
           isLocked: false,
         };
       }
@@ -207,7 +247,12 @@ export function sanitizeFutureproofForLocked(
         toolId: tp.toolId,
         toolName: tp.toolName,
         complianceBadges: tp.complianceBadges,
-        plainEnglishSummary: tp.plainEnglishSummary,
+        plainEnglishSummary: containsLockedOverlap(
+          tp.plainEnglishSummary || "",
+          lockedBulletTexts
+        )
+          ? "Unlock with an AI Resume Tailor pass to view this interview prep."
+          : tp.plainEnglishSummary,
         thirtySecondAnswer: LOCKED_TALKING_POINT_PLACEHOLDER,
         framing: tp.framing,
         isLocked: true,
@@ -225,8 +270,27 @@ export function sanitizeFutureproofForLocked(
     response.bulletUpgrades.length
   );
 
+  // Allowlist-rebuild the whole payload (ART-127): unknown top-level fields
+  // from cached/generated responses must not pass through unexamined.
   return {
-    ...response,
+    industry: response.industry,
+    industryDisplayName: response.industryDisplayName,
+    selectedTools: (response.selectedTools || []).map((t) => ({
+      id: t.id,
+      name: t.name,
+      vendor: t.vendor,
+      complianceBadges: t.complianceBadges,
+      ...(t.status ? { status: t.status } : {}),
+    })),
+    attestedToolIds: response.attestedToolIds,
+    learningGoals: (response.learningGoals || []).map((g) => ({
+      toolId: g.toolId,
+      toolName: g.toolName,
+      goalNote: containsLockedOverlap(g.goalNote || "", lockedBulletTexts)
+        ? ""
+        : g.goalNote,
+    })),
+    placementMode: response.placementMode,
     bulletUpgrades: sanitizedUpgrades,
     skillsBlock: safeFreeSkills,
     interviewTalkingPoints: sanitizedTalkingPoints,
@@ -234,6 +298,14 @@ export function sanitizeFutureproofForLocked(
     isUnlocked: false,
     totalUpgrades: response.bulletUpgrades.length,
     unlockedCount,
+    ...(response.cached !== undefined ? { cached: response.cached } : {}),
+    ...(response.rubricVersion ? { rubricVersion: response.rubricVersion } : {}),
+    ...(response.timelineWarnings
+      ? { timelineWarnings: response.timelineWarnings }
+      : {}),
+    ...(response.remainingGenerations !== undefined
+      ? { remainingGenerations: response.remainingGenerations }
+      : {}),
   };
 }
 
