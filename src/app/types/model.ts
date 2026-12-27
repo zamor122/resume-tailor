@@ -25,6 +25,17 @@ export interface ModelOptions {
   seed?: number;
   /** Gemini 2.5 reasoning budget. 0 disables thinking (see GeminiProvider). */
   thinkingBudget?: number;
+  /**
+   * Token Pass task routing (ART-149): audit/score → cheap featured model,
+   * tailor → stronger featured model. Only consulted when TOKEN_PASS_ENABLED.
+   */
+  task?: 'audit' | 'score' | 'tailor' | 'fast' | 'general';
+  /**
+   * Actor for per-user/IP Token Pass quotas. `id` is a user id or an
+   * already-hashed IP key — never log it raw. When omitted, the actor set by
+   * enforceDistributedRateLimit for this request is used, if any.
+   */
+  quotaActor?: { id: string; tier: 'guest' | 'free' | 'paid' };
 }
 
 export interface GenerateContentResult {
@@ -33,7 +44,13 @@ export interface GenerateContentResult {
     promptTokens?: number;
     completionTokens?: number;
     totalTokens?: number;
+    /** Actual cost reported by the gateway, when it provides one. */
+    costUsd?: number;
   };
+  /** Model key that actually served the request, when known. */
+  model?: string;
+  /** True when served from the Token Pass response cache (no inference spent). */
+  cached?: boolean;
 }
 
 export interface AIProvider {
