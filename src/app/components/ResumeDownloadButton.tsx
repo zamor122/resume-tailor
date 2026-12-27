@@ -37,10 +37,12 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
   const [docxLoading, setDocxLoading] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showPdfTemplateModal, setShowPdfTemplateModal] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const baseName = resumeDownloadFilename(jobTitle || "resume");
   const feedback = useFeedback();
 
   const downloadWithTemplate = async (templateId: string) => {
+    setDownloadError(null);
     setPdfLoading(true);
     try {
       const pdfFilename = resumeDownloadFilenamePdf(baseName, templateId);
@@ -59,7 +61,7 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
       feedback?.showDidThisHelpPrompt("download");
     } catch (e) {
       console.error("PDF download failed:", e);
-      alert("Failed to generate PDF. Please try again.");
+      setDownloadError("PDF generation failed — your resume is safe. Please try again, or download the Word (.docx) version.");
     } finally {
       setPdfLoading(false);
     }
@@ -106,14 +108,14 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
       feedback?.showDidThisHelpPrompt("download");
     } catch (e) {
       console.error("DOCX download failed:", e);
-      alert("Failed to generate Word (.docx) file. Please try again.");
+      setDownloadError("Word (.docx) generation failed — your resume is safe. Please try again, or download the PDF version.");
     } finally {
       setDocxLoading(false);
     }
   };
 
   const buttonBase =
-    "neo-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border-2 border-[#1C2028] transition-all";
+    "neo-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-mono font-bold border-2 border-[#1C2028] transition-all";
 
   if (variant === "dropdown") {
     return (
@@ -122,6 +124,8 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
           <button
             type="button"
             onClick={() => setDropdownOpen((o) => !o)}
+            aria-haspopup="menu"
+            aria-expanded={dropdownOpen}
             className={`${buttonBase} bg-[#FAF7F0] hover:bg-[#FFE0B2] text-[#1C2028] dark:bg-[#21262D] dark:text-[#FAF7F0] shadow-[2px_2px_0px_#1C2028]`}
           >
             DOWNLOAD
@@ -137,7 +141,7 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
                   type="button"
                   onClick={openPdfModal}
                   disabled={pdfLoading}
-                  className="w-full text-left px-3.5 py-2 text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] disabled:opacity-50 font-bold"
+                  className="w-full text-left px-3.5 py-2 min-h-[44px] text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] disabled:opacity-50 font-bold"
                 >
                   {pdfLoading ? "GENERATING…" : "📄 DOWNLOAD AS PDF"}
                 </button>
@@ -145,14 +149,14 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
                   type="button"
                   onClick={handleDocx}
                   disabled={docxLoading}
-                  className="w-full text-left px-3.5 py-2 text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] disabled:opacity-50 font-bold border-t border-[#1C2028]/20"
+                  className="w-full text-left px-3.5 py-2 min-h-[44px] text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] disabled:opacity-50 font-bold border-t border-[#1C2028]/20"
                 >
                   {docxLoading ? "GENERATING DOCX…" : "📘 DOWNLOAD AS WORD (.DOCX)"}
                 </button>
                 <button
                   type="button"
                   onClick={handleMarkdown}
-                  className="w-full text-left px-3.5 py-2 text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] font-bold border-t border-[#1C2028]/20"
+                  className="w-full text-left px-3.5 py-2 min-h-[44px] text-[#1C2028] dark:text-[#FAF7F0] hover:bg-[#FFE0B2] font-bold border-t border-[#1C2028]/20"
                 >
                   📝 DOWNLOAD AS TEXT / MD
                 </button>
@@ -160,6 +164,11 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
             </>
           )}
         </div>
+        {downloadError && (
+          <p role="alert" className="mt-2 text-xs font-mono font-bold text-[#B91C1C] bg-[#FEE2E2] border-2 border-[#B91C1C] rounded-lg px-3 py-2">
+            {downloadError}
+          </p>
+        )}
         <PdfTemplateSelectModal
           isOpen={showPdfTemplateModal}
           onClose={() => setShowPdfTemplateModal(false)}
@@ -220,7 +229,12 @@ const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
           <span>TEXT / MD</span>
         </button>
       </div>
-      <PdfTemplateSelectModal
+      {downloadError && (
+          <p role="alert" className="mt-2 text-xs font-mono font-bold text-[#B91C1C] bg-[#FEE2E2] border-2 border-[#B91C1C] rounded-lg px-3 py-2">
+            {downloadError}
+          </p>
+        )}
+        <PdfTemplateSelectModal
         isOpen={showPdfTemplateModal}
         onClose={() => setShowPdfTemplateModal(false)}
         onSelect={(templateId) => {

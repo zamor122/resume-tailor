@@ -41,19 +41,19 @@ export default function AppError({
           <button
             type="button"
             onClick={() => reset()}
-            className="neo-btn px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-[#FF5722] hover:bg-[#F4511E] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] rounded-lg"
+            className="neo-btn inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-[#FF5722] hover:bg-[#F4511E] text-white border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] rounded-lg"
           >
             Try Again
           </button>
           <Link
             href="/profile"
-            className="neo-btn px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-white hover:bg-[#F4F1EA] text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] rounded-lg"
+            className="neo-btn inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-white hover:bg-[#F4F1EA] text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] rounded-lg"
           >
             My Resumes
           </Link>
           <Link
             href="/"
-            className="neo-btn px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-white hover:bg-[#F4F1EA] text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] rounded-lg"
+            className="neo-btn inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-white hover:bg-[#F4F1EA] text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] rounded-lg"
           >
             Back to Home
           </Link>
