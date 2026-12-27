@@ -11,6 +11,10 @@ const GROUPS: Array<{ title: string; links: Array<[string, string]> }> = [
     links: [
       ["Futureproof: Frame Real AI Work", "/futureproof"],
       ["ATS Resume Checker", "/resume-checker"],
+      ["Bullet X-Ray", "/tools/bullet-xray"],
+      ["Keyword Gap", "/tools/keyword-gap"],
+      ["Job Post Decoder", "/tools/job-post-decoder"],
+      ["Lie Detector", "/tools/lie-detector"],
       ["Resume Optimizer", "/resume-optimizer"],
       ["Pricing (No Subscription)", "/pricing"],
     ],
