@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 test.describe("commerce guards", () => {
   test("affiliates page states payouts not yet active", async ({ page }) => {
     await page.goto("/affiliates");
