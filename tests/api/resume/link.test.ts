@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/resume/link/route';
+import { createHash } from 'node:crypto';
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SECRET_KEY = 'test-secret-key';
@@ -129,5 +130,59 @@ describe('POST /api/resume/link', () => {
     const legacyData = await legacyRes.json();
     expect(legacyRes.status).toBe(200);
     expect(legacyData.linked).toBe(0);
+  });
+
+  it('claims via auth cookie right after signup (no userId in body) without consuming a free audit (ART-001 / ART-002)', async () => {
+    const guestToken = 'guest_token_high_entropy_32_characters_ok';
+    const guestTokenHash = createHash('sha256').update(guestToken, 'utf8').digest('hex');
+    let updatePayload: Record<string, unknown> | null = null;
+    const chain: Record<string, unknown> = {
+      select: () => chain,
+      eq: () => chain,
+      is: () => chain,
+      then: (resolve: (v: unknown) => void) => {
+        resolve({
+          data: [
+            {
+              id: 'resume-1',
+              user_id: null,
+              session_id: null,
+              guest_token_hash: guestTokenHash,
+              guest_expires_at: new Date(Date.now() + 60_000).toISOString(),
+              created_at: new Date().toISOString(),
+            },
+          ],
+          error: null,
+        });
+      },
+      update: (payload: Record<string, unknown>) => {
+        updatePayload = payload;
+        return {
+          in: () => ({
+            select: () => Promise.resolve({ data: [{ id: 'resume-1' }], error: null }),
+          }),
+        };
+      },
+    };
+    mockFrom.mockReturnValue(chain);
+
+    const req = new NextRequest('http://localhost:3000/api/resume/link', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resumeId: 'resume-1' }),
+    });
+    req.cookies.set('art_access_token', 'cookie-token');
+    req.cookies.set('art_guest_token', guestToken);
+
+    const response = await POST(req);
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.linked).toBe(1);
+    expect(updatePayload).toMatchObject({
+      user_id: 'user-1',
+      counted_against_quota: false,
+      guest_expires_at: null,
+    });
   });
 });
