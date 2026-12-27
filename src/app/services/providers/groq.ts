@@ -40,6 +40,7 @@ export class GroqProvider implements AIProvider {
           },
         ],
         temperature: options?.temperature,
+        seed: options?.seed,
         max_tokens: options?.maxTokens,
         top_p: options?.topP,
       });

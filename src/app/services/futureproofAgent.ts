@@ -12,6 +12,10 @@ import {
   type ComfortLevel,
 } from "@/app/config/aiToolRegistry";
 import { parseResume } from "@/app/utils/resumeParser";
+import {
+  extractSourceFactSet,
+  validateGeneratedBullet,
+} from "@/app/utils/honestyGrounding";
 import type { IndustryCategory } from "@/app/config/domainTaxonomy";
 import { extractJSONFromText } from "@/app/utils/json-extractor";
 import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproducibilityCache";
@@ -941,13 +945,26 @@ Return ONLY valid JSON with this exact shape:
     return false;
   };
 
+  // Attesting a tool does not attest invented outcomes: drop bullets whose
+  // quantified claims (%, $, team/scope counts) trace to nothing in the
+  // resume (ART-013/015). Tool/title/jargon codes are not applied here —
+  // attested tools legitimately introduce new tool names.
+  const futureproofFactSet = extractSourceFactSet(
+    [boundedResume, ...resolved.tools.map((t) => t.name)].join("\n")
+  );
+  const hasInventedMetric = (text: string): boolean =>
+    validateGeneratedBullet(text, futureproofFactSet).some(
+      (v) => v.code === "UNGROUNDED_METRIC" || v.code === "UNRESOLVED_PLACEHOLDER"
+    );
+
   const rawBullets: BulletUpgrade[] = (parsed.bulletUpgrades || [])
     .filter(
       (b) =>
         b &&
         typeof b.upgradedBullet === "string" &&
         b.upgradedBullet.trim().length > 10 &&
-        !containsUnattestedToolMention(b.upgradedBullet)
+        !containsUnattestedToolMention(b.upgradedBullet) &&
+        !hasInventedMetric(b.upgradedBullet)
     )
     .slice(0, 6)
     .map((b, idx) => {
