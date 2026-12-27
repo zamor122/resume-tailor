@@ -181,13 +181,17 @@ export async function POST(req: NextRequest) {
           changes: [
             {
               changeDescription: "⚠️ API Quota Exceeded",
-              changeDetails: `Unable to optimize resume due to API quota limits. You can retry immediately or wait ${retrySeconds} seconds for better results. Your original resume is preserved.`,
+              changeDetails:
+                apiError.userMessage ||
+                `Unable to optimize resume due to API quota limits. You can retry immediately or wait ${retrySeconds} seconds for better results. Your original resume is preserved.`,
             },
           ],
           quotaExceeded: true,
           retryAfter: retrySeconds,
           canRetryImmediately: true,
-          message: `API quota exceeded. You can retry now or wait ${retrySeconds} seconds for optimal results.`,
+          message:
+            apiError.userMessage ||
+            `API quota exceeded. You can retry now or wait ${retrySeconds} seconds for optimal results.`,
         },
         { status: 200 }
       );
