@@ -10,7 +10,7 @@ test.describe("micro-tools (ART-153–157)", () => {
   test("tools index links all four tools", async ({ page }) => {
     await page.goto("/tools");
     for (const name of ["Bullet X-Ray", "Keyword Gap", "Job Post Decoder", "Lie Detector"]) {
-      await expect(page.getByRole("link", { name })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("link", { name })).toBeVisible();
     }
   });
 
@@ -40,8 +40,8 @@ test.describe("micro-tools (ART-153–157)", () => {
       .fill("Requirements: inventory management, SQL, Salesforce. SQL reporting required. Salesforce dashboards required.");
     await page.getByRole("button", { name: "Find my keyword gap" }).click();
     await expect(page.getByTestId("micro-tool-result")).toBeVisible();
-    await expect(page.getByText(/Missing:/)).toContainText(/SQL/i);
-    await expect(page.getByText(/Only add a missing keyword/)).toBeVisible();
+    await expect(page.getByTestId("micro-tool-result")).toContainText(/Missing:[^]*SQL/i);
+    await expect(page.getByTestId("micro-tool-result").getByText(/Only add a missing keyword/)).toBeVisible();
   });
 
   test("Job Post Decoder surfaces must-haves and red flags", async ({ page }) => {
@@ -49,9 +49,9 @@ test.describe("micro-tools (ART-153–157)", () => {
     await page.getByRole("button", { name: "Try a sample" }).click();
     await page.getByRole("button", { name: "Decode this job post" }).click();
     await expect(page.getByTestId("micro-tool-result")).toBeVisible();
-    await expect(page.getByText(/Must-haves/)).toBeVisible();
-    await expect(page.getByText(/many hats/i)).toBeVisible();
-    await expect(page.getByText(/No salary/)).toBeVisible();
+    await expect(page.getByTestId("micro-tool-result").getByText(/Must-haves/)).toBeVisible();
+    await expect(page.getByTestId("micro-tool-result").getByText(/many hats/i).first()).toBeVisible();
+    await expect(page.getByTestId("micro-tool-result").getByText(/No salary/)).toBeVisible();
   });
 
   test("Lie Detector caps a stuffed resume and shows the receipt", async ({ page }) => {
@@ -59,8 +59,8 @@ test.describe("micro-tools (ART-153–157)", () => {
     await page.getByRole("button", { name: "Try a sample" }).click();
     await page.getByRole("button", { name: "Run the Lie Detector" }).click();
     await expect(page.getByTestId("micro-tool-result")).toBeVisible();
-    await expect(page.getByText("The receipt")).toBeVisible();
-    await expect(page.getByText(/capped/)).toBeVisible();
+    await expect(page.getByTestId("micro-tool-result").getByText("The receipt", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("micro-tool-result").getByText(/capped/)).toBeVisible();
   });
 
   test("human flow: empty state, iterate to a better score, mobile layout", async ({ page }) => {
