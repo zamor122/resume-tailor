@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { requireAuth } from "@/app/utils/auth";
-import { getTierConfig, formatPassEndDate } from "@/app/config/pricing";
+import { getTierConfig, formatPassEndDate, formatPassExpiryDate } from "@/app/config/pricing";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -47,7 +47,13 @@ export async function GET(req: NextRequest) {
         currency: (p.currency || "usd").toUpperCase(),
         status: p.status,
         expiresAt,
-        endSummary: tierCfg ? formatPassEndDate(tierCfg.durationDays, new Date(p.created_at)) : null,
+        // Prefer the grant's stored expiry: recomputing from today's tier duration
+        // would misstate passes bought under older terms (e.g. pre-Dec-26 $9/2-day).
+        endSummary: expiresAt
+          ? formatPassExpiryDate(new Date(expiresAt))
+          : tierCfg
+            ? formatPassEndDate(tierCfg.durationDays, new Date(p.created_at))
+            : null,
         isZeroDollarCouponOrder: (p.amount_cents ?? 0) === 0,
         receiptNumber: `ART-${p.id.slice(0, 8).toUpperCase()}`,
       };

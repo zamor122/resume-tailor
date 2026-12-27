@@ -8,7 +8,6 @@ import TailorBot from "@/app/components/neo/TailorBot";
 import { useGamification } from "@/app/contexts/GamificationContext";
 import {
   AccessTierCode,
-  COVER_LETTER_BUMP,
   FREE_RESUME_LIMIT,
   FREE_AUDIT_LIMIT,
   MONEY_BACK_GUARANTEE_TEXT,
@@ -69,7 +68,6 @@ export default function PricingPage() {
   const [error, setError] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showWhyDetails, setShowWhyDetails] = useState(false);
-  const [includeCoverLetterBump, setIncludeCoverLetterBump] = useState(false);
   const [guestEmail, setGuestEmail] = useState("");
   const [pendingTier, setPendingTier] = useState<AccessTierCode | null>(null);
   const [hasMounted, setHasMounted] = useState(false);
@@ -144,9 +142,6 @@ export default function PricingPage() {
           ...(user?.id
             ? { userId: user.id, email: user.email }
             : { guestCheckout: true, email: trimmedGuestEmail }),
-          ...(includeCoverLetterBump && tier !== "BUNDLE"
-            ? { includeCoverLetterBump: true }
-            : {}),
           ...(readAffiliateCookie() ? { affiliateRef: readAffiliateCookie() } : {}),
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
           utm: getStoredUtmParams(),
@@ -192,19 +187,19 @@ export default function PricingPage() {
                   All-Access Passes
                 </span>
                 <span className="text-xs font-semibold text-[var(--design-ink-muted)]">
-                  One pass unlocks every service · Zero subscriptions
+                  Every pass: Tailor + Futureproof + cover letter + LinkedIn Review + exports included · Zero subscriptions
                 </span>
               </div>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[var(--design-ink)]">
                 One-Time All-Access.{" "}
-                <span className="text-[var(--design-success)]">Every Service Included.</span>
+                <span className="text-[var(--design-success)]">Everything Included.</span>
               </h1>
               <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-[#F6F1E4] border border-[#3A0C22]/25 text-xs font-mono font-bold text-[#3A0C22]">
                 <span>🗓️ Q1 Hiring Season Ready</span>
                 <span className="text-[#0D7A58]">· $49 90-Day Season Pass (Pay Once)</span>
               </div>
               <p className="text-sm sm:text-base text-[var(--design-ink-muted)] max-w-xl leading-relaxed">
-                Start with {FREE_AUDIT_LIMIT} free ATS audits &amp; previews. Upgrade to an All-Access Pass to unlock unlimited <strong>Resume Tailor</strong>, <strong>Futureproof AI</strong>, interview scripts, and every tool we offer for your entire chosen period — never auto-renews.
+                Start with {FREE_AUDIT_LIMIT} free ATS audits &amp; previews. Upgrade to an All-Access Pass to unlock unlimited <strong>Resume Tailor</strong>, <strong>Futureproof AI</strong>, interview scripts, <strong>honest cover letter</strong>, <strong>LinkedIn Review</strong>, and PDF/DOCX exports for your entire chosen period — everything included with any pass, no add-ons; the $79 Career Bundle adds the Post-Pass Interview Pack — never auto-renews.
               </p>
 
               {/* Compact Trust Strip + Optional Details Disclosure */}
@@ -291,7 +286,7 @@ export default function PricingPage() {
             </div>
           )}
 
-          {/* Checkout Options Bar: Guest Email & +$7 Cover Letter Bump */}
+          {/* Checkout Options Bar: Guest Email */}
           {!activePass && (
             <div className="mb-6 neo-box bg-white border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               {!user ? (
@@ -316,19 +311,6 @@ export default function PricingPage() {
                   Purchasing for account: <strong className="text-[#1C2028]">{user.email}</strong>
                 </div>
               )}
-
-              <label className="flex items-start gap-2.5 cursor-pointer bg-[#FAF7F0] border border-[#1C2028] rounded-lg px-3.5 py-2.5 max-w-md">
-                <input
-                  type="checkbox"
-                  checked={includeCoverLetterBump}
-                  onChange={(e) => setIncludeCoverLetterBump(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#FF5722]"
-                />
-                <span className="text-xs font-sans text-[#1C2028]">
-                  <strong className="font-mono">+${COVER_LETTER_BUMP.price.toFixed(0)} {COVER_LETTER_BUMP.label}</strong>{" "}
-                  <span className="text-[#4B5563]">— {COVER_LETTER_BUMP.description} (already included in Career Bundle)</span>
-                </span>
-              </label>
             </div>
           )}
 
@@ -393,10 +375,7 @@ export default function PricingPage() {
 
             {/* Paid Tiers */}
             {TIME_BASED_TIERS.map((tier) => {
-              const displayPrice =
-                includeCoverLetterBump && tier.tier !== "BUNDLE"
-                  ? tier.price + COVER_LETTER_BUMP.price
-                  : tier.price;
+              const displayPrice = tier.price;
               const passEndDate = hasMounted
                 ? formatPassEndDate(tier.durationDays)
                 : formatPassEndDate(tier.durationDays, undefined, "UTC");
@@ -447,10 +426,10 @@ export default function PricingPage() {
                     <li className="flex items-start gap-2">
                       <span className="text-[#FF5722] font-bold" aria-hidden="true">✓</span>
                       <span>
-                        <strong>{tier.tier === "BUNDLE" ? "Complete Bundle:" : "Core Access:"}</strong>{" "}
+                        <strong>{tier.tier === "BUNDLE" ? "Complete Bundle:" : "Everything Included:"}</strong>{" "}
                         {tier.tier === "BUNDLE"
-                          ? `Everything unlocked for ${tier.durationLabel}`
-                          : `Tailor + Futureproof + Exports for ${tier.durationLabel}`}
+                          ? `Everything unlocked for ${tier.durationLabel} + Post-Pass Interview Pack`
+                          : `Tailor + Futureproof + Cover Letter + LinkedIn Review + Exports for ${tier.durationLabel}`}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
@@ -463,10 +442,14 @@ export default function PricingPage() {
                         <strong>Futureproof AI Builder</strong> + 30-sec interview scripts
                       </span>
                     </li>
-                    {(tier.includesCoverLetter || includeCoverLetterBump) && (
+                    <li className="flex items-start gap-2">
+                      <span className="text-[#10B981] font-bold" aria-hidden="true">✓</span>
+                      <span><strong>Honest Cover Letter + LinkedIn Review</strong> included with every pass</span>
+                    </li>
+                    {tier.includesInterviewPack && (
                       <li className="flex items-start gap-2">
                         <span className="text-[#10B981] font-bold" aria-hidden="true">✓</span>
-                        <span><strong>Honest Cover Letter + LinkedIn Review</strong> included</span>
+                        <span><strong>Post-Pass Interview Pack</strong> included</span>
                       </li>
                     )}
                     <li className="flex items-start gap-2">
@@ -511,7 +494,7 @@ export default function PricingPage() {
             </p>
             <div className="pt-2 flex flex-wrap justify-center gap-3 text-xs font-mono">
               <Link href="/cover-letter" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
-                Cover Letter Add-On
+                Cover Letter Builder
               </Link>
               <Link href="/linkedin" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
                 LinkedIn Review

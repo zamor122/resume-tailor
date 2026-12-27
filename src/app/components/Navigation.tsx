@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useGamification } from "@/app/contexts/GamificationContext";
@@ -10,7 +9,10 @@ import { useTheme } from "@/app/components/ThemeProvider";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import TailorBot from "./neo/TailorBot";
 
-const DesignSwitcher = dynamic(() => import("./DesignSwitcher"), { ssr: false });
+// DesignSwitcher is pure render from context (no browser APIs): import it
+// statically so it server-renders with the nav instead of leaving a blank
+// gap until its lazy chunk loads.
+import DesignSwitcher from "./DesignSwitcher";
 
 const navLinks = [
   { href: "/", label: "Tailor" },
