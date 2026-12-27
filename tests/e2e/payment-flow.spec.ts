@@ -84,7 +84,7 @@ test.describe("Resume Tailor Gating & Anti-Fraud Flow", () => {
     // 2. Verify "Unlock Your Full Resume" upgrade container in Diff view
     await page.locator("button:has-text('Diff Changes')").click();
     await expect(page.getByRole("heading", { name: "Unlock Your Full Resume" })).toBeVisible();
-    await expect(page.locator("button:has-text('Choose Access Plan')")).toBeVisible();
+    await expect(page.locator("button:has-text('Choose Access Plan'):visible")).toBeVisible();
 
     // 3. In Change Studio, verify download is NOT offered for locked resumes
     await page.locator("button:has-text('Change Studio & Resume')").click();
