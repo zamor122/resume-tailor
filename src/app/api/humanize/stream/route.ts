@@ -1147,6 +1147,9 @@ export async function POST(req: NextRequest) {
           streamClosed = true;
           const isRetryableError =
             error?.status === 429 ||
+            // Token Pass hard stops (429 pacing / 403 monthly / quota) carry
+            // a user-facing retry message; the user should be offered retry.
+            error?.quotaExceeded === true ||
             /longer than expected|timed out|timeout|abort|temporarily|rate limit|429/i.test(
               error?.message || ""
             );

@@ -67,6 +67,7 @@ export class ClineProvider implements AIProvider {
           },
         ],
         temperature: options?.temperature,
+        seed: options?.seed,
         max_completion_tokens: Math.min(Math.max((options?.maxTokens ?? 1500), 1024), 4096),
         top_p: options?.topP,
         frequency_penalty: options?.frequencyPenalty,

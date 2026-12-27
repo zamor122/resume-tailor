@@ -71,7 +71,7 @@ export async function keywordAnalyzerNode(
         generateWithFallback(
           prompt,
           resolveStepModel("extractKeywords", state.modelKey),
-          { maxTokens: 1200, temperature: 0.1 },
+          { maxTokens: 1200, temperature: 0, seed: 42 },
           state.sessionApiKeys
         ).finally(() => {
           if (kwTimer) clearTimeout(kwTimer);

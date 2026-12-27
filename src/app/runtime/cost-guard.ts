@@ -1,4 +1,9 @@
 import { getModelConfig, parseModelKey } from '@/app/config/models';
+import {
+  isFeaturedGatewayModel,
+  isTokenPassEnabled,
+  resolveTokenPassModelKey,
+} from '@/app/config/tokenPass';
 import type { CostClass, CostPolicy, StepId } from './types';
 
 // ---------------------------------------------------------------
@@ -21,6 +26,9 @@ const PENNY_PROVIDERS = new Set(['cline']);
 
 export function classifyProvider(provider: string): CostClass {
   if (FREE_PROVIDERS.has(provider)) return 'free';
+  // Vercel AI Gateway on the Token Pass scoped key (ART-148): operator-funded
+  // with a hard stop, never pay-as-you-go. Gated by flag + key in checkPayGate.
+  if (provider === 'gateway') return 'token-pass';
   if (PENNY_PROVIDERS.has(provider)) return 'penny';
   if (PAID_OPT_IN_PROVIDERS.has(provider)) return 'paid-opt-in';
   // Unknown providers default to paid-opt-in (fail safe — don't auto-spend).
@@ -74,6 +82,23 @@ function pennyAvailable(modelKey: string = PENNY_MODEL): boolean {
 }
 
 export function resolveStepModel(stepId: StepId, userModelKey?: string): string {
+  // Token Pass (ART-148/149): when enabled, product inference is gateway-only.
+  // A non-gateway user override is ignored so traffic cannot leak back to
+  // legacy/pay-as-you-go providers; a featured gateway override is honored.
+  if (isTokenPassEnabled()) {
+    if (
+      userModelKey?.startsWith('gateway:') &&
+      isFeaturedGatewayModel(userModelKey.slice('gateway:'.length))
+    ) {
+      return userModelKey;
+    }
+    if (HEAVY_GEN_STEPS.has(stepId)) return resolveTokenPassModelKey('tailor');
+    if (READ_STEPS.has(stepId) || STRUCTURED_STEPS.has(stepId)) {
+      return resolveTokenPassModelKey('audit');
+    }
+    return resolveTokenPassModelKey('general');
+  }
+
   // User override always wins (e.g., from session preferences).
   if (userModelKey) return userModelKey;
 
@@ -117,6 +142,28 @@ export function checkPayGate(
 
   // Free models always allowed regardless of policy.
   if (costClass === 'free') return { allowed: true };
+
+  // Token Pass gateway models: allowed only with flag on + scoped key set,
+  // and only for featured models (a non-featured model would bill outside
+  // the Token Pass allowance). No user key or costPolicy:'paid' required —
+  // the scoped key hard-stops instead of spending pay-as-you-go.
+  if (costClass === 'token-pass') {
+    const { modelId } = parseModelKey(modelKey);
+    if (!isFeaturedGatewayModel(modelId)) {
+      return {
+        allowed: false,
+        reason: `Model ${modelId} is not a Token Pass featured model.`,
+      };
+    }
+    if (!isTokenPassEnabled()) {
+      return {
+        allowed: false,
+        reason:
+          'Token Pass is disabled (needs TOKEN_PASS_ENABLED=1 and AI_GATEWAY_API_KEY).',
+      };
+    }
+    return { allowed: true };
+  }
 
   // Penny models (operator-funded, <$0.005/run) are allowed whenever the
   // server-side key is configured — no user key or costPolicy:'paid' required.

@@ -24,7 +24,8 @@ export async function POST(req: NextRequest) {
       const prompt = getJobTitleExtractionPrompt(jobDescription);
       const result = await generateWithFallback(prompt, undefined, {
         maxTokens: 200,
-        temperature: 0.1,
+        temperature: 0,
+        seed: 42,
       });
 
       const parsedResponse = parseJSONFromText<{ jobTitle: string; confidence: number }>(result.text);
