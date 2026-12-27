@@ -49,7 +49,7 @@ const SAMPLE_LLM_GENERATE_JSON = JSON.stringify({
       toolName: "Nuance DAX Copilot",
       originalBullet: "Conduct 22 daily patient encounters, clinical charting, and specialty referrals",
       upgradedBullet:
-        "Conducted 22 daily outpatient encounters using HIPAA-compliant ambient clinical documentation (Nuance DAX Copilot) to draft structured Epic SOAP notes while maintaining 100% coding accuracy.",
+        "Conducted 22 daily outpatient encounters using HIPAA-compliant ambient clinical documentation (Nuance DAX Copilot) to draft structured Epic SOAP notes for clinician review.",
       rationale: "Directly upgrades outpatient charting with the leading HIPAA ambient scribe.",
     },
     {

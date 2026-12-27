@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     const llmRes = await generateWithFallback(
       prompt,
       modelKey,
-      { maxTokens: 400, temperature: 0.2 },
+      { maxTokens: 400, temperature: 0, seed: 42 },
       sessionApiKeys
     );
 

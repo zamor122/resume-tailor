@@ -1,4 +1,4 @@
-name: AI PR Summary with Gemini 1.5 Flash
+name: AI PR Summary with Gemini 2.5 Flash
 
 on:
   pull_request:
@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Generate AI Summary with Gemini 1.5 Flash
+      - name: Generate AI Summary with Gemini 2.5 Flash
         id: ai_summary
         run: |
           if [ ! -f pr_diff.txt ]; then
@@ -52,8 +52,8 @@ jobs:
             }' > request.json
           
           # Make API request and store response
-          RESPONSE=$(curl -v -s -X POST \
-            "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${{ secrets.GEMINI_API_KEY }}" \
+          RESPONSE=$(curl -s -X POST \
+            "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=${{ secrets.GEMINI_API_KEY }}" \
             -H "Content-Type: application/json" \
             -d @request.json)
           

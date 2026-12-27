@@ -40,6 +40,7 @@ export class MistralProvider implements AIProvider {
           },
         ],
         temperature: options?.temperature,
+        randomSeed: options?.seed,
         maxTokens: options?.maxTokens,
         topP: options?.topP,
       });
