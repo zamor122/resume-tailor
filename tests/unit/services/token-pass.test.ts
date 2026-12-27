@@ -51,6 +51,8 @@ import {
   TokenPassQuotaError,
   isTokenPassHardStop,
   consumeTokenPassQuota,
+  currentTokenPassActor,
+  withTokenPassActor,
   tokenPassCacheKey,
   __resetTokenPassStateForTests,
 } from '@/app/services/tokenPass';
@@ -303,6 +305,18 @@ describe('hard-stop propagation (human flow)', () => {
 });
 
 describe('quota + cache key units', () => {
+  it('actor context propagates through async generate calls', async () => {
+    const seen = await withTokenPassActor(
+      { id: 'user:synthetic-2', tier: 'free' },
+      async () => {
+        await Promise.resolve();
+        return currentTokenPassActor();
+      }
+    );
+    expect(seen).toEqual({ id: 'user:synthetic-2', tier: 'free' });
+    expect(currentTokenPassActor()).toBeUndefined();
+  });
+
   it('quota is a no-op without an actor (system calls)', () => {
     expect(() => consumeTokenPassQuota(undefined)).not.toThrow();
   });
@@ -316,7 +330,7 @@ describe('quota + cache key units', () => {
     });
     expect(a).toBe(b);
     expect(a).not.toBe(c);
-    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).toMatch(/^[0-9a-f]{64}$/); // 128-bit hash, edge-safe (no node:crypto)
   });
 });
 

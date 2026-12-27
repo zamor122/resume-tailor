@@ -28,7 +28,7 @@ against the featured allowlist.
 
 ## Guards
 
-- **Response cache** by SHA-256 input hash (model + task + sampling options
+- **Response cache** by 128-bit input hash (model + task + sampling options
   + cache version + prompt), in-memory, bounded, TTL
   `TOKEN_PASS_CACHE_TTL_SECONDS` (default 24h). Prompt content is never
   stored or logged — only its hash.
