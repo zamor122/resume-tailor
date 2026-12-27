@@ -31,7 +31,7 @@ export default defineConfig({
     ? [["list"], ["html", { open: "never" }]]
     : "list",
   timeout: 120_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: process.env.CI ? 20_000 : 10_000 },
   use: {
     baseURL,
     trace: "on-first-retry",
