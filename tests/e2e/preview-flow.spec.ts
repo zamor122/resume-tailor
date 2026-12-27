@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test.describe("Resume Tailor E2E - Live Preview & Agentic Review Studio Flow", () => {
   const sampleOriginalResume = `# Alex Rivera
@@ -160,8 +160,8 @@ TypeScript, React, Node.js, Go, Kubernetes, PostgreSQL, Distributed Systems, Mic
 
     // Verify presence of title and key components
     await expect(page.locator("h1")).toContainText(/AI Resume Tailor/i);
-    await expect(page.locator("textarea#resume, textarea[aria-label='Your Resume']")).toBeVisible();
-    await expect(page.locator("textarea#jobDescription, textarea[aria-label='Job Description']")).toBeVisible();
+    await expect(page.locator("textarea#resume")).toBeVisible();
+    await expect(page.locator("textarea#jobDescription")).toBeVisible();
   });
 
   test("tailors resume, renders live preview cockpit, agent audit banner, and handles bi-directional sync", async ({ page }) => {
@@ -187,10 +187,10 @@ TypeScript, React, Node.js, Go, Kubernetes, PostgreSQL, Distributed Systems, Mic
     await page.goto("/");
 
     // Fill resume and job description
-    const resumeTextarea = page.locator("textarea#resume, textarea[aria-label='Your Resume']");
+    const resumeTextarea = page.locator("textarea#resume");
     await resumeTextarea.fill(sampleOriginalResume);
 
-    const jdTextarea = page.locator("textarea#jobDescription, textarea[aria-label='Job Description']");
+    const jdTextarea = page.locator("textarea#jobDescription");
     await jdTextarea.fill(sampleJobDescription);
 
     // Click Tailor Resume button
@@ -198,18 +198,19 @@ TypeScript, React, Node.js, Go, Kubernetes, PostgreSQL, Distributed Systems, Mic
     await expect(tailorButton).toBeEnabled();
     await tailorButton.click();
 
-    // 1. Verify Review Cockpit loads
-    await expect(page.getByRole("heading", { name: "Tailored Resume", exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("button:has-text('Review Cockpit')")).toBeVisible();
+    // 1. Verify Review Cockpit loads (heading renders uppercase;
+    // exact accessible-name matching is case-sensitive)
+    await expect(page.getByRole("heading", { name: "TAILORED RESUME", exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("button:has-text('Overview & Diff')")).toBeVisible();
 
     // 2. Verify Agent Audit Rationale Banner renders with robot icon and reason
-    await expect(page.locator("text=Agent Audit Rationale").first()).toBeVisible();
+    await expect(page.getByText("AGENT AUDIT RATIONALE").first()).toBeVisible();
     await expect(
       page.locator("text=Targeted distributed backend scalability (+35% p99 latency) and 50k RPS throughput")
     ).toBeVisible();
 
     // 3. Verify Live Document Preview canvas and sync status badge
-    await expect(page.locator("text=Live Document Preview")).toBeVisible();
+    await expect(page.getByText("LIVE DOCUMENT PREVIEW")).toBeVisible();
     const liveSyncBadge = page.locator('[data-testid="live-sync-badge"]');
     await expect(liveSyncBadge).toBeVisible();
     await expect(liveSyncBadge).toContainText(/Original version/i);
@@ -249,8 +250,8 @@ TypeScript, React, Node.js, Go, Kubernetes, PostgreSQL, Distributed Systems, Mic
     await expect(page.getByRole("heading", { name: "Alex Rivera" })).toBeVisible();
     await expect(page.locator("text=Spearheaded distributed backend microservices").first()).toBeVisible();
 
-    // Switch back to Review Cockpit
-    const cockpitToggle = page.locator("button:has-text('Review Cockpit')");
+    // Switch back to Review Cockpit (toggle labelled "Overview & Diff")
+    const cockpitToggle = page.locator("button:has-text('Overview & Diff')");
     await cockpitToggle.click();
     await expect(page.locator("text=Change 1 of 2")).toBeVisible();
   });

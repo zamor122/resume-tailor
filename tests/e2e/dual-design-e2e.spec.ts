@@ -1,10 +1,12 @@
-import { test, expect, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import fs from "fs";
 import path from "path";
 
+// Screenshots are test artifacts: keep them under test-results/ (gitignored)
+// instead of a machine-specific absolute path.
 const SCREENSHOT_DIR =
-  process.env.VISUAL_QA_DIR ||
-  "/Users/shaynezamora/.gemini/antigravity/brain/dad590fc-1d52-41f6-9b04-aaba8342e83b/scratch/visual-qa-v2";
+  process.env.VISUAL_QA_DIR || path.join("test-results", "visual-qa");
 
 function ensureScreenshotDir() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -34,7 +36,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
 
     page.on("pageerror", (err) => pageErrors.push(err.message));
     page.on("response", (res) => {
-      if (res.status() >= 500 && res.url().includes("airesumetailor.com")) {
+      if (res.status() >= 500 && res.url().includes("127.0.0.1")) {
         serverErrors.push(`${res.status()} ${res.url()}`);
       }
     });
@@ -42,22 +44,26 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 1. Load Home in default Modern (pomegranate) design
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute(
       "data-design",
       "pomegranate"
     );
 
-    // Assert ONLY ONE visible theme switcher on desktop (inside top header)
-    const visibleSwitchers = await page
-      .locator('[role="radiogroup"][aria-label*="design" i]:visible')
-      .count();
-    expect(visibleSwitchers).toBe(1);
+    // Assert ONLY ONE visible theme switcher on desktop (inside top header).
+    // Poll: the nav renders its full form after mount, so an immediate
+    // count at domcontentloaded can read 0.
+    await expect(
+      page.locator('[role="radiogroup"][aria-label*="design" i]:visible')
+    ).toHaveCount(1);
 
-    const pomCanvasBg = await page.evaluate(
-      () => getComputedStyle(document.body).backgroundColor
-    );
-    expect(pomCanvasBg).toBe("rgb(255, 253, 245)"); // #FFFDF5
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+        { timeout: 3000 }
+      )
+      .toBe("rgb(255, 253, 245)"); // #FFFDF5
 
     await assertNoHorizontalOverflow(page, "Desktop / (Modern)");
     await page.screenshot({
@@ -65,15 +71,23 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
       fullPage: false,
     });
 
-    // Test Progressive Disclosure FAQ accordion below the fold
-    const faqBtn = page.getByRole("button", {
-      name: /Why tailor your resume for every job/i,
+    // Test Progressive Disclosure FAQ below the fold. The homepage FAQ is
+    // a native <details>/<summary> (zero-JS SSR, ART-051/ART-056), not a
+    // button with aria-expanded; the first item ships open.
+    const faqSummary = page.locator("summary", {
+      hasText: "Why tailor your resume for every job?",
     });
-    await faqBtn.scrollIntoViewIfNeeded();
-    await expect(faqBtn).toHaveAttribute("aria-expanded", "false");
-    await faqBtn.click();
-    await expect(faqBtn).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText(/applicant tracking systems/i)).toBeVisible();
+    const faqDetails = page.locator("details", { has: faqSummary });
+    const faqAnswer = page.getByText(/applicant tracking systems \(ATS\) scan/i);
+    await faqSummary.scrollIntoViewIfNeeded();
+    await expect(faqDetails).toHaveAttribute("open", "");
+    await expect(faqAnswer).toBeVisible();
+    await faqSummary.click();
+    await expect(faqDetails).not.toHaveAttribute("open", "");
+    await expect(faqAnswer).toBeHidden();
+    await faqSummary.click();
+    await expect(faqDetails).toHaveAttribute("open", "");
+    await expect(faqAnswer).toBeVisible();
 
     // Scroll back up and test Menu Drawer + Futureproof Button navigation
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -99,7 +113,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     await page.getByRole("button", { name: /Open menu/i }).click();
     await expect(menu).toBeVisible();
     await menu.getByRole("link", { name: /Tailor.*Match any job/i }).click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
     await expect(menu).toBeHidden();
 
     // 2. Switch to Classic (risograph) via Top Nav Switcher
@@ -119,7 +133,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
       )
       .toBe("rgb(246, 240, 228)"); // #F6F0E4
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute(
       "data-design",
       "risograph"
@@ -131,11 +145,11 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     });
 
     // 3. Pricing page: verify All-Access Passes + progressive disclosure toggle
-    await page.goto("/pricing", { waitUntil: "networkidle" });
+    await page.goto("/pricing", { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/One-Time All-Access/i)).toBeVisible();
-    await expect(page.getByText(/2-Day All-Access Pass/i)).toBeVisible();
-    await expect(page.getByText(/7-Day All-Access Pass/i)).toBeVisible();
-    await expect(page.getByText(/30-Day All-Access Pass/i)).toBeVisible();
+    await expect(page.getByText(/2-Day Sprint Pass/i).first()).toBeVisible();
+    await expect(page.getByText(/14-Day Job Hunt Pass/i).first()).toBeVisible();
+    await expect(page.getByText(/30-Day Full Access/i).first()).toBeVisible();
     const whyToggle = page.getByRole("button", {
       name: /Why job seekers switch/i,
     });
@@ -150,7 +164,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     ).toHaveAttribute("aria-expanded", "true");
 
     // 4. Verify ?design=modern and ?design=classic URL aliases + /resume (My Resume 3rd Service)
-    await page.goto("/pricing?design=modern", { waitUntil: "networkidle" });
+    await page.goto("/pricing?design=modern", { waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute(
       "data-design",
       "pomegranate"
@@ -160,11 +174,11 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
       fullPage: false,
     });
 
-    await page.goto("/resume?design=modern", { waitUntil: "networkidle" });
+    await page.goto("/resume?design=modern", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /My Resume/i })).toBeVisible();
     await assertNoHorizontalOverflow(page, "Desktop /resume (Modern)");
 
-    await page.goto("/resume?design=classic", { waitUntil: "networkidle" });
+    await page.goto("/resume?design=classic", { waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute("data-design", "risograph");
     await expect(page.getByRole("heading", { name: /My Resume/i })).toBeVisible();
     await assertNoHorizontalOverflow(page, "Desktop /resume (Classic)");
@@ -182,7 +196,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     await page.setViewportSize({ width: 390, height: 844 });
 
     // 1. Mobile Home in Modern design
-    await page.goto("/?design=modern", { waitUntil: "networkidle" });
+    await page.goto("/?design=modern", { waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute(
       "data-design",
       "pomegranate"
@@ -190,6 +204,8 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     await assertNoHorizontalOverflow(page, "Mobile / (Modern)");
 
     // Zero theme switchers visible before opening menu on mobile
+    // (wait for the mounted nav first so the 0 is not vacuous)
+    await expect(page.getByRole("button", { name: /Open menu/i })).toBeVisible();
     await expect(
       page.locator('[role="radiogroup"][aria-label*="design" i]:visible')
     ).toHaveCount(0);
@@ -240,7 +256,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     });
     await expect(mobileNav).toBeVisible();
     await mobileNav.getByRole("link", { name: /Tailor/i }).click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
     await page.waitForTimeout(200);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-home-classic.png"),
