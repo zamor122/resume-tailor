@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test.describe("Resume Tailor Gating & Anti-Fraud Flow", () => {
   const lockedResumeId = "locked-resume-test-123";
@@ -68,30 +68,43 @@ test.describe("Resume Tailor Gating & Anti-Fraud Flow", () => {
       });
     });
 
-    // Navigate to the resume detail page
+    // Navigate to the resume detail page. Default view is
+    // "What we changed & why"; the stats column (with the unlock card) is
+    // desktop-visible only in Diff/Compare since the ART-008 panel fix,
+    // and the reviewer/download controls live in "Change Studio & Resume".
     await page.goto(`/resume/${lockedResumeId}`);
 
-    // 1. Verify "Locked" status indicator
-    await expect(page.locator("text=Locked").first()).toBeVisible();
+    // 1. Verify "Locked" status indicator and locked change log
+    await expect(page.getByText("🔒 LOCKED")).toBeVisible();
+    await expect(page.getByText("🔒 TAILORED (LOCKED)")).toBeVisible();
+    await expect(
+      page.locator("button:has-text('Unlock Full Changes')")
+    ).toBeVisible();
 
-    // 2. Verify "Unlock Your Full Resume" upgrade container is displayed
+    // 2. Verify "Unlock Your Full Resume" upgrade container in Diff view
+    await page.locator("button:has-text('Diff Changes')").click();
     await expect(page.getByRole("heading", { name: "Unlock Your Full Resume" })).toBeVisible();
     await expect(page.locator("button:has-text('Choose Access Plan')")).toBeVisible();
 
-    // 3. Verify download button is NOT shown for locked resumes
-    await expect(page.locator("button:has-text('Download PDF')")).not.toBeVisible();
+    // 3. In Change Studio, verify download is NOT offered for locked resumes
+    await page.locator("button:has-text('Change Studio & Resume')").click();
+    await expect(
+      page.getByRole("button", { name: "Download resume as PDF" })
+    ).toHaveCount(0);
 
     // 4. Verify Review Cockpit displays locked accomplishment indicators
     await expect(page.locator("text=Tailored Accomplishment (Locked):")).toBeVisible();
     await expect(page.locator("text=Access pass required")).toBeVisible();
 
-    // 5. Verify the accept button displays "Unlock Plan to Apply"
-    const unlockApplyButton = page.locator("button:has-text('Unlock Plan to Apply')");
+    // 5. Verify the accept button displays "UNLOCK PLAN TO APPLY"
+    const unlockApplyButton = page.locator("button:has-text('UNLOCK PLAN TO APPLY')");
     await expect(unlockApplyButton).toBeVisible();
 
-    // 6. Click "Unlock Plan to Apply" and verify TierSelectionModal opens with pricing passes
+    // 6. Click it and verify TierSelectionModal opens with current passes
+    // (pricing config on this branch: 7D Sprint / 14D Job Hunt / 30D
+    // Full Access; the old 2-Day/1-Week/1-Month Access labels are gone)
     await unlockApplyButton.click();
-    await expect(page.locator("text=Choose All-Access Period").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose All-Access Period" })).toBeVisible();
     await expect(page.locator("text=7-Day Sprint Pass")).toBeVisible();
     await expect(page.locator("text=14-Day Job Hunt Pass")).toBeVisible();
     await expect(page.locator("text=30-Day Full Access")).toBeVisible();
@@ -158,15 +171,20 @@ test.describe("Resume Tailor Gating & Anti-Fraud Flow", () => {
     await page.goto(`/resume/${unlockedResumeId}`);
 
     // 1. Verify "Unlocked" status indicator
-    await expect(page.locator("text=Unlocked").first()).toBeVisible();
+    await expect(page.getByText("✓ UNLOCKED")).toBeVisible();
 
-    // 2. Verify Download PDF button is visible
-    await expect(page.locator("button:has-text('Download PDF')")).toBeVisible();
+    // 2. Download + reviewer live in "Change Studio & Resume" (the default
+    // view is the change log). The PDF control's accessible name is
+    // "Download resume as PDF" with visible text "PDF".
+    await page.locator("button:has-text('Change Studio & Resume')").click();
+    await expect(
+      page.getByRole("button", { name: "Download resume as PDF" })
+    ).toBeVisible();
 
-    // 3. Verify normal "Accept Change" button is active (not locked)
-    const acceptButton = page.locator("button:has-text('Accept Change')").first();
+    // 3. Verify normal "ACCEPT CHANGE" button is active (not locked)
+    const acceptButton = page.locator("button:has-text('ACCEPT CHANGE')").first();
     await expect(acceptButton).toBeVisible();
     await acceptButton.click();
-    await expect(page.locator("button:has-text('✓ Accepted')")).toBeVisible();
+    await expect(page.locator("button:has-text('✓ ACCEPTED')")).toBeVisible();
   });
 });
