@@ -80,7 +80,7 @@ function tooMany(bucketKey: string, maxPerMinute: number, maxPerDay: number): nu
 }
 
 const DESIGN_INIT_SCRIPT_HASH = "'sha256-eef+WihCrdQVyv51AC0jJvH4nqt+3zJ60459wLB30TU='";
-const NOINDEX_PREFIXES = ["/profile", "/resume", "/auth", "/success"];
+const NOINDEX_PREFIXES = ["/profile", "/resume", "/auth", "/success", "/tools/embed"];
 
 function generateCspNonce(): string {
   try {
@@ -92,7 +92,10 @@ function generateCspNonce(): string {
 
 export function buildContentSecurityPolicy(
   nonce: string,
-  staticHashes: string[] = []
+  staticHashes: string[] = [],
+  // ART-157: only the embed surface (/tools/embed/*) may be framed by
+  // third-party blogs/coaches; every other route stays frame-ancestors 'none'.
+  frameAncestors: string = "'none'"
 ): string {
   const scriptTokenDirective =
     staticHashes.length > 0
@@ -109,7 +112,7 @@ export function buildContentSecurityPolicy(
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://checkout.stripe.com",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
     "report-uri /api/csp-report",
   ].join("; ");
 }
@@ -126,6 +129,11 @@ function finalizeResponse(
   pathname: string
 ): NextResponse {
   res.headers.set("Content-Security-Policy", csp);
+  if (pathname.startsWith("/tools/embed/")) {
+    // ART-157 embed surface: CSP frame-ancestors https: governs framing;
+    // drop X-Frame-Options so legacy browsers don't veto the embed.
+    res.headers.delete("X-Frame-Options");
+  }
   const isNoIndex = NOINDEX_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
@@ -156,7 +164,12 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const nonce = generateCspNonce();
   const staticHashes = resolveStaticHashesForPath(pathname);
-  const csp = buildContentSecurityPolicy(nonce, staticHashes);
+  const isEmbedSurface = pathname.startsWith("/tools/embed/");
+  const csp = buildContentSecurityPolicy(
+    nonce,
+    staticHashes,
+    isEmbedSurface ? "https:" : "'none'"
+  );
 
   if (pathname.startsWith("/api/") && req.method === "OPTIONS") {
     const preflight = new NextResponse(null, { status: 204 });
