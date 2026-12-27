@@ -95,7 +95,7 @@ export default function FreeAuditPage() {
             Unlike pay-walled builders that hide every diagnostic number until you enter a credit card, your first guest audit (plus {FREE_AUDIT_LIMIT} free audits on a confirmed account) immediately displays your before/projected match score, a clean missing-keyword breakdown, full document structure health checks, and 2–3 real unlocked tailored bullets you can inspect side-by-side against your original lines.
           </p>
           <p>
-            When you&apos;re ready to export every approved change into Workday-safe PDF or editable Microsoft Word (<code>.docx</code>), choose a 48-hour weekend sprint pass (${entryTier?.price ?? 9}), a 14-day or 30-day active search pass, the ${seasonTier?.price ?? 49} 90-day seasonal pass, or the complete ${bundleTier?.price ?? 79} Career Bundle with zero auto-renewals. Explore our{" "}
+            When you&apos;re ready to export every approved change into Workday-safe PDF or editable Microsoft Word (<code>.docx</code>), choose a 7-day sprint pass (${entryTier?.price ?? 9}), a 14-day or 30-day active search pass, the ${seasonTier?.price ?? 49} 90-day seasonal pass, or the complete ${bundleTier?.price ?? 79} Career Bundle with zero auto-renewals. Explore our{" "}
             <Link href="/templates" className="underline font-bold text-[#1C2028]">
               single-column ATS templates
             </Link>

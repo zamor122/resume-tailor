@@ -147,7 +147,7 @@ test.describe("Full-Site Dual-Design E2E & Visual Verification (Modern & Classic
     // 3. Pricing page: verify All-Access Passes + progressive disclosure toggle
     await page.goto("/pricing", { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/One-Time All-Access/i)).toBeVisible();
-    await expect(page.getByText(/2-Day Sprint Pass/i).first()).toBeVisible();
+    await expect(page.getByText(/7-Day Sprint Pass/i).first()).toBeVisible();
     await expect(page.getByText(/14-Day Job Hunt Pass/i).first()).toBeVisible();
     await expect(page.getByText(/30-Day Full Access/i).first()).toBeVisible();
     const whyToggle = page.getByRole("button", {

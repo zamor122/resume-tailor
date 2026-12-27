@@ -52,9 +52,10 @@ vi.mock('@/app/lib/supabase/server', () => ({
 
 vi.mock('@/app/config/pricing', () => ({
   getTierConfig: (tier: string) => {
-    if (tier === '7D') return { tier: '7D', priceId: 'price_7d', durationDays: 7 };
-    if (tier === '2D') return { tier: '2D', priceId: 'price_2d', durationDays: 2 };
+    if (tier === '7D') return { tier: '7D', priceId: 'price_7d', price: 19.0, durationDays: 7 };
+    if (tier === '2D') return { tier: '2D', priceId: 'price_2d', price: 9.0, durationDays: 7 };
     if (tier === '30D') return { tier: '30D', priceId: 'price_30d', durationDays: 30 };
+    if (tier === 'BUNDLE') return { tier: 'BUNDLE', priceId: 'price_bundle', price: 79.0, durationDays: 90 };
     return undefined;
   },
 }));
@@ -274,6 +275,163 @@ describe('Stripe Webhook Fulfillment & Lifecycle', () => {
           },
         })
       );
+    });
+
+    it('grants 7-day expiry for the $9 pass (tier code 2D, stamped durationDays)', async () => {
+      mockConstructEvent.mockReturnValueOnce({
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_sprint_9',
+            payment_status: 'paid',
+            payment_intent: 'pi_sprint_9',
+            amount_total: 900,
+            total_details: { amount_discount: 0 },
+            metadata: { tier: '2D', durationDays: '7', userId: 'user-sprint' },
+          },
+        },
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/stripe/webhook', {
+        method: 'POST',
+        body: JSON.stringify({}),
+        headers: { 'stripe-signature': 'valid_sig' },
+      });
+
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      expect(mockInsertAccessGrants).toHaveBeenCalledTimes(1);
+      const grantPayload = mockInsertAccessGrants.mock.calls[0][0];
+      expect(grantPayload.tier_purchased).toBe('2D');
+      const diffDays = Math.round(
+        (new Date(grantPayload.expires_at).getTime() -
+          new Date(grantPayload.payment_timestamp).getTime()) /
+          (1000 * 60 * 60 * 24)
+      );
+      expect(diffDays).toBe(7);
+    });
+
+    it('honours the duration stamped at checkout over current config (sold terms)', async () => {
+      mockConstructEvent.mockReturnValueOnce({
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_sprint_old_terms',
+            payment_status: 'paid',
+            payment_intent: 'pi_sprint_old',
+            amount_total: 900,
+            total_details: { amount_discount: 0 },
+            // Session created under pre-Dec-26 terms: grant exactly what was sold.
+            metadata: { tier: '2D', durationDays: '2', userId: 'user-sprint-old' },
+          },
+        },
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/stripe/webhook', {
+        method: 'POST',
+        body: JSON.stringify({}),
+        headers: { 'stripe-signature': 'valid_sig' },
+      });
+
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      const grantPayload = mockInsertAccessGrants.mock.calls[0][0];
+      const diffDays = Math.round(
+        (new Date(grantPayload.expires_at).getTime() -
+          new Date(grantPayload.payment_timestamp).getTime()) /
+          (1000 * 60 * 60 * 24)
+      );
+      expect(diffDays).toBe(2);
+    });
+
+    it('grants cover letter + LinkedIn entitlements with a core pass (everything included)', async () => {
+      mockConstructEvent.mockReturnValueOnce({
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_core_everything',
+            payment_status: 'paid',
+            payment_intent: 'pi_core_everything',
+            amount_total: 900,
+            total_details: { amount_discount: 0 },
+            metadata: { tier: '2D', durationDays: '7', userId: 'user-core' },
+          },
+        },
+      });
+      const req = new NextRequest('http://localhost:3000/api/stripe/webhook', {
+        method: 'POST',
+        body: JSON.stringify({}),
+        headers: { 'stripe-signature': 'valid_sig' },
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      const grantPayload = mockInsertAccessGrants.mock.calls[0][0];
+      expect(grantPayload.includes_cover_letter).toBe(true);
+      expect(grantPayload.includes_linkedin_review).toBe(true);
+      expect(grantPayload.includes_interview_pack ?? false).toBe(false);
+    });
+
+    it('tolerates legacy checkout metadata/amount from before the add-on was dropped', async () => {
+      // Session created under old terms: extra metadata flag + $9 + $7 total.
+      mockConstructEvent.mockReturnValueOnce({
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_legacy_addon',
+            payment_status: 'paid',
+            payment_intent: 'pi_legacy_addon',
+            amount_total: 1600,
+            total_details: { amount_discount: 0 },
+            metadata: {
+              tier: '2D',
+              durationDays: '7',
+              userId: 'user-legacy-addon',
+              includeCoverLetter: 'true',
+            },
+          },
+        },
+      });
+      const req = new NextRequest('http://localhost:3000/api/stripe/webhook', {
+        method: 'POST',
+        body: JSON.stringify({}),
+        headers: { 'stripe-signature': 'valid_sig' },
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      const grantPayload = mockInsertAccessGrants.mock.calls[0][0];
+      expect(grantPayload.tier_purchased).toBe('2D');
+      expect(grantPayload.includes_cover_letter).toBe(true);
+      expect(grantPayload.includes_linkedin_review).toBe(true);
+      expect(mockInsertPayments).toHaveBeenCalledWith(
+        expect.objectContaining({ amount_cents: 1600 })
+      );
+    });
+
+    it('bundle grant adds the Interview Pack on top of universal entitlements', async () => {
+      mockConstructEvent.mockReturnValueOnce({
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_bundle_pack',
+            payment_status: 'paid',
+            payment_intent: 'pi_bundle_pack',
+            amount_total: 7900,
+            total_details: { amount_discount: 0 },
+            metadata: { tier: 'BUNDLE', durationDays: '90', userId: 'user-bundle' },
+          },
+        },
+      });
+      const req = new NextRequest('http://localhost:3000/api/stripe/webhook', {
+        method: 'POST',
+        body: JSON.stringify({}),
+        headers: { 'stripe-signature': 'valid_sig' },
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      const grantPayload = mockInsertAccessGrants.mock.calls[0][0];
+      expect(grantPayload.includes_cover_letter).toBe(true);
+      expect(grantPayload.includes_linkedin_review).toBe(true);
+      expect(grantPayload.includes_interview_pack).toBe(true);
     });
 
     it('should handle idempotent duplicate webhooks gracefully without crashing (code 23505)', async () => {

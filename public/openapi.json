@@ -132,7 +132,7 @@
           }
         },
         "responses": {
-          "200": { "description": "Opening preview (free) or full cover letter (Career Bundle / +$7 bump)" },
+          "200": { "description": "Opening preview (free) or full cover letter (included with any active All-Access Pass)" },
           "422": { "description": "Input failed resume or job description likeness checks" },
           "429": { "description": "Rate limit exceeded" }
         }
@@ -159,7 +159,7 @@
           }
         },
         "responses": {
-          "200": { "description": "Searchability score, headline suggestions, and profile feedback" },
+          "200": { "description": "Searchability score, headline suggestions, and profile feedback (preview free; full review included with any active All-Access Pass)" },
           "422": { "description": "URL scraping blocked or input too short" },
           "429": { "description": "Rate limit exceeded" }
         }

@@ -1299,7 +1299,7 @@ export default function FutureproofClient({
                     </p>
                     <p className="text-xs font-sans text-gray-600">
                       Unlock with a one-time All-Access Pass to copy or download your complete updated
-                      resume — plus unlimited Resume Tailor &amp; every service we offer.
+                      resume — plus unlimited Resume Tailor &amp; PDF/DOCX exports.
                     </p>
                   </div>
                 )}
@@ -1364,7 +1364,7 @@ export default function FutureproofClient({
               <section className="neo-box bg-[#1C2028] text-white p-6 border-2 border-[#1C2028] shadow-[4px_4px_0px_#FF5722] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="space-y-1.5">
                   <h3 className="text-lg font-mono font-extrabold">
-                    Unlock all {result.totalUpgrades} upgrades + every service we offer
+                    Unlock all {result.totalUpgrades} upgrades + unlimited Resume Tailor
                   </h3>
                   <p className="text-sm text-gray-200 font-sans leading-relaxed">
                     One All-Access Pass (strictly one-time, zero subscriptions) unlocks Futureproof AI, 30-sec interview scripts, and unlimited Resume Tailor for your entire access period.
@@ -1375,7 +1375,7 @@ export default function FutureproofClient({
                   onClick={() => setShowPaywall(true)}
                   className="shrink-0 neo-btn bg-[#FF5722] hover:bg-[#E64A19] text-white border-2 border-white px-5 py-3 font-mono text-sm font-bold uppercase tracking-wider"
                 >
-                  Unlock Everything →
+                  Unlock Full Access →
                 </button>
               </section>
             )}

@@ -101,11 +101,11 @@ test.describe("Resume Tailor Gating & Anti-Fraud Flow", () => {
     await expect(unlockApplyButton).toBeVisible();
 
     // 6. Click it and verify TierSelectionModal opens with current passes
-    // (pricing config: 2D Sprint / 14D Job Hunt / 30D Full Access;
-    // the old 2-Day/1-Week/1-Month Access labels no longer exist)
+    // (pricing config on this branch: 7D Sprint / 14D Job Hunt / 30D
+    // Full Access; the old 2-Day/1-Week/1-Month Access labels are gone)
     await unlockApplyButton.click();
     await expect(page.getByRole("heading", { name: "Choose All-Access Period" })).toBeVisible();
-    await expect(page.locator("text=2-Day Sprint Pass")).toBeVisible();
+    await expect(page.locator("text=7-Day Sprint Pass")).toBeVisible();
     await expect(page.locator("text=14-Day Job Hunt Pass")).toBeVisible();
     await expect(page.locator("text=30-Day Full Access")).toBeVisible();
   });

@@ -25,7 +25,11 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: "list",
+  // CI also emits the HTML report (uploaded as a failure artifact by the
+  // e2e workflow job); local runs keep the plain list reporter.
+  reporter: process.env.CI
+    ? [["list"], ["html", { open: "never" }]]
+    : "list",
   timeout: 120_000,
   expect: { timeout: process.env.CI ? 20_000 : 10_000 },
   use: {

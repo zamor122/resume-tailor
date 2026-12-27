@@ -473,20 +473,20 @@ export const PRICING_TIERS = [
     tier: "2D" as const,
     label: "Sprint Pass",
     price: 9,
-    duration: "2 days",
-    tagline: "For urgent applications this weekend",
+    duration: "7 days",
+    tagline: "For a full week of applications",
     highlights: [
-      "Unlimited tailored PDFs for 48 hours",
+      "Unlimited tailored PDFs for 7 days",
       "Futureproof AI tools + 30s scripts",
       "Personal LinkedIn Agent Card",
     ],
     popular: false,
   },
   {
-    tier: "7D" as const,
-    label: "Pro Week",
+    tier: "14D" as const,
+    label: "Job Hunt Pass",
     price: 19,
-    duration: "7 days",
+    duration: "14 days",
     tagline: "Most chosen for active interview weeks",
     highlights: [
       "Unlimited tailored resumes & exports",
@@ -513,7 +513,7 @@ export const PRICING_TIERS = [
 export const PRICING_FAQS = [
   {
     q: "Will this auto-renew like a subscription?",
-    a: "Never. Every pass is a strict one-time payment. When your 2, 7, or 30 days end, your card is never billed again.",
+    a: "Never. Every pass is a strict one-time payment. When your 7, 14, or 30 days end, your card is never billed again.",
   },
   {
     q: "What can I try completely free first?",
