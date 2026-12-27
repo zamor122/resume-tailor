@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import AffiliateApplyForm from "./AffiliateApplyForm";
+import { affiliatePayoutsActive, AFFILIATE_PAYOUTS_INACTIVE_MESSAGE } from "@/app/config/affiliate";
 
 export const metadata: Metadata = {
   title: "50% Affiliate Partner Program & Creator Terms",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default function AffiliatesPage() {
+  const payoutsActive = affiliatePayoutsActive();
   return (
     <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-10 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
@@ -33,6 +35,11 @@ export default function AffiliatesPage() {
           </p>
         </div>
 
+        {!payoutsActive && (
+          <div data-testid="affiliate-payouts-inactive" role="note" className="neo-box bg-[#FFFBEB] border-2 border-[#1C2028] rounded-xl p-5 text-sm font-sans text-[#374151]">
+            <strong>Payouts not yet active.</strong> {AFFILIATE_PAYOUTS_INACTIVE_MESSAGE} Terms below describe the program as planned once activated.
+          </div>
+        )}
         <div className="grid sm:grid-cols-3 gap-4">
           <div className="neo-box bg-white border-2 border-[#1C2028] p-5 rounded-xl space-y-1">
             <p className="text-xs font-mono font-bold text-[#FF5722]">COMMISSION</p>

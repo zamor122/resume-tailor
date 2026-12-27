@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getTierConfig } from "@/app/config/pricing";
 import { getStripePriceIdForTier } from "@/app/config/pricingServer";
 import { stripe } from "@/app/lib/stripe";
+import { affiliatePayoutsActive } from "@/app/config/affiliate";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -300,7 +301,7 @@ async function handleCheckoutCompleted(
         referred_email: guestEmail || null,
         stripe_session_id: session.id,
         gross_amount_cents: amountTotal,
-        commission_cents: Math.round(amountTotal * 0.5),
+        commission_cents: affiliatePayoutsActive() ? Math.round(amountTotal * 0.5) : 0, // payouts inactive: attribution recorded, nothing payable
         commission_status: "held",
         hold_until: holdUntil,
       });
