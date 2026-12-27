@@ -52,6 +52,8 @@ import { parseResume, validateParsedResume, type ParsedResume } from "@/app/util
 import { TAILORING_PRESET_LABELS } from "@/app/prompts/tailoringPresets";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
 import LaunchOfferBanner from "@/app/components/LaunchOfferBanner";
+import FunnelPricingStrip from "@/app/components/FunnelPricingStrip";
+import { FUNNEL_EVENTS, trackFunnel, scoreBucket } from "@/app/services/funnelAnalytics";
 import type { DefaultResumePayload } from "@/app/utils/myResumeSanitizer";
 import type { HumanizeResponse } from "@/app/types/humanize";
 
@@ -673,6 +675,7 @@ export default function SplitScreenTailorView() {
     recordAgentStep(10, "Analyzing your resume and target job requirements...", "Tailoring Pipeline");
 
     const source = prefillResumeId ? "prefill" : (resume.trim().length > 0 ? "return_visit" : "blank");
+    trackFunnel(FUNNEL_EVENTS.FREE_RUN_STARTED, { step: "free_run", source, authenticated: Boolean(user), hasActivePass });
     analytics.trackEvent(analytics.events.RESUME_TAILOR, {
       ...analytics.getTrackingContext({
         section: "tailorResume",
@@ -715,7 +718,8 @@ export default function SplitScreenTailorView() {
           // ignore
         }
       }
-      analytics.trackEvent(analytics.events.RESUME_TAILOR_SUCCESS, {
+      trackFunnel(FUNNEL_EVENTS.FREE_RUN_COMPLETED, { step: "free_run", source, authenticated: Boolean(user), hasActivePass, scoreBucket: scoreBucket(data?.matchScore) });
+    analytics.trackEvent(analytics.events.RESUME_TAILOR_SUCCESS, {
         ...analytics.getTrackingContext({
           section: "tailorResume",
           element: "tailor_button",
@@ -896,13 +900,13 @@ export default function SplitScreenTailorView() {
                         : "bg-[#2B6B5A] hover:bg-[#225648] text-[#FFFDF8]"
                     }`}
                   >
-                    <span>Start Free Tailor →</span>
+                    <span>Start Free Audit — No Signup →</span>
                   </button>
                   <Link
                     href="/sample-result"
                     className="min-h-[44px] px-4 py-3 rounded-full text-sm font-bold inline-flex items-center border border-[#1C2028]/30 bg-white text-[#1C2028] hover:bg-[#FAF7F0] transition-colors"
                   >
-                    View Sample Result
+                    ▶ One-Click Sample (No Resume Needed)
                   </Link>
                   <Link
                     href="/futureproof"
@@ -1428,6 +1432,7 @@ export default function SplitScreenTailorView() {
                 </span>
               </p>
             )}
+            {!hasActivePass && <FunnelPricingStrip source="free_run_anonymous" />}
             <div className="flex flex-col items-center gap-3 pt-4">
               <button
                 type="button"

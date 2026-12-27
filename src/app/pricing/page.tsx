@@ -6,6 +6,7 @@ import { useAuth } from "@/app/contexts/AuthContext";
 import AuthModal from "@/app/components/AuthModal";
 import TailorBot from "@/app/components/neo/TailorBot";
 import { useGamification } from "@/app/contexts/GamificationContext";
+import { FUNNEL_EVENTS, trackFunnel } from "@/app/services/funnelAnalytics";
 import {
   AccessTierCode,
   COVER_LETTER_BUMP,
@@ -80,6 +81,7 @@ export default function PricingPage() {
 
   useEffect(() => {
     setHasMounted(true);
+    trackFunnel(FUNNEL_EVENTS.PRICING_VIEWED, { step: "pricing", source: "pricing_page" });
   }, []);
 
   useEffect(() => {
@@ -132,6 +134,7 @@ export default function PricingPage() {
         }
       }
 
+      trackFunnel(FUNNEL_EVENTS.CHECKOUT_STARTED, { step: "checkout", source: "pricing_page", tier, authenticated: Boolean(user?.id) });
       const res = await fetch("/api/stripe/create-checkout", {
         method: "POST",
         credentials: "same-origin",

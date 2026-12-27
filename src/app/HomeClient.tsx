@@ -2,6 +2,7 @@
 
 import SplitScreenTailorView from "@/app/components/SplitScreenTailorView";
 import { analytics } from "@/app/services/analytics";
+import { FUNNEL_EVENTS, trackFunnel } from "@/app/services/funnelAnalytics";
 import { useEngagementTracking } from "./hooks/useEngagementTracking";
 import { useEffect } from "react";
 
@@ -30,6 +31,7 @@ export default function HomeClient() {
       referrer,
       ...(hasPrefillResumeId && { hasPrefillResumeId: true }),
     });
+    trackFunnel(FUNNEL_EVENTS.VISIT, { step: "visit", source: hasPrefillResumeId ? "prefill" : "homepage" });
     analytics.trackEvent(analytics.events.SESSION_START, {
       ...analytics.getTrackingContext(),
       pathname,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { RUBRIC_VERSION } from "@/app/utils/deterministicScorer";
+import FunnelPricingStrip from "@/app/components/FunnelPricingStrip";
 
 export const metadata: Metadata = {
   title: "Sample Tailored Resume & ATS Audit",
@@ -40,7 +41,7 @@ export default async function SampleResultPage() {
   const completedAudits = await getCompletedAuditCount();
 
   return (
-    <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-10 px-4">
+    <div data-testid="sample-result" className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-10 px-4">
       <div className="max-w-5xl mx-auto space-y-8">
         <div className="neo-box bg-white border-2 border-[#1C2028] shadow-[6px_6px_0px_#1C2028] rounded-xl p-6 sm:p-8 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -117,6 +118,18 @@ export default async function SampleResultPage() {
           </div>
         </div>
 
+        {/* ART-146: stuffing-refusal proof receipt (static/cached, zero inference) */}
+        <section data-testid="stuffing-refusal-receipt" aria-label="Keyword stuffing refusal demo" className="neo-box bg-[#FFFBEB] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl p-6 space-y-3">
+          <h2 className="font-mono font-bold text-[#1C2028]">Will it lie for you? No — stuffing refused.</h2>
+          <p className="text-sm font-sans text-[#374151]">Ask for keywords your resume does not support and the tailor refuses to invent them. Fictional demo receipt:</p>
+          <ul className="text-sm font-mono text-[#1C2028] space-y-1">
+            <li>✕ Requested: &ldquo;Add Kubernetes, SOC 2, and 40% cost reduction&rdquo;</li>
+            <li>✕ Refused: no evidence in the source resume — not added, score not inflated</li>
+            <li>✓ Offered instead: grounded rewrites of verified experience only</li>
+          </ul>
+          <p className="text-xs font-mono text-gray-600">Cached sample — viewing this page runs no AI inference and needs no signup.</p>
+        </section>
+        <FunnelPricingStrip source="sample_result" />
         <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-mono font-bold text-[#1C2028]">Ready to score your own resume?</h2>
