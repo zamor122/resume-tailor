@@ -88,12 +88,25 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      # No PLAYWRIGHT_BASE_URL: playwright.config.ts starts `npm run dev`
-      # on localhost:3000 via webServer and uses it as baseURL.
+      # E2E runs against the production build, not `next dev`: cold dev
+      # on-demand route compilation in CI exceeded expect timeouts and
+      # flaked 5/9 tests while the same suite passed 9/9 locally warm.
+      - name: Build for e2e
+        run: npm run build
+        env:
+          NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS: "1"
+
+      - name: Start production server for e2e
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/ > /dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:3000/ > /dev/null
+
       - name: Run Playwright e2e tests
         run: npm run test:e2e
         env:
           CI: "true"
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
 
       - name: Upload Playwright artifacts on failure
         if: failure()

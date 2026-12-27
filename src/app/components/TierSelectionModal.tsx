@@ -5,7 +5,6 @@ import { useAuth } from "@/app/contexts/AuthContext";
 import AuthModal from "./AuthModal";
 import {
   AccessTierCode,
-  COVER_LETTER_BUMP,
   MONEY_BACK_GUARANTEE_TEXT,
   TIME_BASED_TIERS,
   NON_SUBSCRIPTION_MESSAGE,
@@ -49,7 +48,6 @@ export default function TierSelectionModal({
   const [error, setError] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [guestEmail, setGuestEmail] = useState("");
-  const [includeCoverLetterBump, setIncludeCoverLetterBump] = useState(false);
   const [pendingTier, setPendingTier] = useState<AccessTierCode | null>(null);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [activePass, setActivePass] = useState<{
@@ -128,9 +126,6 @@ export default function TierSelectionModal({
           ...(user?.id
             ? { userId: user.id, email: user.email }
             : { guestCheckout: true, email: trimmedGuestEmail }),
-          ...(includeCoverLetterBump && tier !== "BUNDLE"
-            ? { includeCoverLetterBump: true }
-            : {}),
           ...(readAffiliateCookie() ? { affiliateRef: readAffiliateCookie() } : {}),
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
           utm: getStoredUtmParams(),
@@ -213,9 +208,10 @@ export default function TierSelectionModal({
         </p>
 
         <div className="mb-4 p-3 rounded-lg bg-[#ECFDF5] border border-[#10B981] text-sm font-sans text-[#065F46]">
-          <strong>Core Passes Unlock:</strong> Unlimited{" "}
-          <strong>Resume Tailor</strong>, PDF/DOCX/Markdown exports, and{" "}
-          <strong>Futureproof AI Builder</strong> + 30-sec interview scripts (Cover Letter +$7 add-on; LinkedIn Review &amp; Interview Pack included in Career Bundle).
+          <strong>Every Pass Unlocks Everything:</strong> Unlimited{" "}
+          <strong>Resume Tailor</strong>, PDF/DOCX/Markdown exports,{" "}
+          <strong>Futureproof AI Builder</strong> + 30-sec interview scripts,{" "}
+          <strong>honest cover letter</strong>, and <strong>LinkedIn Review</strong> — all included, no add-ons. The Career Bundle adds the Post-Pass Interview Pack.
         </div>
 
         {!user && !activePass && (
@@ -245,21 +241,6 @@ export default function TierSelectionModal({
               Already have an account? Sign In →
             </button>
           </div>
-        )}
-
-        {!activePass && !checkingAccess && (
-          <label className="mb-4 flex items-start gap-2.5 cursor-pointer bg-white border border-[#1C2028] rounded-lg p-3">
-            <input
-              type="checkbox"
-              checked={includeCoverLetterBump}
-              onChange={(e) => setIncludeCoverLetterBump(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#FF5722]"
-            />
-            <span className="text-xs font-sans text-[#1C2028]">
-              <strong className="font-mono">+${COVER_LETTER_BUMP.price.toFixed(0)} {COVER_LETTER_BUMP.label}</strong>{" "}
-              <span className="text-[#4B5563]">— {COVER_LETTER_BUMP.description} (free with Career Bundle)</span>
-            </span>
-          </label>
         )}
 
         {checkingAccess ? (
@@ -296,10 +277,7 @@ export default function TierSelectionModal({
         ) : (
         <div className="space-y-2.5 mb-4">
           {TIME_BASED_TIERS.map((tier) => {
-            const displayPrice =
-              includeCoverLetterBump && tier.tier !== "BUNDLE"
-                ? tier.price + COVER_LETTER_BUMP.price
-                : tier.price;
+            const displayPrice = tier.price;
             return (
             <button
               key={tier.tier}
