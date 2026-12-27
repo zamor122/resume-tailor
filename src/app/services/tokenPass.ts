@@ -43,6 +43,15 @@ export function isTokenPassLimitError(err: unknown): err is TokenPassLimitError 
   return err instanceof TokenPassLimitError;
 }
 
+/**
+ * Hard stops that must reach the user as a retry message instead of being
+ * swallowed by agent-node fallbacks (which would silently return the
+ * original resume as if it had been tailored).
+ */
+export function isTokenPassHardStop(err: unknown): boolean {
+  return err instanceof TokenPassLimitError || err instanceof TokenPassQuotaError;
+}
+
 // ---------------------------------------------------------------------------
 // Actor context (per-user/IP quota identity for the current request)
 // ---------------------------------------------------------------------------

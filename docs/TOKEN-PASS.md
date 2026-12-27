@@ -69,3 +69,23 @@ against the featured allowlist.
    existing providers resume immediately.
 
 Until step 2, the flag defaults off and nothing changes in production.
+
+## Human-expectation checklist
+
+- [x] Flag off: site behaves exactly as before (existing providers, pricing,
+      guest flow untouched).
+- [x] Flag on, allowance available: audit/score fast on DeepSeek, tailoring
+      on GLM 5.3; repeat identical runs return instantly from cache.
+- [x] 429 pacing / 403 monthly / per-user quota: user sees a plain
+      "at capacity, try again" message with retry offered — never a raw
+      provider error, never a silently unchanged resume presented as
+      tailored (agent nodes rethrow hard stops when nothing was tailored),
+      and guest preview quota is only consumed on a completed run.
+- [x] Partial success (some jobs tailored, then a limit): tailored work is
+      kept; retry reuses cached calls instead of re-spending allowance.
+- [x] No surprise spend: scoped key hard-stops; no pay-as-you-go fallback;
+      non-featured models refused; coding key never used for product.
+- [x] Privacy: usage logs carry counts/model/hashed actor only — no resume
+      content; cache stores response text in memory only, keyed by hash.
+- [ ] Live verification on production desktop + real phone after enabling
+      (needs Shayne's recreated key — see steps above).

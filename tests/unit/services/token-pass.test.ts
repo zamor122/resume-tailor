@@ -49,6 +49,7 @@ import {
 import {
   TokenPassLimitError,
   TokenPassQuotaError,
+  isTokenPassHardStop,
   consumeTokenPassQuota,
   tokenPassCacheKey,
   __resetTokenPassStateForTests,
@@ -288,6 +289,16 @@ describe('generateContentWithFallback — Token Pass path', () => {
       status: 'ok',
     });
     expect(parsed.estimatedCostUsd).toBeGreaterThan(0);
+  });
+});
+
+describe('hard-stop propagation (human flow)', () => {
+  it('recognizes limit + quota errors, not ordinary failures', () => {
+    expect(isTokenPassHardStop(new TokenPassLimitError(429))).toBe(true);
+    expect(isTokenPassHardStop(new TokenPassLimitError(403))).toBe(true);
+    expect(isTokenPassHardStop(new TokenPassQuotaError(60))).toBe(true);
+    expect(isTokenPassHardStop(new Error('gateway 500'))).toBe(false);
+    expect(isTokenPassHardStop(null)).toBe(false);
   });
 });
 
