@@ -1,0 +1,29 @@
+# ART-151 staging prep — mirrors the security headers next.config.ts sets
+# on Vercel, for static responses Pages serves without invoking a Function.
+# Dynamic HTML/API responses still get CSP etc. from src/middleware.ts;
+# keep the two in sync. At staging-build time this file must land at the
+# root of the Pages output directory.
+#
+# NOTE: X-Frame-Options DENY is intentionally NOT repeated here. Framing
+# is governed by the middleware CSP (frame-ancestors 'none' everywhere
+# except the /tools/embed/* surface). A blanket _headers DENY would veto
+# embeds in legacy browsers. Verify on staging before cutover.
+
+/*
+  X-DNS-Prefetch-Control: on
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Immutable, content-hashed build assets: cache forever at the edge.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Public well-known/agent files: short cache, always revalidate.
+/llms.txt
+  Cache-Control: public, max-age=3600
+/llms-full.txt
+  Cache-Control: public, max-age=3600
+/openapi.json
+  Cache-Control: public, max-age=3600

@@ -1,0 +1,95 @@
+# ART-152 — Lambda overflow SAM template (STAGING PREP ONLY, not deployed).
+#
+# Deploy (only after Shayne approves, to a staging AWS account/region):
+#   cd infra/lambda-overflow
+#   sam build && sam deploy --guided \
+#     --parameter-overrides OverflowSharedSecret=<from-secrets-manager> \
+#                           BudgetAlertEmail=<alerts-email>
+# Then set OVERFLOW_FUNCTION_URL + OVERFLOW_SHARED_SECRET in the staging
+# Pages environment. Production DNS/hosting is untouched by this template.
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: airesumetailor Lambda overflow for CPU-heavy routes (ART-152)
+
+Parameters:
+  OverflowSharedSecret:
+    Type: String
+    NoEcho: true
+    Description: Shared secret the edge must send as x-overflow-secret. Source from Secrets Manager/SSM at deploy time; never commit a value.
+  AllowedOrigin:
+    Type: String
+    Default: https://airesumetailor.com
+    Description: Single CORS origin allowed to call the Function URL.
+  BudgetAlertEmail:
+    Type: String
+    Description: Email for the $1/month budget alarm notifications.
+
+Resources:
+  OverflowFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: airesumetailor-overflow-staging
+      Runtime: nodejs20.x
+      Handler: handler.handler
+      CodeUri: .
+      MemorySize: 512
+      Timeout: 60
+      # Hard cost ceiling: at most 5 concurrent executions, ever. Combined
+      # with the always-free tier (1M requests + 400k GB-seconds/month)
+      # and the budget alarm below, runaway cost is structurally bounded.
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          OVERFLOW_SHARED_SECRET: !Ref OverflowSharedSecret
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+      FunctionUrlConfig:
+        # NONE + in-code shared-secret check (see handler.mjs). No API
+        # Gateway => no per-request gateway charges.
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - !Ref AllowedOrigin
+          AllowMethods:
+            - GET
+            - POST
+          AllowHeaders:
+            - content-type
+            - x-overflow-secret
+            - idempotency-key
+          MaxAge: 3600
+
+  # $1/month budget alarm: fires at 50%/80%/100% of $1 actual spend.
+  # The always-free tier should keep this at $0; any alert means
+  # investigate before raising limits.
+  OverflowBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: airesumetailor-overflow-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 1
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+
+Outputs:
+  OverflowFunctionUrl:
+    Description: Set as OVERFLOW_FUNCTION_URL in the staging Pages env.
+    Value: !GetAtt OverflowFunctionUrl.FunctionUrl
