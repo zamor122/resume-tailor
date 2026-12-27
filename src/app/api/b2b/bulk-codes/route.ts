@@ -185,8 +185,8 @@ export async function POST(req: NextRequest) {
       currency: "usd",
       payment_method: "bulk_code",
       stripe_session_id: `bulk_${codeRow.id}_${randomBytes(4).toString("hex")}`,
-      includes_cover_letter: false,
-      includes_linkedin_review: false,
+      includes_cover_letter: true,
+      includes_linkedin_review: true,
       includes_interview_pack: true,
     });
 

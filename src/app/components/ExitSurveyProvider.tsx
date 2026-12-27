@@ -3,8 +3,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { analytics } from "@/app/services/analytics";
+import { ModalShell } from "./LazyShells";
 
-const ExitSurveyModal = dynamic(() => import("./ExitSurveyModal"), { ssr: false });
+const ExitSurveyModal = dynamic(() => import("./ExitSurveyModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading survey" />,
+});
 
 const STORAGE_CONVERTED = "airesumetailor_converted";
 const STORAGE_ENGAGED = "airesumetailor_engaged";

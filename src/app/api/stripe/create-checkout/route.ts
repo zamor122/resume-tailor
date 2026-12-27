@@ -2,13 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import {
   ALL_VALID_CHECKOUT_TIERS,
-  COVER_LETTER_BUMP,
   getTierConfig,
 } from "@/app/config/pricing";
-import {
-  getCoverLetterPriceId,
-  getStripePriceIdForTier,
-} from "@/app/config/pricingServer";
+import { getStripePriceIdForTier } from "@/app/config/pricingServer";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { getURL } from "@/app/utils/siteUrl";
@@ -35,7 +31,8 @@ export async function POST(req: NextRequest) {
     const utm = body.utm as Record<string, unknown> | undefined;
     const allowExtend = Boolean(body.allowExtend);
     const guestCheckout = Boolean(body.guestCheckout);
-    const includeCoverLetterBump = Boolean(body.includeCoverLetterBump);
+    // Legacy clients may still send the old cover-letter checkout flag; it is
+    // ignored — cover letter + LinkedIn Review are included, never charged.
     const rawAffiliateRef =
       (typeof body.affiliateRef === "string" ? body.affiliateRef : undefined) ||
       req.cookies?.get?.("art_ref")?.value;
@@ -121,10 +118,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const coverLetterPriceId =
-      (typeof getCoverLetterPriceId === "function" ? getCoverLetterPriceId() : "") ||
-      (COVER_LETTER_BUMP as { priceId?: string })?.priceId ||
-      "";
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       resolvedPriceId && resolvedPriceId.startsWith("price_")
         ? {
@@ -143,27 +136,6 @@ export async function POST(req: NextRequest) {
             quantity: 1,
           },
     ];
-    if (includeCoverLetterBump && tier !== "BUNDLE") {
-      lineItems.push(
-        coverLetterPriceId && coverLetterPriceId.startsWith("price_")
-          ? {
-              price: coverLetterPriceId,
-              quantity: 1,
-            }
-          : {
-              price_data: {
-                currency: "usd",
-                unit_amount: Math.round(COVER_LETTER_BUMP.price * 100),
-                product_data: {
-                  name: COVER_LETTER_BUMP.label,
-                  description: COVER_LETTER_BUMP.description,
-                },
-              },
-              quantity: 1,
-            }
-      );
-    }
-
     // Block affiliate self-referrals (ART-073)
     const cleanEmail = email?.trim().toLowerCase();
     const validAffiliateRef =
@@ -186,10 +158,10 @@ export async function POST(req: NextRequest) {
       line_items: lineItems,
       metadata: {
         tier,
+        durationDays: String(tierConfig.durationDays),
         resumeId: resumeId || "",
         userId: resolvedUserId || "",
         ...(isGuestEmailCheckout && cleanEmail ? { guestCheckout: "true", guestEmail: cleanEmail } : {}),
-        ...(includeCoverLetterBump ? { includeCoverLetter: "true" } : {}),
         ...(validAffiliateRef ? { affiliateRef: validAffiliateRef } : {}),
         ...(typeof utmObj?.source === "string" && utmObj.source
           ? { utm_source: utmObj.source.slice(0, 100) }

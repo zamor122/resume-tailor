@@ -54,7 +54,7 @@ export default function CoverLetterPage() {
               ZERO-FABRICATION COVER LETTER
             </span>
             <span className="text-xs font-mono text-gray-600">
-              Included in Career Bundle or +$7 Pass Add-on
+              Included with every All-Access Pass
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-mono font-extrabold text-[#1C2028]">
@@ -152,7 +152,7 @@ export default function CoverLetterPage() {
             {!result.isUnlocked && (
               <div className="p-4 rounded-lg bg-[#FFF7ED] border-2 border-[#B8320A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs font-sans text-[#1C2028]">
-                  <strong>Opening preview shown ({result.lockedParagraphCount ?? 3} closing paragraphs locked).</strong> Unlock full letter export with any All-Access Pass (+$7 add-on or Career Bundle).
+                  <strong>Opening preview shown ({result.lockedParagraphCount ?? 3} closing paragraphs locked).</strong> Unlock the full letter with any All-Access Pass — cover letter is included with every pass, no add-on needed.
                 </p>
                 <div className="flex gap-2 shrink-0">
                   <button
@@ -195,7 +195,7 @@ export default function CoverLetterPage() {
             An effective cover letter complements your chronological resume rather than acting as a copy-pasted bullet dump. We highlight the top two to three requirements from the job description that match verified wins from your recent roles, preserve exact dates, certifications, and software proficiencies without guessing unconfirmed metrics, and format plain readable text ready to paste directly into Greenhouse, Lever, or Workday application forms.
           </p>
           <p>
-            Add one-time Cover Letter generation as a $7 add-on during any pass checkout, or get full unlimited generation bundled automatically inside the $79 Career Bundle (plus all 90-day resume tailoring, Futureproof AI, LinkedIn review, and PDF/DOCX downloads).
+            Full cover letter generation is included with every All-Access Pass — from the $9 7-day Sprint to the $79 Career Bundle — alongside unlimited resume tailoring, Futureproof AI, LinkedIn Review, and PDF/DOCX downloads for your chosen period. No add-on, no upsell at checkout.
           </p>
           <h3 className="text-base font-mono font-bold text-[#1C2028]">
             Frequently Asked Questions About Grounded Cover Letters

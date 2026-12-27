@@ -7,17 +7,17 @@
 - **AI Resume Tailor Console** (https://airesumetailor.com): Paste a resume and job description (English or Spanish) to see deterministic Previous Match Score -> Live Post-Changes Score, "Only Add If True" optional keywords, structured redacted previews (`segments`) on free tiers, and clean PDF / Word (`.docx`) / Markdown exports.
 - **Sample Tailored Output** (https://airesumetailor.com/sample-result): Public anonymized before-and-after example showing real ATS gain with zero fabrication.
 - **Futureproof — AI Experience Builder** (https://futureproof.airesumetailor.com): Requires explicit per-tool attestation (`used` vs `want_to_learn`), preserves real tools candidates already use, enforces post-2023 role timeline gating, and provides plain-English interview talking points.
-- **Honest Cover Letter Builder** (https://airesumetailor.com/cover-letter): Zero-fabrication 3-paragraph cover letter grounded strictly in resume facts.
-- **LinkedIn Profile Audit** (https://airesumetailor.com/linkedin): Paste-in Headline/About/Experience audit (never scrapes private LinkedIn URLs).
+- **Honest Cover Letter Builder** (https://airesumetailor.com/cover-letter): Zero-fabrication 3-paragraph cover letter grounded strictly in resume facts. Included with every All-Access Pass.
+- **LinkedIn Profile Audit** (https://airesumetailor.com/linkedin): Paste-in Headline/About/Experience audit (never scrapes private LinkedIn URLs). Included with every All-Access Pass.
 
 ## Pricing (All-Access Passes · Zero Subscriptions · 7-Day Money-Back Guarantee)
 - **Starter Free Audits:** 2 free ATS audits + 2-3 sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required). Unclaimed guest previews auto-delete after 24 hours.
-- **48-Hour Sprint Pass (2D):** $9.00 one-time payment
+- **7-Day Sprint Pass (2D):** $9.00 one-time payment (7 days; everything included — Tailor + Futureproof + cover letter + LinkedIn Review + exports)
 - **2-Week Active Search (14D):** $19.00 one-time payment
-- **1-Month Intensive (30D):** $29.00 one-time payment (Most Popular)
+- **1-Month Intensive (30D):** $29.00 one-time payment
 - **Quarter Long Search (90D):** $49.00 one-time payment
-- **Career Bundle (BUNDLE):** $79.00 one-time payment (includes Cover Letter Builder + LinkedIn Review + Interview Pack)
-- Optional **+$7 Cover Letter Add-On** available on any pass.
+- **Career Bundle (BUNDLE):** $79.00 one-time payment (90 days of everything included + Post-Pass Interview Pack)
+- **Everything-included pricing:** cover letter + LinkedIn Review are included with every pass — no add-ons, no checkout upsells. Passes differ by duration; the Career Bundle adds the Post-Pass Interview Pack.
 - **Coaches & Universities Bulk Packs** (https://airesumetailor.com/coaches): 10, 25, or 100 single-use 30-Day Pass codes at 40%–60% off.
 - **Affiliate Partner Program** (https://airesumetailor.com/affiliates): 50% one-time commission with 90-day attribution cookie and 7-day refund hold.
 
