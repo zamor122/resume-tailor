@@ -555,14 +555,39 @@ export default function ResumeDetailPage() {
               />
             )}
             {viewMode === "diff" && (
-              <ResumeDiffView
-                originalText={data.originalResume}
-                tailoredText={displayResume}
-                className="min-h-[320px]"
-                addedLabel="Added in your tailored resume"
-                removedLabel="Removed from your original"
-                layout="side-by-side"
-              />
+              <>
+                <ResumeDiffView
+                  originalText={data.originalResume}
+                  tailoredText={displayResume}
+                  className="min-h-[320px]"
+                  addedLabel="Added in your tailored resume"
+                  removedLabel="Removed from your original"
+                  layout="side-by-side"
+                />
+                {/* Mobile: the stats column (with the unlock card) sits behind
+                    the Match & Keywords tab, so a locked Diff view otherwise
+                    shows blurred changes with no visible way to unlock. */}
+                {!data.isUnlocked && (
+                  <div
+                    data-testid="diff-unlock-card"
+                    className="md:hidden mt-4 neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-5 rounded-xl space-y-3"
+                  >
+                    <h3 className="text-base font-mono font-bold text-[#1C2028]">
+                      🔒 Unlock Your Full Resume
+                    </h3>
+                    <p className="text-xs font-mono text-gray-700 leading-relaxed">
+                      See every tailored change unblurred, copy it, and export to PDF/Word with any pass — starting at $9 for 7 days, no auto-renewal.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowTierModal(true)}
+                      className="neo-btn w-full min-h-[44px] py-2.5 px-4 rounded-lg font-mono font-bold text-xs uppercase text-white bg-[#FF5722] hover:bg-[#E64A19] border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] active:translate-x-[1px] active:translate-y-[1px] transition-all"
+                    >
+                      Choose Access Plan
+                    </button>
+                  </div>
+                )}
+              </>
             )}
             {viewMode === "compare" && (
               <>

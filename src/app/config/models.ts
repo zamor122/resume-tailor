@@ -341,6 +341,47 @@ export const MODEL_CONFIGS: Record<string, ModelConfig> = {
     baseUrl: 'https://api.cline.bot/api/v1',
     description: 'Flagship open-weight reasoning and vision via ClinePass',
   },
+
+  // Vercel AI Gateway / Token Pass featured models (ART-148/149).
+  // Served ONLY when TOKEN_PASS_ENABLED=1 and the scoped production key is
+  // set; the scoped key hard-stops (429/403) instead of pay-as-you-go.
+  // Routing: audit/score → DeepSeek V4.1 Flash, tailor → GLM 5.3.
+  'gateway:deepseek/deepseek-v4.1-flash': {
+    provider: 'gateway',
+    modelId: 'deepseek/deepseek-v4.1-flash',
+    name: 'DeepSeek V4.1 Flash (Token Pass)',
+    requiresApiKey: true,
+    apiKeyEnvVar: 'AI_GATEWAY_API_KEY',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    description: 'Cheap featured model for audit/scoring',
+  },
+  'gateway:zai/glm-5.3': {
+    provider: 'gateway',
+    modelId: 'zai/glm-5.3',
+    name: 'GLM 5.3 (Token Pass)',
+    requiresApiKey: true,
+    apiKeyEnvVar: 'AI_GATEWAY_API_KEY',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    description: 'Stronger featured model for paid tailoring',
+  },
+  'gateway:zai/glm-5.3-flash': {
+    provider: 'gateway',
+    modelId: 'zai/glm-5.3-flash',
+    name: 'GLM 5.3 Flash (Token Pass)',
+    requiresApiKey: true,
+    apiKeyEnvVar: 'AI_GATEWAY_API_KEY',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    description: 'Cheap featured fast lane',
+  },
+  'gateway:moonshotai/kimi-k3': {
+    provider: 'gateway',
+    modelId: 'moonshotai/kimi-k3',
+    name: 'Kimi K3 (Token Pass)',
+    requiresApiKey: true,
+    apiKeyEnvVar: 'AI_GATEWAY_API_KEY',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    description: 'Featured model, eval candidate',
+  },
 };
 
 /**

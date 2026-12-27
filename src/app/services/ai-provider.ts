@@ -13,6 +13,22 @@ import { MistralProvider } from './providers/mistral';
 import { HuggingFaceProvider } from './providers/huggingface';
 import { OpenRouterProvider } from './providers/openrouter';
 import { ClineProvider } from './providers/cline';
+import { AiGatewayProvider } from './providers/ai-gateway';
+import {
+  isFeaturedGatewayModel,
+  isTokenPassEnabled,
+  resolveTokenPassModelKey,
+} from '@/app/config/tokenPass';
+import {
+  consumeTokenPassQuota,
+  currentTokenPassActor,
+  getTokenPassCached,
+  isTokenPassLimitError,
+  logTokenPassUsage,
+  setTokenPassCached,
+  tokenPassCacheKey,
+  TokenPassQuotaError,
+} from './tokenPass';
 import { stripModelThinking } from '@/app/utils/stripModelThinking';
 import { recordLangfuseGeneration, currentLangfuseTrace } from './observability/langfuse';
 
@@ -63,6 +79,8 @@ export function createProvider(
       return new OpenRouterProvider(modelId, apiKey);
     case 'cline':
       return new ClineProvider(modelId, apiKey);
+    case 'gateway':
+      return new AiGatewayProvider(modelId, apiKey);
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
@@ -84,6 +102,109 @@ export async function getModelProvider(
   return createProvider(provider, modelId, apiKey as string | undefined);
 }
 
+/**
+ * Token Pass path (ART-148/149). Single gateway attempt on a featured model:
+ * cache → quota → call → usage log. A 429/403 hard stop (or any gateway
+ * failure) propagates to the caller — there is NO fallback to legacy or
+ * pay-as-you-go providers while the flag is on. Existing providers are the
+ * fallback only when the flag is off (the legacy chain below).
+ */
+async function generateViaTokenPass(
+  prompt: string | string[],
+  modelKey: string | undefined,
+  options?: ModelOptions
+): Promise<GenerateContentResult> {
+  const task = options?.task || 'general';
+  const routedKey =
+    modelKey?.startsWith('gateway:') &&
+    isFeaturedGatewayModel(modelKey.slice('gateway:'.length))
+      ? modelKey
+      : resolveTokenPassModelKey(task);
+  const modelId = routedKey.slice('gateway:'.length);
+  const actor = options?.quotaActor || currentTokenPassActor();
+  const startedAt = Date.now();
+
+  const cacheKey = tokenPassCacheKey({ modelKey: routedKey, prompt, options });
+  const cached = getTokenPassCached(cacheKey);
+  if (cached) {
+    logTokenPassUsage({
+      modelId,
+      task,
+      actor,
+      result: cached,
+      cached: true,
+      latencyMs: Date.now() - startedAt,
+      status: 'cache_hit',
+    });
+    return cached;
+  }
+
+  try {
+    consumeTokenPassQuota(actor);
+  } catch (err) {
+    if (err instanceof TokenPassQuotaError) {
+      logTokenPassUsage({
+        modelId,
+        task,
+        actor,
+        cached: false,
+        latencyMs: Date.now() - startedAt,
+        status: 'quota',
+      });
+    }
+    throw err;
+  }
+
+  const provider = new AiGatewayProvider(modelId);
+  try {
+    // Same per-model ceiling as the cline penny path: gateway featured
+    // models can reason for a while on tailoring prompts.
+    let timer: NodeJS.Timeout | null = null;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`Model ${routedKey} timed out after 45000ms`)),
+        45_000
+      );
+    });
+    const resultPromise = provider.generateContent(prompt, options).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+    const result = await Promise.race([resultPromise, timeoutPromise]);
+    const finalResult: GenerateContentResult = {
+      ...result,
+      text: stripModelThinking(result.text),
+      model: routedKey,
+      cached: false,
+    };
+    setTokenPassCached(cacheKey, finalResult);
+    logTokenPassUsage({
+      modelId,
+      task,
+      actor,
+      result: finalResult,
+      cached: false,
+      latencyMs: Date.now() - startedAt,
+      status: 'ok',
+    });
+    return finalResult;
+  } catch (err) {
+    logTokenPassUsage({
+      modelId,
+      task,
+      actor,
+      cached: false,
+      latencyMs: Date.now() - startedAt,
+      status: isTokenPassLimitError(err)
+        ? err.status === 429
+          ? 'limit_429'
+          : 'limit_403'
+        : 'error',
+    });
+    // Hard stop or gateway failure: surface it. Never pay-as-you-go.
+    throw err;
+  }
+}
+
 export async function generateContentWithFallback(
   prompt: string | string[],
   modelKey?: string,
@@ -91,6 +212,13 @@ export async function generateContentWithFallback(
   sessionApiKeys?: Record<string, string>,
   fallbackModels?: string[]
 ): Promise<GenerateContentResult> {
+  // Token Pass enabled → gateway-only for operator-funded inference. A caller
+  // supplying its own API keys (BYO) keeps the legacy path on its own dime.
+  const hasByoKeys =
+    sessionApiKeys && Object.keys(sessionApiKeys).length > 0;
+  if (isTokenPassEnabled() && !hasByoKeys) {
+    return generateViaTokenPass(prompt, modelKey, options);
+  }
   const clineBackups =
     modelKey?.startsWith('cline:') && process.env.CLINE_API_KEY
       ? [
