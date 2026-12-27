@@ -17,6 +17,7 @@ export async function DELETE() {
   return methodNotAllowed(["POST"]);
 }
 import { supabaseAdmin } from "@/app/lib/supabase/server";
+import { affiliatePayoutsActive, AFFILIATE_PAYOUTS_INACTIVE_MESSAGE } from "@/app/config/affiliate";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -83,12 +84,16 @@ export async function POST(req: NextRequest) {
   try {
     // Store audit/application record (best-effort in Supabase analytics/audit if table exists)
     await supabaseAdmin.from("affiliate_attributions").select("id", { count: "exact", head: true });
+    const payoutsActive = affiliatePayoutsActive();
     return NextResponse.json({
       ok: true,
       code: cleanCode,
       channelUrl: normalizedUrl,
+      payoutsActive,
       referralLink: `https://airesumetailor.com/?ref=${encodeURIComponent(cleanCode)}`,
-      message: `Application received for ${email.toLowerCase()}. Share ?ref=${cleanCode} once approved — minimum payout $25 monthly after 7-day refund hold.`,
+      message: payoutsActive
+        ? `Application received for ${email.toLowerCase()}. Share ?ref=${cleanCode} once approved — minimum payout $25 monthly after 7-day refund hold.`
+        : `Application received for ${email.toLowerCase()}. ${AFFILIATE_PAYOUTS_INACTIVE_MESSAGE}`,
     });
   } catch {
     return apiErrorResponse({

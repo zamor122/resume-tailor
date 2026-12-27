@@ -212,12 +212,22 @@ export async function POST(req: NextRequest) {
       ...(email && { customer_email: email }),
     });
 
+    if (!session.url) {
+      console.error("Stripe returned a checkout session without a URL:", session.id);
+      return NextResponse.json(
+        { error: "Checkout could not be started. Please try again — you have not been charged.", code: "CHECKOUT_NO_URL", retryable: true },
+        { status: 502 }
+      );
+    }
     return NextResponse.json({ url: session.url, sessionId: session.id });
   } catch (error) {
+    // Never leak Stripe/internal detail to the buyer; log server-side only.
     console.error("Error creating checkout session:", error);
+    const type = (error as { type?: string })?.type;
+    const retryable = type !== "StripeInvalidRequestError";
     return NextResponse.json(
-      { error: "Failed to create checkout session" },
-      { status: 500 }
+      { error: "Checkout could not be started. Please try again — you have not been charged.", code: "CHECKOUT_FAILED", retryable },
+      { status: 502 }
     );
   }
 }

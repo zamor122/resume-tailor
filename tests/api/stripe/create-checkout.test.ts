@@ -233,7 +233,7 @@ describe('POST /api/stripe/create-checkout', () => {
     );
   });
 
-  it('should return 500 when Stripe API fails', async () => {
+  it('should return a structured retryable 502 without leaking Stripe detail when Stripe API fails', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockCreateSession.mockRejectedValueOnce(new Error('Stripe network timeout'));
 
@@ -243,9 +243,12 @@ describe('POST /api/stripe/create-checkout', () => {
     });
 
     const res = await POST(req);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(502);
     const data = await res.json();
-    expect(data.error).toBe('Failed to create checkout session');
+    expect(data.code).toBe('CHECKOUT_FAILED');
+    expect(data.retryable).toBe(true);
+    expect(data.error).toContain('not been charged');
+    expect(data.error).not.toContain('Stripe network timeout');
     consoleSpy.mockRestore();
   });
 
