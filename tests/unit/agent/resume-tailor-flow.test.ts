@@ -110,9 +110,9 @@ Must have experience in:
         education: [],
         sections: ["Summary", "Experience", "Skills"],
       },
-      tailoredSummary: "Senior Full Stack Engineer with expertise in AWS Cloud Infrastructure and Microservices.",
+      tailoredSummary: "Senior Full Stack Engineer with expertise in React, Node.js, and PostgreSQL web applications.",
       tailoredBulletsByJob: [
-        "- Built React apps leveraging AWS Cloud services\n- Architected scalable Microservices in Node.js",
+        "- Built React frontend applications with Redux\n- Designed RESTful backend services using Node.js and PostgreSQL",
       ],
       baselineScore: 65,
       logs: [],
@@ -121,7 +121,9 @@ Must have experience in:
 
     const scored = await reassembleAndScoreNode(tailoredState);
     expect(scored.finalResumeText).toBeDefined();
-    expect(scored.finalResumeText).toContain("AWS Cloud Infrastructure");
+    expect(scored.finalResumeText).toContain("expertise in React, Node.js, and PostgreSQL");
+    // JD-only keywords the candidate never claimed must not be shipped (ART-006)
+    expect(scored.finalResumeText).not.toContain("AWS Cloud Infrastructure");
     expect(scored.afterScore).toBeGreaterThanOrEqual(scored.beforeScore ?? 0);
     expect(scored.improvementMetrics?.scoreImprovement).toBeGreaterThanOrEqual(0);
   });

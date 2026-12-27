@@ -248,7 +248,7 @@ export async function surgicalTailorNode(
           }),
           // Heavy-generation node -> penny engine when keyed, free chain otherwise.
           resolveStepModel("tailor", state.modelKey),
-          { maxTokens: 2000, temperature: 0.2 },
+          { maxTokens: 2000, temperature: 0, seed: 42 + jobIndex },
           state.sessionApiKeys
         );
         const cleanText = stripModelThinking(res.text).trim();
@@ -500,7 +500,7 @@ export async function surgicalTailorNode(
           userSuppliedFacts: state.userSuppliedFacts,
         }),
         resolveStepModel("tailor", state.modelKey),
-        { maxTokens: 800, temperature: 0.2 },
+        { maxTokens: 800, temperature: 0, seed: 42 },
         state.sessionApiKeys
       );
 
@@ -604,7 +604,7 @@ export async function surgicalTailorNode(
             userSuppliedFacts: state.userSuppliedFacts,
           }),
           resolveStepModel("tailor", state.modelKey),
-          { maxTokens: 1200, temperature: 0.2 },
+          { maxTokens: 1200, temperature: 0, seed: 42 },
           state.sessionApiKeys
         );
         const cleanRescueText = stripModelThinking(rescueRes.text).trim();

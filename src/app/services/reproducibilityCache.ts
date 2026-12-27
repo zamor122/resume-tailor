@@ -20,6 +20,16 @@ export interface CachedTailorPayload {
 
 const memoryResultCache = new Map<string, CachedTailorPayload>();
 
+/** JSON.stringify with recursively sorted object keys (array order preserved). */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
+}
+
 function normalizeForHash(s: string): string {
   return (s || "").replace(/\r\n/g, "\n").trim().replace(/\s+/g, " ");
 }
@@ -36,13 +46,22 @@ export function computeTailorInputHash(params: {
   modelVersion?: string;
   rubricVersion?: string;
 }): string {
-  const canonicalPayload = JSON.stringify({
+  // Canonical form: calibration order and preference key order are presentation
+  // details, not different inputs — they must not bust the cache and re-roll
+  // generation for an identical request (ART-007).
+  const calibration = Array.from(
+    new Map(
+      (params.calibrationAnswers || []).map((c) => {
+        const entry = { q: normalizeForHash(c.question), a: normalizeForHash(c.answer) };
+        return [JSON.stringify(entry), entry] as const;
+      })
+    ).values()
+  ).sort((x, y) => (x.q + "\n" + x.a).localeCompare(y.q + "\n" + y.a));
+
+  const canonicalPayload = stableStringify({
     resume: normalizeForHash(params.resumeText),
     jd: normalizeForHash(params.jobDescription),
-    calibration: (params.calibrationAnswers || []).map((c) => ({
-      q: normalizeForHash(c.question),
-      a: normalizeForHash(c.answer),
-    })),
+    calibration,
     preferences: params.preferences || {},
     lang: params.outputLanguage || "en",
     modelVersion: params.modelVersion || MODEL_VERSION,
