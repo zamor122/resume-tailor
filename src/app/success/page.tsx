@@ -7,6 +7,7 @@ import { getTierConfig } from "@/app/config/pricing";
 import { getAccessInfo } from "@/app/utils/accessManager";
 import { useGamification } from "@/app/contexts/GamificationContext";
 import TailorBot from "@/app/components/neo/TailorBot";
+import { FUNNEL_EVENTS, trackFunnel } from "@/app/services/funnelAnalytics";
 
 function SuccessPageInner() {
   const searchParams = useSearchParams();
@@ -50,6 +51,7 @@ function SuccessPageInner() {
         }
 
         if (data.paid) {
+          trackFunnel(FUNNEL_EVENTS.PAID, { step: "paid", source: "success_page", tier: String(data.metadata?.tier ?? "unknown") });
           setPaid(true);
           playSfx("success");
 
