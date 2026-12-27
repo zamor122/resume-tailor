@@ -143,6 +143,8 @@ export default function AuthModal({
         const { error } = await signIn(email, password, captchaToken || undefined);
         if (error) {
           setError(error.message);
+          setCaptchaToken("");
+          setCaptchaReset((n) => n + 1);
           playSfx("alert");
         } else {
           playSfx("success");
