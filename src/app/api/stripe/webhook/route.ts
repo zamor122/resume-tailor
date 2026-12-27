@@ -201,8 +201,10 @@ async function handleCheckoutCompleted(
     );
   }
 
-  const includesExtras = tier === "BUNDLE" || metadata.includeCoverLetter === "true";
-
+  // Everything-included pricing: cover letter + LinkedIn Review come with any
+  // pass. Legacy sessions created before the old checkout extra was dropped
+  // may carry its metadata flag (and a higher amount_total); that
+  // is tolerated and simply grants the same now-universal entitlements.
   try {
     const grantPayload: Record<string, unknown> = {
       user_id: userId,
@@ -212,12 +214,10 @@ async function handleCheckoutCompleted(
       tier_purchased: tier,
       is_active: true,
     };
+    grantPayload.includes_cover_letter = true;
+    grantPayload.includes_linkedin_review = true;
     if (tier === "BUNDLE") {
-      grantPayload.includes_cover_letter = true;
-      grantPayload.includes_linkedin_review = true;
       grantPayload.includes_interview_pack = true;
-    } else if (includesExtras) {
-      grantPayload.includes_cover_letter = true;
     }
     const { error: grantError } = await supabaseAdmin.from("access_grants").insert(grantPayload);
 

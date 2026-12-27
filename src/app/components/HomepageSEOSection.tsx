@@ -22,8 +22,8 @@ export default function HomepageSEOSection() {
       q: "Is AI Resume Tailor free to try?",
       a:
         FREE_RESUME_LIMIT > 0
-          ? `Yes — start with no credit card for a free preview, then create a free account to get your first ${FREE_RESUME_LIMIT} tailored resumes free. One-time All-Access Passes starting at $9 for 7 days unlock unlimited Resume Tailor, Futureproof AI, and Word DOCX/PDF exports (cover letter +$7 add-on or included in the $79 Career Bundle).`
-          : `Yes — run up to ${FREE_AUDIT_LIMIT} free ATS audits with missing keyword breakdowns and 2–3 sample bullet rewrites unlocked immediately. One-time All-Access Passes start at $9 for 7 days, unlock unlimited tailoring, DOCX/PDF downloads, and Futureproof AI (cover letter +$7 or in the $79 Bundle), and never auto-renew.`,
+          ? `Yes — start with no credit card for a free preview, then create a free account to get your first ${FREE_RESUME_LIMIT} tailored resumes free. One-time All-Access Passes starting at $9 for 7 days unlock everything: unlimited Resume Tailor, Futureproof AI, honest cover letter, LinkedIn Review, and Word DOCX/PDF exports — all included with any pass, no add-ons.`
+          : `Yes — run up to ${FREE_AUDIT_LIMIT} free ATS audits with missing keyword breakdowns and 2–3 sample bullet rewrites unlocked immediately. One-time All-Access Passes start at $9 for 7 days, unlock everything — unlimited tailoring, DOCX/PDF downloads, Futureproof AI, honest cover letter, and LinkedIn Review included — and never auto-renew.`,
     },
     {
       q: "Does my resume stay private and can I delete my data?",
@@ -136,7 +136,7 @@ export default function HomepageSEOSection() {
               Built for January Hiring Volume — No Subscriptions, Pay Once When Applying
             </h3>
             <p>
-              Hiring surges across enterprise portals every January and February, yet job seekers shouldn&apos;t get trapped paying $29 to $50 every month long after accepting an offer. Start with {FREE_AUDIT_LIMIT} free ATS audits—inspecting missing keywords, deterministic match score breakdown, and 2–3 unlocked sample bullet rewrites—then unlock unlimited exports, Word <code>.docx</code> conversion, and Futureproof AI with a one-time pass starting at $9 for 7 days ($49 full 90-day hiring season pass; grounded cover letter +$7 or in the $79 Bundle). Coaches and university career centers can also issue transferable 12-month bulk codes on{" "}
+              Hiring surges across enterprise portals every January and February, yet job seekers shouldn&apos;t get trapped paying $29 to $50 every month long after accepting an offer. Start with {FREE_AUDIT_LIMIT} free ATS audits—inspecting missing keywords, deterministic match score breakdown, and 2–3 unlocked sample bullet rewrites—then unlock everything — unlimited exports, Word <code>.docx</code> conversion, Futureproof AI, grounded cover letter, and LinkedIn Review included — with a one-time pass starting at $9 for 7 days ($49 full 90-day hiring season pass; $79 Career Bundle adds the Post-Pass Interview Pack). Coaches and university career centers can also issue transferable 12-month bulk codes on{" "}
               <Link href="/coaches" className="font-bold underline text-[var(--design-ink)]">
                 our bulk coach hub
               </Link>

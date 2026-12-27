@@ -40,7 +40,3 @@ export function getStripePriceIdForTier(tier: AccessTierCode | string): string {
   if (!entry) return "";
   return IS_TEST_MODE ? entry.test : entry.live;
 }
-
-export function getCoverLetterPriceId(): string {
-  return process.env.STRIPE_PRICE_ID_COVER_LETTER || "";
-}

@@ -30,13 +30,6 @@ vi.mock('@/app/utils/accessManagerServer', () => ({
 vi.mock('@/app/config/pricing', () => ({
   getTierConfig: (...args: unknown[]) => mockGetTierConfig(...args),
   ALL_VALID_CHECKOUT_TIERS: new Set(['2D', '14D', '30D', '90D', 'BUNDLE']),
-  COVER_LETTER_BUMP: {
-    tier: 'COVER_LETTER',
-    price: 7.0,
-    priceId: '',
-    label: 'AI Cover Letter Add-On (+$7)',
-    description: 'Honest cover letter add-on',
-  },
 }));
 
 vi.mock('@/app/config/pricingServer', () => ({
@@ -46,7 +39,6 @@ vi.mock('@/app/config/pricingServer', () => ({
     if (tier === '30D') return 'price_30d_test';
     return '';
   },
-  getCoverLetterPriceId: () => '',
 }));
 
 vi.mock('@/app/utils/siteUrl', () => ({
@@ -279,7 +271,7 @@ describe('POST /api/stripe/create-checkout', () => {
     );
   });
 
-  it('uses Stripe price_data fallback for expanded tiers (90D) and +$7 cover letter bump when env Price IDs are unset', async () => {
+  it('uses Stripe price_data fallback for expanded tiers (90D) with a single line item; legacy cover-letter flag is ignored, never charged', async () => {
     mockGetTierConfig.mockReturnValueOnce({
       tier: '90D',
       priceId: '',
@@ -301,19 +293,18 @@ describe('POST /api/stripe/create-checkout', () => {
 
     const res = await POST(req);
     expect(res.status).toBe(200);
-    expect(mockCreateSession).toHaveBeenLastCalledWith(
+    const payload = mockCreateSession.mock.calls.at(-1)[0];
+    // Exactly one line item: the pass itself. No cover-letter line item,
+    // even though the legacy includeCoverLetterBump flag was sent.
+    expect(payload.line_items).toHaveLength(1);
+    expect(payload.line_items[0]).toEqual(
       expect.objectContaining({
-        line_items: [
-          expect.objectContaining({
-            price_data: expect.objectContaining({ unit_amount: 4900, currency: 'usd' }),
-            quantity: 1,
-          }),
-          expect.objectContaining({
-            price_data: expect.objectContaining({ unit_amount: 700, currency: 'usd' }),
-            quantity: 1,
-          }),
-        ],
+        price_data: expect.objectContaining({ unit_amount: 4900, currency: 'usd' }),
+        quantity: 1,
       })
     );
+    expect(JSON.stringify(payload.line_items)).not.toMatch(/cover letter add-on|700/i);
+    expect(payload.metadata).not.toHaveProperty('includeCoverLetter');
+    expect(payload.metadata).toMatchObject({ tier: '90D', durationDays: '90' });
   });
 });

@@ -222,7 +222,7 @@ function SuccessPageInner() {
           All-Access Pass Activated
         </h1>
         <p className="mt-2 text-xs font-mono text-gray-600 leading-relaxed">
-          Your payment was processed successfully. Unlimited Resume Tailor, Futureproof AI Experience Builder, interview scripts, and PDF/DOCX exports are now unlocked for your full access period. (Cover letter is a +$7 add-on unless you bought the Career Bundle, which also includes LinkedIn Review.)
+          Your payment was processed successfully. Everything is now unlocked for your full access period: unlimited Resume Tailor, Futureproof AI Experience Builder, interview scripts, honest cover letter, LinkedIn Review, and PDF/DOCX exports — all included with your pass.
         </p>
 
         {/* Real-time Access Status */}
