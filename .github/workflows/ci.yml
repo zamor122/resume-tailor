@@ -53,3 +53,55 @@ jobs:
       - name: Verify CSP hashes were generated
         run: |
           node -e "const h=require('./src/generated/csp-hashes.json'); const n=Object.keys(h).length; console.log(n+' CSP hash routes'); if(n===0){console.error('csp-hashes.json is empty');process.exit(1)}"
+
+  e2e:
+    name: Playwright e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install (clean, from lockfile)
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      # Cache hit: browser binaries are restored, but the runner is fresh so
+      # the OS libraries still need installing. Cache miss: install both.
+      - name: Install Playwright Chromium (with OS deps)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright OS deps (browsers from cache)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # No PLAYWRIGHT_BASE_URL: playwright.config.ts starts `npm run dev`
+      # on localhost:3000 via webServer and uses it as baseURL.
+      - name: Run Playwright e2e tests
+        run: npm run test:e2e
+        env:
+          CI: "true"
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
