@@ -9,14 +9,14 @@
 
 1. **Zero Subscription Traps (Transparent One-Time All-Access Passes):**
    - Competitors like Jobscan ($49.95/mo), Teal+ ($29/mo), Zety ($25+/mo auto-renewing), and Resume.io lock unemployed job seekers into recurring subscriptions.
-   - AI Resume Tailor charges a **one-time All-Access Pass** that unlocks **every service we offer** for the chosen access period and **never auto-renews**:
+   - AI Resume Tailor charges a **one-time All-Access Pass** that unlocks **everything — unlimited Resume Tailor, Futureproof AI, honest cover letter, LinkedIn Review, and PDF/DOCX exports** — for the chosen access period and **never auto-renews** (everything-included pricing: no add-ons; passes differ by duration, and the Career Bundle adds the Post-Pass Interview Pack):
      - **Free Preview:** 2 free ATS audits + 2-3 sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required). Unclaimed guest previews auto-delete after 24 hours.
-     - **48-Hour Sprint Pass (2D):** **$9.00 one-time** (48 hours, all services)
-     - **2-Week Active Search (14D):** **$19.00 one-time** (14 days, all services)
-     - **1-Month Intensive (30D):** **$29.00 one-time** (30 days, most popular)
-     - **Quarter Long Search (90D):** **$49.00 one-time** (90 days, all services)
-     - **Career Bundle (BUNDLE):** **$79.00 one-time** (includes Cover Letter Builder + LinkedIn Review + Interview Pack; optional **+$7 Cover Letter Add-On** on any pass)
-   - Every All-Access Pass unlocks **every service on the platform** throughout the access period: unlimited ATS Resume Tailoring (with PDF/Markdown exports), full Futureproof AI Experience Builder + 30-second interview scripts, and all ATS scoring tools.
+     - **7-Day Sprint Pass (2D):** **$9.00 one-time** (7 days, everything included)
+     - **2-Week Active Search (14D):** **$19.00 one-time** (14 days, everything included, most popular)
+     - **1-Month Intensive (30D):** **$29.00 one-time** (30 days, everything included)
+     - **Quarter Long Search (90D):** **$49.00 one-time** (90 days, everything included)
+     - **Career Bundle (BUNDLE):** **$79.00 one-time** (90 days of everything included + Post-Pass Interview Pack)
+   - Every All-Access Pass unlocks unlimited ATS Resume Tailoring (with PDF/DOCX/Markdown exports), full Futureproof AI Experience Builder + 30-second interview scripts, honest cover letter, LinkedIn Review, and all ATS scoring tools throughout the access period — all included, no add-ons. The $79 Career Bundle is 90 days of everything plus the Post-Pass Interview Pack.
 
 2. **Real-Time Previous -> Post-Changes Match Scoring:**
    - Displays the candidate's exact **Previous Match Score** (before tailoring) alongside their **Live Post-Changes Match Score**, updating immediately as the candidate accepts or rejects each individual bullet suggestion.

@@ -159,7 +159,7 @@ export default function LinkedInReviewPage() {
             {!review.isUnlocked && (
               <div className="p-4 bg-[#FFF7ED] border-2 border-[#B8320A] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs font-sans">
-                  Unlock {review.lockedItemsCount ?? 3} additional headline options &amp; feedback items with an All-Access Pass or Career Bundle.
+                  Unlock {review.lockedItemsCount ?? 3} additional headline options &amp; feedback items with any All-Access Pass — LinkedIn Review is included with every pass.
                 </p>
                 <button
                   type="button"
@@ -203,7 +203,7 @@ export default function LinkedInReviewPage() {
             Syncing Resume Metrics &amp; Career Narrative Across Platforms
           </h3>
           <p>
-            Recruiters compare your submitted PDF/Word resume directly against your public LinkedIn profile during pre-screen verification. Disparities in job titles, tenure ranges, or core tools trigger unnecessary follow-ups. After tuning your target resume in our <Link href="/" className="underline font-bold text-[#1C2028]">ATS Tailor Studio</Link>, paste your Headline and About summary here—unlockable as part of the complete <Link href="/pricing" className="underline font-bold text-[#1C2028]">$79 Career Bundle</Link>.
+            Recruiters compare your submitted PDF/Word resume directly against your public LinkedIn profile during pre-screen verification. Disparities in job titles, tenure ranges, or core tools trigger unnecessary follow-ups. After tuning your target resume in our <Link href="/" className="underline font-bold text-[#1C2028]">ATS Tailor Studio</Link>, paste your Headline and About summary here—full LinkedIn Review is included with <Link href="/pricing" className="underline font-bold text-[#1C2028]">every All-Access Pass</Link>, starting at $9 for 7 days.
           </p>
         </section>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { fetchResumeById, fetchResumeVersions } from "@/app/lib/swr-fetchers";
@@ -20,56 +20,20 @@ import ChangedAndWhy from "@/app/components/ChangedAndWhy";
 import AddVersionInfoPopover from "@/app/components/AddVersionInfoPopover";
 import Link from "next/link";
 import { analytics } from "@/app/services/analytics";
-import type { ResumeMetricsSnapshot, KeywordGapSnapshot, ResumeSuggestion } from "@/app/types/humanize";
-import type { ResumeSectionGroup } from "@/app/agent/state";
-import { groupSuggestionsBySection, type ParsedResumeForReassemble } from "@/app/utils/resumeReassemble";
+import {
+  mainPanelClassName,
+  statsPanelClassName,
+  mapResumeRetrieveResponse,
+  type ResumeResultData,
+  type ResultViewMode,
+  type ResultMobileTab,
+} from "@/app/utils/resumeResultView";
 
 function normalizeSwrError(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   const o = error as { error?: string; message?: string } | undefined;
   return o?.error ?? o?.message ?? String(error);
-}
-
-interface ResumeData {
-  originalResume: string;
-  tailoredResume: string;
-  obfuscatedResume: string;
-  contentMap?: Record<string, string> | null;
-  jobDescription?: string;
-  jobTitle?: string | null;
-  beforeScore?: number | null;
-  matchScore?: number;
-  metrics?: ResumeMetricsSnapshot;
-  suggestions?: ResumeSuggestion[];
-  sectionGroups?: ResumeSectionGroup[];
-  resumeAST?: ParsedResumeForReassemble;
-  improvementMetrics?: {
-    quantifiedBulletsAdded?: number;
-    atsKeywordsMatched?: number;
-    activeVoiceConversions?: number;
-    sectionsOptimized?: number;
-  };
-  freeReveal?: { section: string; originalText: string; improvedText: string } | null;
-  resumeId?: string;
-  isUnlocked: boolean;
-  appliedWithResume?: boolean | null;
-  feedbackComment?: string | null;
-  accessInfo?: {
-    tier: string;
-    tierLabel: string;
-    expiresAt: string | null;
-    remainingTime: number | null;
-    isExpired: boolean;
-  } | null;
-  keywordGap?: KeywordGapSnapshot;
-  optionalIfTrueKeywords?: string[];
-  segments?: Array<
-    | { type: "text" | "unlocked"; text?: string; section?: string }
-    | { type: "locked"; count?: number; placeholderLines?: number; section?: string }
-  >;
-  isGuestRun?: boolean;
-  guestExpiresAt?: string | null;
 }
 
 export default function ResumeDetailPage() {
@@ -80,14 +44,20 @@ export default function ResumeDetailPage() {
   const [showTierModal, setShowTierModal] = useState(false);
   const [showSaveMyResume, setShowSaveMyResume] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"changes" | "resume" | "diff" | "compare">("changes");
+  const [viewMode, setViewMode] = useState<ResultViewMode>("changes");
   const [compareWithVersionId, setCompareWithVersionId] = useState<string | null>(null);
   const [compareData, setCompareData] = useState<{ tailoredResume: string } | null>(null);
-  const [mobileTab, setMobileTab] = useState<"resume" | "stats">("resume");
+  const [mobileTab, setMobileTab] = useState<ResultMobileTab>("resume");
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [claimingGuestRun, setClaimingGuestRun] = useState(false);
   const [claimSuccess, setClaimSuccess] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  // Set when a guest clicks "Sign Up to Save": claiming after signup is the
+  // action they explicitly asked for (banner discloses it does not use a
+  // free audit), never a silent side effect of account creation alone.
+  const claimIntentRef = useRef(false);
+  const claimInFlightRef = useRef(false);
 
   const resumeSwrKey =
     id && !authLoading
@@ -124,30 +94,9 @@ export default function ResumeDetailPage() {
   const versions = versionsData?.versions ?? [];
   const rootResumeId = versionsData?.rootResumeId;
 
-  const data = useMemo<ResumeData | null>(() => {
+  const data = useMemo<ResumeResultData | null>(() => {
     if (!json || !id) return null;
-    return {
-      originalResume: json.originalResume ?? "",
-      tailoredResume: json.tailoredResume ?? "",
-      obfuscatedResume: json.obfuscatedResume ?? "",
-      contentMap: json.contentMap,
-      jobDescription: json.jobDescription,
-      jobTitle: json.jobTitle ?? null,
-      beforeScore: typeof json.beforeScore === "number" ? json.beforeScore : null,
-      matchScore: typeof json.matchScore === "number" ? json.matchScore : 0,
-      metrics: json.metrics as ResumeData["metrics"],
-      improvementMetrics: (json.improvementMetrics as ResumeData["improvementMetrics"]) ?? {},
-      freeReveal: json.freeReveal ?? null,
-      resumeId: json.resumeId ?? id,
-      isUnlocked: json.isUnlocked ?? false,
-      accessInfo: json.accessInfo as ResumeData["accessInfo"] ?? null,
-      appliedWithResume: json.appliedWithResume ?? null,
-      feedbackComment: json.feedbackComment ?? null,
-      keywordGap: json.keywordGap as ResumeData["keywordGap"] ?? undefined,
-      suggestions: (json.suggestions || (json as any).improvementMetrics?.suggestions || (json as any).formatSpec?.suggestions || []) as ResumeSuggestion[],
-      sectionGroups: ((json as any).sectionGroups || (json as any).formatSpec?.sectionGroups || (json as any).improvementMetrics?.sectionGroups || ((json.suggestions || (json as any).formatSpec?.suggestions) && json.originalResume ? groupSuggestionsBySection((json.suggestions || (json as any).formatSpec?.suggestions), (json as any).resumeAST || (json as any).formatSpec?.resumeAST, json.originalResume) : undefined)) as ResumeSectionGroup[] | undefined,
-      resumeAST: ((json as any).resumeAST || (json as any).formatSpec?.resumeAST || (json as any).improvementMetrics?.resumeAST || undefined) as ParsedResumeForReassemble | undefined,
-    };
+    return mapResumeRetrieveResponse(json, id);
   }, [json, id]);
 
   const error = swrError ? normalizeSwrError(swrError) : null;
@@ -189,6 +138,51 @@ export default function ResumeDetailPage() {
     return () => clearTimeout(timer);
   }, [loading]);
 
+  const claimGuestRun = useCallback(async () => {
+    if (!id || claimInFlightRef.current) return;
+    claimInFlightRef.current = true;
+    setClaimingGuestRun(true);
+    setClaimError(null);
+    try {
+      const res = await fetch("/api/resume/link", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeId: id,
+          // Omit userId right after signup if AuthContext has not caught up
+          // yet; the link route resolves the user from the auth cookie.
+          ...(user?.id ? { userId: user.id } : {}),
+          sessionId: sessionId ?? undefined,
+        }),
+      });
+      const payload = (await res.json().catch(() => null)) as { linked?: number } | null;
+      if (res.ok && payload && typeof payload.linked === "number" && payload.linked > 0) {
+        claimIntentRef.current = false;
+        setClaimSuccess(true);
+        mutate();
+      } else {
+        setClaimError(
+          "We couldn't save this result to your account yet. Your guest preview is still viewable here — please try again."
+        );
+      }
+    } catch {
+      setClaimError(
+        "We couldn't save this result to your account yet. Your guest preview is still viewable here — please try again."
+      );
+    } finally {
+      claimInFlightRef.current = false;
+      setClaimingGuestRun(false);
+    }
+  }, [id, user?.id, sessionId, mutate]);
+
+  // Complete an explicit "Sign Up to Save" intent once signup/signin lands.
+  useEffect(() => {
+    if (user?.id && claimIntentRef.current && data?.isGuestRun && !claimSuccess) {
+      void claimGuestRun();
+    }
+  }, [user?.id, data?.isGuestRun, claimSuccess, claimGuestRun]);
+
   if (!id) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -202,30 +196,13 @@ export default function ResumeDetailPage() {
     );
   }
 
-  const handleClaimGuestRun = async () => {
-    if (!user?.id || !id) {
+  const handleClaimGuestRun = () => {
+    if (!user?.id) {
+      claimIntentRef.current = true;
       setShowAuthModal(true);
       return;
     }
-    setClaimingGuestRun(true);
-    try {
-      const res = await fetch("/api/resume/link", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          resumeId: id,
-          userId: user.id,
-          sessionId: sessionId ?? undefined,
-        }),
-      });
-      if (res.ok) {
-        setClaimSuccess(true);
-        mutate();
-      }
-    } finally {
-      setClaimingGuestRun(false);
-    }
+    void claimGuestRun();
   };
 
   if (loading && !loadingTimedOut) {
@@ -261,7 +238,7 @@ export default function ResumeDetailPage() {
           <p className="font-mono text-xs text-gray-700 leading-relaxed">
             {loadingTimedOut
               ? "Loading this resume took longer than expected. You can retry or return to start."
-              : "This tailored result may have expired (guest results are removed after 24 hours), belong to another account, or have an invalid link."}
+              : "This tailored result may have expired (guest results are removed after 24 hours), belong to another account, or have an invalid link. If you ran it as a guest, open this link in the same browser within 24 hours; if you saved it to an account, sign in below and it will be in your history."}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             {loadingTimedOut && (
@@ -282,8 +259,26 @@ export default function ResumeDetailPage() {
             <Link href="/profile" className="neo-btn px-4 py-2 font-mono font-bold text-xs uppercase bg-white text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] hover:bg-[#F4F1EA]">
               My History
             </Link>
+            {!user && (
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(true)}
+                className="neo-btn px-4 py-2 font-mono font-bold text-xs uppercase bg-white text-[#1C2028] border-2 border-[#1C2028] shadow-[2px_2px_0px_#1C2028] hover:bg-[#F4F1EA]"
+              >
+                Sign In
+              </button>
+            )}
           </div>
         </div>
+        <AuthModal
+          isOpen={showAuthModal}
+          onClose={() => setShowAuthModal(false)}
+          mode="signin"
+          onSuccess={() => {
+            setShowAuthModal(false);
+            mutate();
+          }}
+        />
       </div>
     );
   }
@@ -383,6 +378,11 @@ export default function ResumeDetailPage() {
             <p className="text-xs sm:text-sm font-sans text-[#1C2028]">
               Unclaimed guest results automatically expire after 24 hours. Save this preview to your free account (does not use your 2 free audits).
             </p>
+            {claimError && (
+              <p role="alert" className="text-xs sm:text-sm font-sans font-semibold text-[#991B1B]">
+                {claimError}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -429,7 +429,7 @@ export default function ResumeDetailPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
         {/* Main Resume Column */}
-        <div className={`${viewMode === "resume" || viewMode === "changes" ? "col-span-12" : "md:col-span-8"} space-y-6 min-w-0 ${viewMode === "changes" || mobileTab === "resume" ? "block" : "hidden md:block"}`}>
+        <div data-testid="result-main-panel" className={mainPanelClassName(viewMode, mobileTab)}>
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
               <div className="flex flex-wrap rounded-xl bg-[#FAF7F0] p-1.5 border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] gap-1.5">
@@ -634,7 +634,7 @@ export default function ResumeDetailPage() {
         </div>
 
         {/* Stats & Insights Column (Shown in Diff/Compare modes or Mobile stats tab) */}
-        <div className={`${viewMode === "resume" || viewMode === "changes" ? "hidden" : "md:col-span-4"} space-y-6 ${mobileTab === "stats" ? "block" : "hidden md:block"}`}>
+        <div data-testid="result-stats-panel" className={statsPanelClassName(viewMode, mobileTab)}>
           {/* Match Strength Card */}
           <div className="neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-5 sm:p-6 rounded-xl space-y-3">
             <div className="flex items-center gap-2">
@@ -809,6 +809,9 @@ export default function ResumeDetailPage() {
         mode="signup"
         onSuccess={() => {
           setShowAuthModal(false);
+          if (claimIntentRef.current) {
+            void claimGuestRun();
+          }
         }}
       />
 

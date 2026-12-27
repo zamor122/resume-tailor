@@ -22,7 +22,7 @@ describe('PaymentGate', () => {
     );
     await screen.findByText(/resume content/i);
     expect(screen.getByText(/resume content/i)).toBeInTheDocument();
-    expect(screen.queryByText(/unlock access/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/unlock everything/i)).not.toBeInTheDocument();
   });
 
   it('should show overlay when isUnlocked is false and user has no access', async () => {
@@ -31,8 +31,11 @@ describe('PaymentGate', () => {
         <p>Resume content</p>
       </PaymentGate>
     );
-    await screen.findByText(/unlock access/i);
-    expect(screen.getByText(/unlock access/i)).toBeInTheDocument();
+    await screen.findByText(/unlock everything/i);
+    expect(screen.getByText(/unlock everything/i)).toBeInTheDocument();
     expect(screen.getByText(/choose access plan/i)).toBeInTheDocument();
+    // Everything-included: cover letter + LinkedIn named, no add-on upsell.
+    expect(screen.getByText(/honest cover letter, LinkedIn Review/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\+\$7/)).not.toBeInTheDocument();
   });
 });

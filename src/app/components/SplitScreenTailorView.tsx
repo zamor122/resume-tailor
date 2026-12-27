@@ -17,16 +17,39 @@ import { classifyTailorError, type LimitAction } from "@/app/utils/tailorLimitEr
 import { containsLockedPlaceholder, selectSafePrefillResume } from "@/app/utils/gatingSanitizer";
 import type { ProgressActivityEntry } from "./ProgressStepper";
 import FileDropZone from "./FileDropZone";
+import ParallaxBackground from "./ParallaxBackground";
+import { ModalShell, PanelShell } from "./LazyShells";
 
-const ParallaxBackground = dynamic(() => import("./ParallaxBackground"), { ssr: false });
-const TailoringControlsPanel = dynamic(() => import("./TailoringControlsPanel"), { ssr: false });
-
-const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
-const TierSelectionModal = dynamic(() => import("./TierSelectionModal"), { ssr: false });
-const ProgressStepper = dynamic(() => import("./ProgressStepper"), { ssr: false });
-const ResetConfirmationModal = dynamic(() => import("./ResetConfirmationModal"), { ssr: false });
-const TailoredResumeOutput = dynamic(() => import("./TailoredResumeOutput"), { ssr: false });
-const ElicitationPanel = dynamic(() => import("./ElicitationPanel"), { ssr: false });
+// ParallaxBackground is pure presentational markup (no browser APIs), so it
+// is imported statically and server-rendered with the hero instead of
+// popping in after hydration. The remaining children stay lazy/ssr:false
+// (modals and output pull in browser-only code), but each MUST declare a
+// loading shell: without one the lazy child renders nothing until its chunk
+// arrives, which is the blank-white first paint this fixes.
+const AuthModal = dynamic(() => import("./AuthModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading sign-in dialog" />,
+});
+const TierSelectionModal = dynamic(() => import("./TierSelectionModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading access plans" />,
+});
+const ProgressStepper = dynamic(() => import("./ProgressStepper"), {
+  ssr: false,
+  loading: () => <PanelShell label="Loading tailoring progress" />,
+});
+const ResetConfirmationModal = dynamic(() => import("./ResetConfirmationModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading reset confirmation" />,
+});
+const TailoredResumeOutput = dynamic(() => import("./TailoredResumeOutput"), {
+  ssr: false,
+  loading: () => <PanelShell label="Loading tailored resume" className="min-h-[320px]" />,
+});
+const ElicitationPanel = dynamic(() => import("./ElicitationPanel"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading questions" />,
+});
 import TailorBot from "./neo/TailorBot";
 import NeoButton from "./neo/NeoButton";
 import NeoBadge from "./neo/NeoBadge";
