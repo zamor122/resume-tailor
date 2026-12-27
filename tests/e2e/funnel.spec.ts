@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 test.describe("funnel (ART-143-146)", () => {
   test("homepage offers instant free audit, no signup, and one-click sample", async ({ page }) => {
     await page.goto("/");
