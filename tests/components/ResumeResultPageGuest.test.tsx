@@ -162,6 +162,21 @@ describe("/resume/[id] guest flow + Match & Keywords tab", () => {
     vi.unstubAllGlobals();
   });
 
+  it("locked Diff view shows a mobile unlock card (stats column is behind a tab on mobile)", async () => {
+    const user = userEvent.setup();
+    render(<ResumeDetailPage />);
+
+    await user.click(screen.getByRole("button", { name: /diff changes/i }));
+
+    const card = screen.getByTestId("diff-unlock-card");
+    expect(card).toBeInTheDocument();
+    // Mobile-only: desktop already shows the unlock card in the stats column.
+    expect(card.className.split(/\s+/)).toContain("md:hidden");
+    expect(
+      screen.getAllByRole("button", { name: /choose access plan/i }).length
+    ).toBeGreaterThanOrEqual(2);
+  });
+
   it("claim failure is surfaced with the preview still viewable, not silent", async () => {
     mockAuth.user = { id: "user-1" };
     const fetchMock = vi.fn().mockResolvedValue({

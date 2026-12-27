@@ -5,8 +5,9 @@ import {
   type SourceFactSet,
 } from "@/app/utils/honestyGrounding";
 
-export const RUBRIC_VERSION = "2026-12-17.v4";
+export const RUBRIC_VERSION = "2026-12-26.v5";
 export const RUBRIC_CHANGELOG = [
+  "2026-12-26.v5: Bare keyword lists (comma list, split short lines, verb-prefixed dense list) earn only partial list credit (0.35) instead of full credit when unrelated action bullets exist; unheaded dense lists flag stuffing (ART-129). Skills-header lists keep partial credit without a stuffing flag.",
   "2026-12-17.v4: Contextual keyword-evidence weighting + keyword-stuffing detection (ART-129), English -e/-ed/-ing verb stem normalization, and expanded Spanish possessive stoplist (ART-088).",
   "2026-12-17.v3: Unicode-preserving tokenization for Spanish accents, expanded English/Spanish filler stoplists, clinical priority tokens, and removal of bare 'lead'->'leadership' overmatch.",
   "2026-12-17.v2: Expanded filler/function-word stoplist (requires/to/grow/drive/staff/capability), calibrated 100-pt band (removed +10 double-dip bonus), and enforced full-resume line honesty guard.",
@@ -25,6 +26,7 @@ export const SCORE_FILLER_STOPLIST = new Set<string>([
   "make", "manage", "managing", "minimum", "monitor", "monitoring", "more", "most", "multiple", "must", "need", "needed", "needs", "new", "no", "not",
   "of", "on", "opportunity", "or", "other", "our", "out", "over", "own", "part", "paced", "passion",
   "people", "perform", "plus", "position", "posted", "posting", "preferred", "prior", "provide", "provides",
+  "responsibilities", "responsibility", "specialist",
   "proven", "qualified", "qualifications", "quality", "range", "reduce", "reduced", "reducing", "related", "relevant",
   "require", "required", "requirements", "requires", "requiring", "results", "role", "salary", "seeking",
   "several", "should", "similar", "skill", "skills", "so", "some", "staff", "strong", "success",
@@ -130,6 +132,7 @@ const KNOWN_MULTIWORD_PHRASES = [
   "project management", "product management", "data analysis", "machine learning",
   "distributed systems", "cloud architecture", "customer service", "patient care",
   "lesson planning", "curriculum design", "Classroom Management", "special education",
+  "differentiated instruction", "student assessment",
   "inventory management", "supply chain", "loss prevention", "point of sale",
   "hipaa", "ehr", "electronic health records", "vital signs", "medication administration",
   "heparin", "insulin", "step-down", "ventilator", "telemetry", "icu", "bcls", "acls",
@@ -212,6 +215,17 @@ export function computeKeywordPanel(
     }
   }
 
+  // Drop single-word components of a multi-word candidate already in the panel
+  // ("lesson" + "planning" alongside "lesson planning" double-counts one skill
+  // and skews cross-profession calibration, ART-041/042).
+  const multiwordParts = new Set<string>();
+  for (const key of candidates.keys()) {
+    if (key.includes(" ")) key.split(" ").forEach((part) => multiwordParts.add(part));
+  }
+  for (const key of Array.from(candidates.keys())) {
+    if (!key.includes(" ") && multiwordParts.has(key)) candidates.delete(key);
+  }
+
   const foundInResume: string[] = [];
   const missingKeywords: string[] = [];
 
@@ -258,17 +272,27 @@ function analyzeContextualKeywordGrounding(
   weightedMatchedCount: number;
   keywordStuffingDetected: boolean;
   stuffedKeywordWarning?: string;
+  substantiveText: string;
 } {
   const rawLines = resume
     .split(/\n+/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
 
+  // Classify every line. A keyword earns full credit only inside a genuine
+  // action/metric bullet; a bare list (comma list, split short lines, or a
+  // verb-prefixed dense keyword string) earns partial list credit even when
+  // unrelated action bullets exist elsewhere (ART-129 v5).
   const actionLines: string[] = [];
+  const proseLines: string[] = [];
+  const substantiveRawLines: string[] = [];
+  const headedListLines: string[] = [];
+  const bareListLines: string[] = [];
   const stuffedDumpLines: string[] = [];
   let hasRepetitiveDump = false;
 
   for (const line of rawLines) {
+    const normLine = normalizeKeywordTerm(line);
     const words = line.toLowerCase().match(/[\p{L}\p{N}#+.\/-]{3,}/gu) || [];
     const wordCounts = new Map<string, number>();
     for (const w of words) {
@@ -278,56 +302,88 @@ function analyzeContextualKeywordGrounding(
     const maxRepeatOnLine = Math.max(0, ...wordCounts.values());
     const hasActionVerb = CONTEXT_ACTION_LINE_RE.test(line);
     const hasMetric = /\b\d+(?:\.\d+)?%|\$\d+|\b\d+\+\b/.test(line);
-    const isSkillsHeader = /^(?:skills|technical skills|core competencies|keywords)\b/i.test(line);
+    const isSkillsHeader = /^(?:[-*•]\s*)?(?:skills|technical skills|core competencies|core skills|technologies|tools|keywords)\b/i.test(line);
 
-    // Flag repetitive keyword dumps (e.g. "churn account health time-to-value ... x5") or dense verb-less list lines
     if (
       maxRepeatOnLine >= 3 ||
       (!hasActionVerb && !hasMetric && !isSkillsHeader && words.length >= 12 && wordCounts.size <= words.length * 0.65)
     ) {
       hasRepetitiveDump = true;
-      stuffedDumpLines.push(normalizeKeywordTerm(line));
+      stuffedDumpLines.push(normLine);
       continue;
     }
 
-    if ((hasActionVerb || hasMetric) && line.length >= 24) {
-      actionLines.push(normalizeKeywordTerm(line));
+    // How many of the JD keywords found in this resume sit on this line, and
+    // how much non-keyword substance surrounds them?
+    const keywordsOnLine = foundKeywords.filter((kw) => termAppearsInText(kw, normLine));
+    const keywordWordCount = keywordsOnLine.reduce(
+      (n, kw) => n + normalizeKeywordTerm(kw).split(" ").length,
+      0
+    );
+    const contentWords = words.filter((w) => !SCORE_FILLER_STOPLIST.has(w)).length;
+    const nonKeywordWords = Math.max(0, contentWords - keywordWordCount);
+    const commaCount = (line.match(/,/g) || []).length;
+
+    const isDenseKeywordLine =
+      keywordsOnLine.length >= 3 && nonKeywordWords <= keywordsOnLine.length;
+    const isShortKeywordLine =
+      keywordsOnLine.length >= 2 && nonKeywordWords === 0 && words.length <= 6;
+    const isCommaListLine =
+      keywordsOnLine.length >= 3 && commaCount >= 2 && nonKeywordWords <= keywordsOnLine.length + 2;
+
+    if (isSkillsHeader) {
+      headedListLines.push(normLine);
+    } else if (isDenseKeywordLine || isShortKeywordLine || isCommaListLine) {
+      bareListLines.push(normLine);
+    } else if ((hasActionVerb || hasMetric) && line.length >= 24) {
+      actionLines.push(normLine);
+      substantiveRawLines.push(line);
+    } else {
+      proseLines.push(normLine);
+      substantiveRawLines.push(line);
     }
   }
 
-  // Fallback action pool when resume is prose without explicit action verbs in our short regex
-  const cleanNonDumpText = rawLines
-    .filter((l) => !stuffedDumpLines.includes(normalizeKeywordTerm(l)))
-    .join("\n");
-  const normCleanActionText = actionLines.join("\n");
+  const actionText = actionLines.join("\n");
+  const proseText = proseLines.join("\n");
+  const headedListText = headedListLines.join("\n");
+  const bareListText = bareListLines.join("\n");
 
   let weightedMatchedCount = 0;
   let ungroundedDumpOnlyHits = 0;
+  let bareListOnlyHits = 0;
 
   for (const kw of foundKeywords) {
-    if (normCleanActionText && termAppearsInText(kw, normCleanActionText)) {
+    if (actionText && termAppearsInText(kw, actionText)) {
       weightedMatchedCount += 1.0;
-    } else if (
-      cleanNonDumpText &&
-      termAppearsInText(kw, normalizeKeywordTerm(cleanNonDumpText))
-    ) {
-      // Appears only in a plain skills list or non-action line -> high trust only when supported by real action bullets
-      weightedMatchedCount += actionLines.length >= 2 ? 1.0 : actionLines.length === 1 ? 0.85 : 0.35;
+    } else if (proseText && termAppearsInText(kw, proseText)) {
+      weightedMatchedCount += 0.7;
+    } else if (headedListText && termAppearsInText(kw, headedListText)) {
+      // Declared in a Skills section but never evidenced in a bullet:
+      // partial credit, no stuffing flag.
+      weightedMatchedCount += 0.35;
+    } else if (bareListText && termAppearsInText(kw, bareListText)) {
+      weightedMatchedCount += 0.35;
+      bareListOnlyHits += 1;
     } else {
       // Appeared ONLY inside a stuffed/repetitive dump line -> zero credit
       ungroundedDumpOnlyHits += 1;
     }
   }
 
-  const keywordStuffingDetected = hasRepetitiveDump || ungroundedDumpOnlyHits >= 2;
+  const keywordStuffingDetected =
+    hasRepetitiveDump || ungroundedDumpOnlyHits >= 2 || bareListOnlyHits >= 3;
   const stuffedKeywordWarning = keywordStuffingDetected
-    ? "Repeated or uncontextualized keyword lists were detected and excluded from match credit. Integrate target skills into authentic action bullets backed by real responsibilities."
+    ? "Repeated or uncontextualized keyword lists were detected and excluded from full match credit. Integrate target skills into authentic action bullets backed by real responsibilities."
     : undefined;
 
   return {
     weightedMatchedCount,
     keywordStuffingDetected,
     stuffedKeywordWarning,
+    // Domain/evidence signals come only from substantive lines: a keyword
+    // list must not flip the detected profession or fake evidence (ART-129).
+    substantiveText: substantiveRawLines.join("\n"),
   };
 }
 
@@ -364,7 +420,7 @@ export function scoreResumeDeterministically(params: {
   const resume = (params.resumeText || "").trim();
   const jd = (params.jobDescription || "").trim();
   const keywordPanel = computeKeywordPanel(resume, jd);
-  const { weightedMatchedCount, keywordStuffingDetected, stuffedKeywordWarning } =
+  const { weightedMatchedCount, keywordStuffingDetected, stuffedKeywordWarning, substantiveText } =
     analyzeContextualKeywordGrounding(resume, keywordPanel.foundInResume);
 
   // 1. Keyword alignment (0-45 points) — gated on contextual occurrence (ART-129)
@@ -376,16 +432,16 @@ export function scoreResumeDeterministically(params: {
   const keywordScore = Math.max(0, Math.round(kwRatio * 45) - stuffingPenalty);
 
   // 2. Concrete evidence & action verbs (0-20 points)
-  const metricsCount = (resume.match(/\b\d+(?:\.\d+)?%|\$\d+[\d,.]*|\b\d+\+\b/g) || []).length;
+  const metricsCount = (substantiveText.match(/\b\d+(?:\.\d+)?%|\$\d[\d,.]*|\b\d+\+/g) || []).length;
   const actionVerbCount = (
-    resume.match(
-      /\b(led|built|developed|architected|managed|coordinated|reduced|increased|improved|taught|delivered|administered|resolved|trained|automated|streamlined|saved|operated)\b/gi
+    substantiveText.match(
+      /\b(led|built|developed|architected|managed|coordinated|reduced|increased|improved|taught|delivered|administered|resolved|trained|automated|streamlined|saved|operated|designed|picked|packed|audited|supervised|scheduled|implemented|launched|maintained|analyzed|prepared|conducted|created|established|processed|verified|reconciled|optimized)\b/gi
     ) || []
   ).length;
   const evidenceScore = Math.min(20, Math.min(10, metricsCount * 2) + Math.min(10, actionVerbCount));
 
   // 3. Domain & structural alignment (0-20 points)
-  const resumeDomain = detectPrimaryDomain(resume);
+  const resumeDomain = detectPrimaryDomain(substantiveText);
   const jdDomain = detectPrimaryDomain(jd);
   const domainFit =
     resumeDomain && jdDomain
