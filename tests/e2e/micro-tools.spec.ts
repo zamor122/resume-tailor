@@ -63,6 +63,31 @@ test.describe("micro-tools (ART-153–157)", () => {
     await expect(page.getByText(/capped/)).toBeVisible();
   });
 
+  test("human flow: empty state, iterate to a better score, mobile layout", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/tools/bullet-xray");
+    const run = page.getByRole("button", { name: "X-Ray my bullet" });
+    await expect(run).toBeDisabled();
+    await page
+      .getByLabel("Your resume bullet")
+      .fill("Responsible for various projects and helped with team tasks");
+    await run.click();
+    const weak = Number(await page.getByTestId("micro-tool-score").textContent());
+    await page
+      .getByLabel("Your resume bullet")
+      .fill("Led migration to Kubernetes, cutting deploy time 62% and saving $48k yearly across 14 services");
+    await run.click();
+    const strong = Number(await page.getByTestId("micro-tool-score").textContent());
+    expect(strong).toBeGreaterThan(weak);
+    // No horizontal scroll on a phone; CTA reachable without zooming.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await expect(page.getByRole("link", { name: "Run my free full audit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Download share card" })).toBeVisible();
+  });
+
   test("embed surface is frameable and noindex; canonical pages are not", async ({ page }) => {
     const embed = await page.goto("/tools/embed/bullet-xray?brand=Jane%20Coach");
     expect(embed?.headers()["content-security-policy"]).toContain("frame-ancestors https:");
