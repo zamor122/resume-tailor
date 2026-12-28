@@ -572,16 +572,17 @@ export async function surgicalTailorNode(
 
   // 2) If planned tailoring produced 0 suggestions (e.g. completely unstructured raw resume),
   // extract top achievement sentences from rawResume and tailor them cleanly.
+  // No planned-change gate: a thin/unstructured resume plans no job changes
+  // and no summary, which previously returned 0 suggestions (Dec 28 probe).
   if (
     suggestions.length === 0 &&
-    (jobChanges.length > 0 || summaryPlanned) &&
     rawResume &&
     rawResume.trim().length > 80
   ) {
     const rawLines = rawResume
       .split(/\r?\n|(?<=[.!?])\s+(?=[A-Z])/)
       .map((s) => s.replace(/^[•\-*\s]+/, "").trim())
-      .filter((s) => s.length >= 35 && s.length <= 260 && !/@/.test(s) && !/^https?:\/\//i.test(s) && !/^EDUCATION\b/i.test(s));
+      .filter((s) => s.length >= 20 && s.length <= 260 && !/@/.test(s) && !/^https?:\/\//i.test(s) && !/^EDUCATION\b/i.test(s));
     const fallbackSentences = rawLines.slice(0, 3);
     if (fallbackSentences.length > 0) {
       try {

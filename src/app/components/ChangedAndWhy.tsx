@@ -22,6 +22,10 @@ export interface ChangedAndWhyProps {
   onSuggestionsChange?: (suggestions: ResumeSuggestion[]) => void;
   onUnlockRequest?: () => void;
   className?: string;
+  beforeScore?: number | null;
+  matchScore?: number | null;
+  matchedKeywords?: string[];
+  missingKeywords?: string[];
 }
 
 interface ShownChange {
@@ -52,6 +56,10 @@ export default function ChangedAndWhy({
   onSuggestionsChange,
   onUnlockRequest,
   className = "",
+  beforeScore,
+  matchScore,
+  matchedKeywords = [],
+  missingKeywords = [],
 }: ChangedAndWhyProps) {
   const [localReactions, setLocalReactions] = useState<Record<string, SuggestionReaction>>({});
 
@@ -106,16 +114,54 @@ export default function ChangedAndWhy({
   };
 
   if (changes.length === 0) {
+    // Honest no-diffs state (Dec 28 probe): thin/already-aligned resumes can
+    // legitimately produce zero rewrites. Show the evidence behind the score
+    // instead of a dead end — and never fabricate a change to fill the space.
+    const score = matchScore ?? beforeScore;
     return (
-      <section className={`neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[5px_5px_0px_#1C2028] p-6 sm:p-8 rounded-2xl text-center space-y-3 ${className}`}>
-        <span className="neo-tag bg-[#FF5722] text-white text-[10px] font-mono font-bold px-2 py-0.5 border border-[#1C2028]">
-          READY FOR RE-TAILOR
+      <section data-testid="no-diffs-evidence" className={`neo-box bg-[#FAF7F0] border-2 border-[#1C2028] shadow-[5px_5px_0px_#1C2028] p-6 sm:p-8 rounded-2xl space-y-4 ${className}`}>
+        <span className="neo-tag bg-[#10B981] text-white text-[10px] font-mono font-bold px-2 py-0.5 border border-[#1C2028]">
+          HONEST RESULT — NO REWRITES NEEDED
         </span>
         <h2 className="text-xl sm:text-2xl font-mono font-bold text-[#1C2028]">
-          Here&rsquo;s What We Changed &amp; Why
+          Your resume already matches — here&rsquo;s the evidence
         </h2>
-        <p className="text-xs sm:text-sm font-mono text-gray-700 max-w-md mx-auto leading-relaxed">
-          No bullet-level diffs were attached to this snapshot. Click <strong>Re-Tailor This Resume</strong> above or switch to <strong>Match &amp; Keywords</strong> to apply targeted keyword upgrades.
+        {score != null && (
+          <p className="text-sm font-mono text-gray-800 leading-relaxed">
+            Match score <strong>{score}%</strong>
+            {beforeScore != null && matchScore != null && beforeScore !== matchScore
+              ? <> (from {beforeScore}%)</>
+              : null}
+            {" "}— scored on how much of the job&rsquo;s required evidence your
+            resume already shows. We found no bullet we could truthfully
+            improve, and we won't invent experience or metrics to
+            manufacture a diff.
+          </p>
+        )}
+        {matchedKeywords.length > 0 && (
+          <div>
+            <p className="text-xs font-mono font-bold text-[#065F46] mb-2">Already evidenced in your resume:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {matchedKeywords.slice(0, 12).map((kw) => (
+                <span key={kw} className="neo-tag px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#ECFDF5] text-[#065F46] border border-[#10B981]">✓ {kw}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        {missingKeywords.length > 0 && (
+          <div>
+            <p className="text-xs font-mono font-bold text-[#B45309] mb-2">Not evidenced yet — add only if true:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {missingKeywords.slice(0, 12).map((kw) => (
+                <span key={kw} className="neo-tag px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FFFBEB] text-[#B45309] border border-[#F59E0B]">+ {kw}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        <p className="text-xs sm:text-sm font-mono text-gray-700 leading-relaxed">
+          Want a stronger result? Add real bullets with outcomes you can
+          defend, then <strong>Re-Tailor This Resume</strong> above — or
+          check <strong>Match &amp; Keywords</strong> for the full breakdown.
         </p>
       </section>
     );
