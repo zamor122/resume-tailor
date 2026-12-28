@@ -66,7 +66,10 @@ interface AuthContextType {
   ) => Promise<{ error: AuthErrorLike | null; message?: string }>;
   signOut: () => Promise<void>;
   signInWithOAuth: (provider: "google") => Promise<void>;
-  resetPassword: (email: string) => Promise<{ error: AuthErrorLike | null }>;
+  resetPassword: (
+    email: string,
+    captchaToken?: string
+  ) => Promise<{ error: AuthErrorLike | null }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -230,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const resetPassword = async (email: string) => {
+  const resetPassword = async (email: string, captchaToken?: string) => {
     try {
       const baseUrl = getURL().replace(/\/$/, "");
       const res = await fetch("/api/auth/reset-password", {
@@ -239,6 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
+          captchaToken: captchaToken || undefined,
           redirectTo: `${baseUrl}/auth/reset-password`,
         }),
       });

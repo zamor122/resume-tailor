@@ -57,6 +57,139 @@ export interface SerializedResultPayload {
   }>;
 }
 
+/**
+ * Leak matching beyond exact strings (ART-127 residual): locked text can
+ * resurface paraphrased, re-cased, re-punctuated, or quoted inside rationale /
+ * unknown fields. Matching is normalized (case/punctuation/whitespace),
+ * substring-containment both ways, contiguous word-shingle overlap, and
+ * distinctive-token overlap (letter+digit tokens like canaries/IDs).
+ * This is a containment net, not a semantic paraphrase detector: a rewrite
+ * sharing no 5-word shingle and no distinctive token with the locked bullet
+ * can still survive in free-text fields we intentionally retain (rationale).
+ * Fields we do not need are dropped by allowlist instead of scrubbed.
+ */
+export function normalizeForLeakCheck(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function wordShingles(words: string[], size: number): Set<string> {
+  const out = new Set<string>();
+  if (words.length === 0) return out;
+  if (words.length < size) {
+    out.add(words.join(" "));
+    return out;
+  }
+  for (let i = 0; i + size <= words.length; i++) {
+    out.add(words.slice(i, i + size).join(" "));
+  }
+  return out;
+}
+
+function isDistinctiveToken(token: string): boolean {
+  return token.length >= 6 && /[a-z]/.test(token) && /\d/.test(token);
+}
+
+export function containsLockedOverlap(
+  text: string,
+  lockedTexts: Iterable<string>,
+  options?: { shingleSize?: number; distinctiveTokens?: boolean }
+): boolean {
+  if (!text) return false;
+  const shingleSize = options?.shingleSize ?? 5;
+  const useDistinctive = options?.distinctiveTokens ?? true;
+  const normalizedText = normalizeForLeakCheck(text);
+  if (!normalizedText) return false;
+  const textWords = normalizedText.split(" ");
+  const textShingles = wordShingles(textWords, shingleSize);
+  const textTokenSet = new Set(textWords);
+
+  for (const locked of lockedTexts) {
+    const normalizedLocked = normalizeForLeakCheck(locked);
+    if (normalizedLocked.length < 12) continue;
+    if (
+      normalizedText.includes(normalizedLocked) ||
+      (normalizedText.length >= 20 && normalizedLocked.includes(normalizedText))
+    ) {
+      return true;
+    }
+    const lockedWords = normalizedLocked.split(" ");
+    for (const shingle of wordShingles(lockedWords, shingleSize)) {
+      if (textShingles.has(shingle)) return true;
+    }
+    if (useDistinctive) {
+      for (const token of lockedWords) {
+        if (isDistinctiveToken(token) && textTokenSet.has(token)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const LOCKED_TEXT_REPLACEMENT = "[Locked AI improvement — unlock pass to view]";
+
+function scrubLockedString(
+  text: string,
+  lockedTexts: Iterable<string>,
+  options?: { shingleSize?: number; distinctiveTokens?: boolean }
+): string {
+  return containsLockedOverlap(text, lockedTexts, options)
+    ? LOCKED_TEXT_REPLACEMENT
+    : text;
+}
+
+/** Document surfaces hold the user's own original text: use a longer shingle
+ *  and no distinctive-token rule so legit original lines are not nuked. */
+function scrubDocumentText(text: string, lockedTexts: Iterable<string>): string {
+  return text
+    .split("\n")
+    .map((line) =>
+      containsLockedOverlap(line, lockedTexts, {
+        shingleSize: 6,
+        distinctiveTokens: false,
+      })
+        ? LOCKED_TEXT_REPLACEMENT
+        : line
+    )
+    .join("\n");
+}
+
+const DROP_TAILORED_KEYS = new Set([
+  "tailoredcontent",
+  "tailoreddescription",
+  "fulltext",
+  "diffhunks",
+  "worddiff",
+  "beforeafterdiff",
+  "realtext",
+]);
+
+function deepScrubLockedValue(
+  value: unknown,
+  lockedTexts: Set<string>,
+  depth = 0
+): unknown {
+  if (depth > 8) return undefined;
+  if (typeof value === "string") {
+    return scrubLockedString(value, lockedTexts);
+  }
+  if (Array.isArray(value)) {
+    return value.map((v) => deepScrubLockedValue(v, lockedTexts, depth + 1));
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+      if (DROP_TAILORED_KEYS.has(key.toLowerCase())) continue;
+      out[key] = deepScrubLockedValue(v, lockedTexts, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
 function scoreBulletDelta(s: ResumeSuggestion, index: number): number {
   const sug = (s.suggestedText || "").trim();
   const orig = (s.originalText || "").trim();
@@ -195,7 +328,8 @@ export function buildCleanSegmentsAndText(params: {
 
 function redactResumeAST(
   ast: Record<string, unknown> | null | undefined,
-  unlockedTexts: Set<string>
+  unlockedTexts: Set<string>,
+  forbiddenLockedStrings: Set<string> = new Set()
 ): Record<string, unknown> | null {
   if (!ast || typeof ast !== "object") return null;
   const clone: Record<string, unknown> = { ...ast };
@@ -245,7 +379,12 @@ function redactResumeAST(
     });
   }
 
-  return clone;
+  // Unknown/nested AST fields (summary, highlights, deeper objects) must not
+  // pass through unexamined (ART-127 residual).
+  return deepScrubLockedValue(clone, forbiddenLockedStrings) as Record<
+    string,
+    unknown
+  >;
 }
 
 /**
@@ -307,50 +446,109 @@ export function serializeResumeResult(
     }
   });
 
-  // Collect all locked bullet strings so an explicit leak guard can verify zero leakage (ART-022)
+  // Collect all locked bullet strings so an explicit leak guard can verify zero leakage (ART-022).
+  // Sources: non-sample suggestions (global + section-group-only), locked
+  // contentMap realText, and any rejected multi-line freeReveal blob.
   const forbiddenLockedStrings = new Set<string>();
+  const addForbidden = (text: string | undefined | null, originalText?: string) => {
+    if (!text || text === LOCKED_SUGGESTION_PLACEHOLDER) return;
+    if (unlockedTexts.has(text)) return;
+    const trimmed = text.trim();
+    if (trimmed.length >= 20 && trimmed !== (originalText || "").trim()) {
+      forbiddenLockedStrings.add(trimmed);
+    }
+  };
   suggestions.forEach((s, idx) => {
     const key = s.id || `idx:${idx}`;
     const isSample =
       unlockedKeys.has(key) ||
       Boolean(s.suggestedText && unlockedTexts.has(s.suggestedText));
-    if (!isSample && s.suggestedText && s.suggestedText !== LOCKED_SUGGESTION_PLACEHOLDER) {
-      const trimmed = s.suggestedText.trim();
-      const origTrim = (s.originalText || "").trim();
-      if (trimmed.length >= 20 && trimmed !== origTrim) {
-        forbiddenLockedStrings.add(trimmed);
-      }
-    }
+    if (!isSample) addForbidden(s.suggestedText, s.originalText);
   });
+  sectionGroups.forEach((group) => {
+    (group.suggestions || []).forEach((s) => {
+      const isSample = Boolean(
+        (s.suggestedText && unlockedTexts.has(s.suggestedText)) ||
+          (s.id && unlockedKeys.has(s.id))
+      );
+      if (!isSample) addForbidden(s.suggestedText, s.originalText);
+    });
+  });
+  (contentMap || []).forEach((entry) => {
+    // With no suggestions, a single free-reveal contentMap entry is the
+    // intended reveal, not locked content.
+    if (entry.isFreeReveal && suggestions.length === 0) return;
+    addForbidden(entry.realText);
+  });
+  if (input.freeReveal?.improvedText && !cleanSingleFreeReveal) {
+    input.freeReveal.improvedText
+      .split("\n")
+      .forEach((line) => addForbidden(line));
+  }
 
-  // Redact suggestions & strip diff hunks / rationale references to locked text (ART-022)
+  // Locked suggestions are rebuilt from an allowlist (ART-127 residual):
+  // unknown fields, diff hunks, judge notes, and added-keyword lists never
+  // pass through; retained rationale/keywords are scrubbed for locked overlap.
+  const buildSafeSuggestion = (
+    s: ResumeSuggestion,
+    isSample: boolean
+  ): ResumeSuggestion => {
+    if (isSample) {
+      const scrubbed = deepScrubLockedValue(
+        { ...s },
+        forbiddenLockedStrings
+      ) as Record<string, unknown>;
+      // The sample bullet itself is intentionally revealed.
+      scrubbed.suggestedText = s.suggestedText;
+      scrubbed.originalText = s.originalText;
+      return {
+        ...scrubbed,
+        isLocked: false,
+        isFreeReveal: true,
+        isFreeSample: true,
+      } as unknown as ResumeSuggestion;
+    }
+    const rec = s as unknown as Record<string, unknown>;
+    const safe: Record<string, unknown> = {
+      id: s.id,
+      section: s.section,
+      originalText: s.originalText,
+      suggestedText: LOCKED_SUGGESTION_PLACEHOLDER,
+      reason:
+        typeof rec.reason === "string"
+          ? scrubLockedString(rec.reason, forbiddenLockedStrings)
+          : undefined,
+      keywords: Array.isArray(rec.keywords)
+        ? rec.keywords.filter(
+            (k): k is string =>
+              typeof k === "string" &&
+              k.length <= 40 &&
+              !containsLockedOverlap(k, forbiddenLockedStrings)
+          )
+        : [],
+      category: rec.category,
+      status: rec.status,
+      jobIndex: rec.jobIndex,
+      bulletIndex: rec.bulletIndex,
+      isLocked: true,
+      isFreeReveal: false,
+      isFreeSample: false,
+    };
+    if (typeof rec.honestyReverted === "boolean") {
+      safe.honestyReverted = rec.honestyReverted;
+    }
+    if (rec.reaction === "helpful" || rec.reaction === "not_helpful") {
+      safe.reaction = rec.reaction;
+    }
+    return safe as unknown as ResumeSuggestion;
+  };
+
   const safeSuggestions: ResumeSuggestion[] = suggestions.map((s, idx) => {
     const key = s.id || `idx:${idx}`;
     const isSample =
       unlockedKeys.has(key) ||
       Boolean(s.suggestedText && unlockedTexts.has(s.suggestedText));
-
-    if (isSample) {
-      return {
-        ...s,
-        isLocked: false,
-        isFreeReveal: true,
-        isFreeSample: true,
-      } as ResumeSuggestion;
-    }
-
-    const stripped: Record<string, unknown> = {
-      ...s,
-      suggestedText: LOCKED_SUGGESTION_PLACEHOLDER,
-      isLocked: true,
-      isFreeSample: false,
-    };
-    delete stripped.diffHunks;
-    delete stripped.wordDiff;
-    delete stripped.tailoredText;
-    delete stripped.improvedText;
-    delete stripped.beforeAfterDiff;
-    return stripped as unknown as ResumeSuggestion;
+    return buildSafeSuggestion(s, isSample);
   });
 
   const sampleBullets = safeSuggestions
@@ -372,7 +570,8 @@ export function serializeResumeResult(
             Boolean(entry.isFreeReveal) &&
             Boolean(entry.realText) &&
             entry.realText.length <= 320 &&
-            !entry.realText.includes("\n"));
+            !entry.realText.includes("\n") &&
+            !containsLockedOverlap(entry.realText, forbiddenLockedStrings));
         if (keep) {
           return { ...entry, isFreeReveal: true };
         }
@@ -385,6 +584,9 @@ export function serializeResumeResult(
       })
     : null;
 
+  // Section groups are also allowlist-rebuilt: tailoredContent/fullText and
+  // unknown group fields are dropped; rationale is scrubbed, originalContent
+  // (the user's own text) gets document-strength scrubbing.
   const safeSectionGroups: SerializableSectionGroup[] = sectionGroups.map((group) => {
     const groupSug = Array.isArray(group.suggestions)
       ? group.suggestions.map((s, idx) => {
@@ -397,29 +599,42 @@ export function serializeResumeResult(
               (s.id && unlockedKeys.has(s.id)) ||
               (!s.id && unlockedKeys.has(`idx:${idx}`))
           );
-          if (isSample) {
-            return { ...s, isLocked: false };
-          }
-          const copy: Record<string, unknown> = {
-            ...s,
-            suggestedText: LOCKED_SUGGESTION_PLACEHOLDER,
-            isLocked: true,
-          };
-          delete copy.diffHunks;
-          delete copy.wordDiff;
-          delete copy.tailoredText;
-          delete copy.improvedText;
-          delete copy.beforeAfterDiff;
-          return copy as unknown as ResumeSuggestion;
+          return buildSafeSuggestion(s, isSample);
         })
       : undefined;
 
+    const g = group as unknown as Record<string, unknown>;
     const cleanGroup: SerializableSectionGroup = {
-      ...group,
+      id: group.id,
+      title: group.title,
+      sectionType: group.sectionType,
+      ...(typeof g.subtitle === "string"
+        ? { subtitle: scrubLockedString(g.subtitle, forbiddenLockedStrings) }
+        : {}),
+      ...(typeof g.jobIndex === "number" ? { jobIndex: g.jobIndex } : {}),
+      ...(typeof g.orderIndex === "number" ? { orderIndex: g.orderIndex } : {}),
+      ...(typeof g.status === "string" ? { status: g.status } : {}),
+      ...(typeof g.auditRationale === "string"
+        ? {
+            auditRationale: scrubLockedString(
+              g.auditRationale,
+              forbiddenLockedStrings
+            ),
+          }
+        : {}),
+      ...(typeof g.originalContent === "string"
+        ? {
+            originalContent: scrubDocumentText(
+              g.originalContent,
+              forbiddenLockedStrings
+            ),
+          }
+        : {}),
+      ...(typeof g.hasChanges === "boolean"
+        ? { hasChanges: g.hasChanges }
+        : {}),
       ...(groupSug ? { suggestions: groupSug } : {}),
     };
-    delete cleanGroup.tailoredContent;
-    delete cleanGroup.fullText;
     return cleanGroup;
   });
 
@@ -442,23 +657,14 @@ export function serializeResumeResult(
     lockedCountFallback: lockedCount,
   });
 
-  // Final strict invariant check: strip any accidental leak of forbiddenLockedStrings from output strings
-  let finalCleanText = cleanText;
-  for (const locked of forbiddenLockedStrings) {
-    if (finalCleanText.includes(locked)) {
-      finalCleanText = finalCleanText.split(locked).join("[Locked AI improvement — unlock pass to view]");
-    }
-  }
-  const finalSegments: ResultSegment[] = segments.map((seg) => {
-    if (seg.type !== "text") return seg;
-    let txt = seg.text;
-    for (const locked of forbiddenLockedStrings) {
-      if (txt.includes(locked)) {
-        txt = txt.split(locked).join("[Locked AI improvement — unlock pass to view]");
-      }
-    }
-    return { ...seg, text: txt };
-  });
+  // Final strict invariant check: no locked line (exact, normalized, or
+  // shingle-paraphrased) survives in document text or segments.
+  const finalCleanText = scrubDocumentText(cleanText, forbiddenLockedStrings);
+  const finalSegments: ResultSegment[] = segments.map((seg) =>
+    seg.type !== "text"
+      ? seg
+      : { ...seg, text: scrubDocumentText(seg.text, forbiddenLockedStrings) }
+  );
 
   const safeFreeReveal = sampleBullets[0]
     ? {
@@ -481,7 +687,7 @@ export function serializeResumeResult(
     contentMap: safeContentMap,
     suggestions: safeSuggestions,
     sectionGroups: safeSectionGroups,
-    resumeAST: redactResumeAST(input.resumeAST, unlockedTexts),
+    resumeAST: redactResumeAST(input.resumeAST, unlockedTexts, forbiddenLockedStrings),
     freeReveal: safeFreeReveal,
     sampleBullets,
   };
@@ -520,10 +726,13 @@ function buildFreePreviewSkeleton(params: {
       }
     }
 
-    for (const locked of forbiddenLockedStrings) {
-      if (replaced.includes(locked)) {
-        replaced = "[Locked AI improvement — unlock pass to view]";
-      }
+    if (
+      containsLockedOverlap(replaced, forbiddenLockedStrings, {
+        shingleSize: 6,
+        distinctiveTokens: false,
+      })
+    ) {
+      replaced = "[Locked AI improvement — unlock pass to view]";
     }
     out.push(replaced);
   }
@@ -531,24 +740,57 @@ function buildFreePreviewSkeleton(params: {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-const RAW_TAILORED_METRIC_KEYS = [
-  "tailoredResume",
-  "tailoredContent",
-  "fullText",
-  "tailoredSummary",
-  "tailoredBullets",
-  "obfuscatedResume",
-  "contentMap",
-  "diffHunks",
-  "segments",
-  "freeReveal",
+/**
+ * Allowlisted scalar improvement-metric keys (ART-127 residual): unknown keys
+ * in stored `improvement_metrics` JSON must NOT pass through unexamined to
+ * free/guest payloads — a future/legacy field carrying tailored text would
+ * otherwise leak verbatim. Known keys are type-checked scalars only.
+ */
+const NUMERIC_METRIC_KEYS = [
+  "bulletsRewritten",
+  "keywordsAdded",
+  "scoreImprovement",
+  "metricsInjected",
+  "quantifiedBulletsAdded",
+  "atsKeywordsMatched",
+  "activeVoiceConversions",
+  "sectionsOptimized",
+  "beforeScore",
+  "afterScore",
+  "matchScore",
 ] as const;
+const BOOLEAN_METRIC_KEYS = ["floorApplied", "keywordStuffingDetected"] as const;
+/** Short enum/version strings only — never free text. */
+const TOKEN_METRIC_KEYS = ["intensityApplied", "rubricVersion", "modelVersion"] as const;
+
+function pickAllowlistedMetrics(
+  base: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of NUMERIC_METRIC_KEYS) {
+    if (typeof base[key] === "number" && Number.isFinite(base[key])) {
+      out[key] = base[key];
+    }
+  }
+  for (const key of BOOLEAN_METRIC_KEYS) {
+    if (typeof base[key] === "boolean") out[key] = base[key];
+  }
+  for (const key of TOKEN_METRIC_KEYS) {
+    const v = base[key];
+    if (typeof v === "string" && v.length <= 80 && !/\s/.test(v)) out[key] = v;
+  }
+  const warning = base.stuffedKeywordWarning;
+  if (typeof warning === "string" && warning.length <= 200) {
+    out.stuffedKeywordWarning = warning;
+  }
+  return out;
+}
 
 /**
  * Shared data-layer redactor for `improvement_metrics` JSON payloads across all endpoints
  * (`/api/resume/list`, `/api/resume/retrieve`, `/api/humanize/stream`) — ART-127 / Rule 4.
- * When `isUnlocked` is false, strips every raw/nested tailored field and replaces
- * suggestions, sectionGroups, and resumeAST with serialized paywall-safe copies.
+ * When `isUnlocked` is false, only allowlisted scalar metrics survive, plus
+ * serialized paywall-safe suggestions/sectionGroups. Unknown keys are dropped.
  */
 export function redactImprovementMetrics(
   rawMetrics: unknown,
@@ -564,21 +806,36 @@ export function redactImprovementMetrics(
     return base;
   }
 
-  for (const key of RAW_TAILORED_METRIC_KEYS) {
-    delete base[key];
-  }
-  delete base.resumeAST;
-
-  const redacted: Record<string, unknown> = {
-    ...base,
+  return {
+    ...pickAllowlistedMetrics(base),
     suggestions: serialized.suggestions,
     sectionGroups: serialized.sectionGroups,
   };
-  return redacted;
+}
+
+const FORMAT_LAYOUTS = new Set(["single-column", "two-column-skills"]);
+const FORMAT_STYLES = new Set(["traditional", "modern", "minimal"]);
+const FORMAT_COLOR_SCHEMES = new Set(["black-white", "subtle-accent"]);
+
+function pickNumericRecord(
+  value: unknown,
+  keys: readonly string[]
+): Record<string, number> | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const rec = value as Record<string, unknown>;
+  const out: Record<string, number> = {};
+  for (const key of keys) {
+    if (typeof rec[key] === "number" && Number.isFinite(rec[key])) {
+      out[key] = rec[key] as number;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
  * Shared data-layer redactor for `format_spec` JSON payloads (ART-127 / Rule 4).
+ * Locked payloads keep only typed FormatSpec presentation fields (allowlist);
+ * unknown keys and tailored-content fields are dropped.
  */
 export function redactFormatSpec(
   rawFormatSpec: unknown,
@@ -593,15 +850,43 @@ export function redactFormatSpec(
     return base;
   }
 
-  for (const key of RAW_TAILORED_METRIC_KEYS) {
-    delete base[key];
+  const out: Record<string, unknown> = {};
+  if (
+    typeof base.fontFamily === "string" &&
+    base.fontFamily.length <= 80 &&
+    !base.fontFamily.includes("\n")
+  ) {
+    out.fontFamily = base.fontFamily;
+  }
+  const fontSize = pickNumericRecord(base.fontSize, ["base", "heading", "subheading"]);
+  if (fontSize) out.fontSize = fontSize;
+  const margins = pickNumericRecord(base.margins, ["top", "right", "bottom", "left"]);
+  if (margins) out.margins = margins;
+  if (typeof base.lineHeight === "number" && Number.isFinite(base.lineHeight)) {
+    out.lineHeight = base.lineHeight;
+  }
+  if (typeof base.layout === "string" && FORMAT_LAYOUTS.has(base.layout)) {
+    out.layout = base.layout;
+  }
+  if (Array.isArray(base.sectionOrder)) {
+    out.sectionOrder = base.sectionOrder
+      .filter((s): s is string => typeof s === "string" && s.length <= 40)
+      .slice(0, 12);
+  }
+  if (typeof base.style === "string" && FORMAT_STYLES.has(base.style)) {
+    out.style = base.style;
+  }
+  if (
+    typeof base.colorScheme === "string" &&
+    FORMAT_COLOR_SCHEMES.has(base.colorScheme)
+  ) {
+    out.colorScheme = base.colorScheme;
   }
 
   return {
-    ...base,
+    ...out,
     suggestions: serialized.suggestions,
     sectionGroups: serialized.sectionGroups,
     resumeAST: serialized.resumeAST ?? undefined,
-    tailoredContent: undefined,
   };
 }

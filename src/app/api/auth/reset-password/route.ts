@@ -37,9 +37,9 @@ export async function POST(req: NextRequest) {
   const captcha = await verifyTurnstileToken(captchaToken, ip);
   if (!captcha.ok) {
     return apiErrorResponse({
-      code: "CAPTCHA_REQUIRED",
+      code: captcha.code || "CAPTCHA_REQUIRED",
       message: captcha.error || "Human verification failed.",
-      status: 400,
+      status: captcha.status || 400,
       requestId: parsed.requestId,
     });
   }
@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
       });
       await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
         redirectTo: `${getURL().replace(/\/$/, "")}/auth/reset-password`,
+        ...(captchaToken ? { captchaToken } : {}),
       });
     }
   } catch {

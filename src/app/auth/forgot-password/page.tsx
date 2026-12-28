@@ -3,6 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/contexts/AuthContext";
+import TurnstileWidget, {
+  TURNSTILE_SITE_KEY,
+} from "@/app/components/TurnstileWidget";
 
 export default function ForgotPasswordPage() {
   const { resetPassword } = useAuth();
@@ -10,14 +13,22 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setError("Please complete the human verification challenge.");
+      return;
+    }
     setLoading(true);
     setError(null);
     setMessage(null);
     try {
-      const { error } = await resetPassword(email);
+      const { error } = await resetPassword(email, captchaToken || undefined);
+      setCaptchaToken("");
+      setCaptchaReset((n) => n + 1);
       if (error) {
         setError(error.message);
       } else {
@@ -60,6 +71,8 @@ export default function ForgotPasswordPage() {
               placeholder="you@example.com"
             />
           </div>
+
+          <TurnstileWidget onToken={setCaptchaToken} resetSignal={captchaReset} />
 
           {error && (
             <div className="p-3 rounded-lg bg-[#FEE2E2] border-2 border-[#EF4444] neo-box-sm shadow-none">

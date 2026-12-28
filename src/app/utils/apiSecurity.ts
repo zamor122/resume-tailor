@@ -332,8 +332,11 @@ export async function enforceDistributedRateLimit(params: {
   // it can pass options.quotaActor explicitly to override.
   setTokenPassActor({ id: actorKey, tier: userId ? "free" : "guest" });
 
-  // 1. Fast local backstop (works even in unit tests or without Supabase)
-  const local = checkRateLimit(ip, endpoint, undefined, estimatedTokens, {
+  // 1. Fast local backstop (works even in unit tests or without Supabase).
+  // Keyed by actor (user/inbox bucket when provided, else IP) so per-account
+  // and canonical-inbox buckets throttle independently of the per-IP cap —
+  // keying by IP alone made the inbox bucket a second, tighter IP limit.
+  const local = checkRateLimit(actorKey, endpoint, undefined, estimatedTokens, {
     perMinute: maxPerMinute,
     perHour: maxPerHour,
   });
