@@ -177,6 +177,12 @@ describe("/resume/[id] guest flow + Match & Keywords tab", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
+  it("locked guest result shows $9/7-day pricing strip in default view (ART-144)", () => {
+    render(<ResumeDetailPage />);
+    const strip = screen.getByTestId("funnel-pricing-strip");
+    expect(strip).toHaveTextContent(/\$9(\.00)?\s*(for|\/)\s*7 days/i);
+  });
+
   it("claim failure is surfaced with the preview still viewable, not silent", async () => {
     mockAuth.user = { id: "user-1" };
     const fetchMock = vi.fn().mockResolvedValue({

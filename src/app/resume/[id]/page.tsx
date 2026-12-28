@@ -17,6 +17,7 @@ import ResumeFeedbackCard from "@/app/components/ResumeFeedbackCard";
 import ResumeDiffView from "@/app/components/ResumeDiffView";
 import AuthModal from "@/app/components/AuthModal";
 import ChangedAndWhy from "@/app/components/ChangedAndWhy";
+import FunnelPricingStrip from "@/app/components/FunnelPricingStrip";
 import AddVersionInfoPopover from "@/app/components/AddVersionInfoPopover";
 import Link from "next/link";
 import { analytics } from "@/app/services/analytics";
@@ -521,6 +522,10 @@ export default function ResumeDetailPage() {
                   }
                 }}
                 onUnlockRequest={() => setShowTierModal(true)}
+                beforeScore={data.beforeScore ?? null}
+                matchScore={data.matchScore ?? null}
+                matchedKeywords={data.keywordGap?.foundInResume ?? []}
+                missingKeywords={data.keywordGap?.missingKeywords ?? []}
               />
             )}
             {viewMode === "resume" && (
@@ -821,6 +826,15 @@ export default function ResumeDetailPage() {
           )}
         </div>
       </div>
+
+      {/* ART-144: pricing on every locked result, incl. guest /resume/[id]
+          (previously only the inline anonymous path showed it; the stats
+          panel unlock card is hidden in changes/resume views). */}
+      {!data.isUnlocked && (
+        <div className="mt-8">
+          <FunnelPricingStrip source={data.isGuestRun ? "guest_result" : "free_result"} />
+        </div>
+      )}
 
       <TierSelectionModal
         isOpen={showTierModal}
