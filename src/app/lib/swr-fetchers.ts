@@ -27,6 +27,13 @@ export interface ResumeRetrieveResponse {
   accessInfo?: unknown;
   appliedWithResume?: boolean | null;
   feedbackComment?: string | null;
+  segments?: Array<
+    | { type: "text" | "unlocked"; text?: string; section?: string }
+    | { type: "locked"; count?: number; placeholderLines?: number; section?: string }
+  >;
+  optionalIfTrueKeywords?: string[];
+  isGuestRun?: boolean;
+  guestExpiresAt?: string | null;
 }
 
 async function safeJson(res: Response): Promise<any> {

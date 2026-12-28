@@ -407,7 +407,7 @@ export async function POST(req: NextRequest) {
               remaining: 0,
               requireUpgrade: true,
               upgrade_options: [
-                { tier: "2D", priceCents: 900, label: "48-Hour Sprint Pass ($9)" },
+                { tier: "2D", priceCents: 900, label: "7-Day Sprint Pass ($9)" },
                 { tier: "14D", priceCents: 1900, label: "14-Day Job Hunt Pass ($19)" },
                 { tier: "30D", priceCents: 2900, label: "30-Day Full Access ($29)" },
               ],
@@ -1147,6 +1147,9 @@ export async function POST(req: NextRequest) {
           streamClosed = true;
           const isRetryableError =
             error?.status === 429 ||
+            // Token Pass hard stops (429 pacing / 403 monthly / quota) carry
+            // a user-facing retry message; the user should be offered retry.
+            error?.quotaExceeded === true ||
             /longer than expected|timed out|timeout|abort|temporarily|rate limit|429/i.test(
               error?.message || ""
             );

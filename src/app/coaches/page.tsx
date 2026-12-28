@@ -16,6 +16,7 @@ export default function CoachesPage() {
   const [redeemCode, setRedeemCode] = useState("");
   const [redeemMsg, setRedeemMsg] = useState<string | null>(null);
   const [redeemErr, setRedeemErr] = useState<string | null>(null);
+  const [buyErr, setBuyErr] = useState<string | null>(null);
   const [codes, setCodes] = useState<Array<{ id: string; code: string; tier: string; redeemed_at: string | null }>>([]);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export default function CoachesPage() {
   }, [user]);
 
   const handleBuyBatch = async (quantity: 10 | 25 | 100) => {
+    setBuyErr(null);
     setLoadingQty(quantity);
     try {
       const res = await fetch("/api/b2b/bulk-codes", {
@@ -45,7 +47,7 @@ export default function CoachesPage() {
       if (!res.ok) throw new Error(data.error || "Unable to start bulk checkout");
       if (data.url) window.location.href = data.url;
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to start checkout");
+      setBuyErr(err instanceof Error ? `${err.message} — you have not been charged.` : "Failed to start checkout — you have not been charged. Please try again.");
     } finally {
       setLoadingQty(null);
     }
@@ -126,6 +128,7 @@ export default function CoachesPage() {
         </div>
 
         {/* Redeem single-use code */}
+        {buyErr && (<p role="alert" className="text-sm font-mono font-bold text-[#B91C1C] bg-[#FEE2E2] border-2 border-[#B91C1C] rounded-lg px-3 py-2 mb-4">{buyErr}</p>)}
         <form onSubmit={handleRedeem} className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-3">
           <h2 className="text-lg font-mono font-bold">Have a Coach or University Code?</h2>
           <div className="flex flex-col sm:flex-row gap-2 max-w-lg">

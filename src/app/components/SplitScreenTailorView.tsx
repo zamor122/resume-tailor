@@ -17,16 +17,39 @@ import { classifyTailorError, type LimitAction } from "@/app/utils/tailorLimitEr
 import { containsLockedPlaceholder, selectSafePrefillResume } from "@/app/utils/gatingSanitizer";
 import type { ProgressActivityEntry } from "./ProgressStepper";
 import FileDropZone from "./FileDropZone";
+import ParallaxBackground from "./ParallaxBackground";
+import { ModalShell, PanelShell } from "./LazyShells";
 
-const ParallaxBackground = dynamic(() => import("./ParallaxBackground"), { ssr: false });
-const TailoringControlsPanel = dynamic(() => import("./TailoringControlsPanel"), { ssr: false });
-
-const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
-const TierSelectionModal = dynamic(() => import("./TierSelectionModal"), { ssr: false });
-const ProgressStepper = dynamic(() => import("./ProgressStepper"), { ssr: false });
-const ResetConfirmationModal = dynamic(() => import("./ResetConfirmationModal"), { ssr: false });
-const TailoredResumeOutput = dynamic(() => import("./TailoredResumeOutput"), { ssr: false });
-const ElicitationPanel = dynamic(() => import("./ElicitationPanel"), { ssr: false });
+// ParallaxBackground is pure presentational markup (no browser APIs), so it
+// is imported statically and server-rendered with the hero instead of
+// popping in after hydration. The remaining children stay lazy/ssr:false
+// (modals and output pull in browser-only code), but each MUST declare a
+// loading shell: without one the lazy child renders nothing until its chunk
+// arrives, which is the blank-white first paint this fixes.
+const AuthModal = dynamic(() => import("./AuthModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading sign-in dialog" />,
+});
+const TierSelectionModal = dynamic(() => import("./TierSelectionModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading access plans" />,
+});
+const ProgressStepper = dynamic(() => import("./ProgressStepper"), {
+  ssr: false,
+  loading: () => <PanelShell label="Loading tailoring progress" />,
+});
+const ResetConfirmationModal = dynamic(() => import("./ResetConfirmationModal"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading reset confirmation" />,
+});
+const TailoredResumeOutput = dynamic(() => import("./TailoredResumeOutput"), {
+  ssr: false,
+  loading: () => <PanelShell label="Loading tailored resume" className="min-h-[320px]" />,
+});
+const ElicitationPanel = dynamic(() => import("./ElicitationPanel"), {
+  ssr: false,
+  loading: () => <ModalShell label="Loading questions" />,
+});
 import TailorBot from "./neo/TailorBot";
 import NeoButton from "./neo/NeoButton";
 import NeoBadge from "./neo/NeoBadge";
@@ -52,6 +75,8 @@ import { parseResume, validateParsedResume, type ParsedResume } from "@/app/util
 import { TAILORING_PRESET_LABELS } from "@/app/prompts/tailoringPresets";
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
 import LaunchOfferBanner from "@/app/components/LaunchOfferBanner";
+import FunnelPricingStrip from "@/app/components/FunnelPricingStrip";
+import { FUNNEL_EVENTS, trackFunnel, scoreBucket } from "@/app/services/funnelAnalytics";
 import type { DefaultResumePayload } from "@/app/utils/myResumeSanitizer";
 import type { HumanizeResponse } from "@/app/types/humanize";
 
@@ -673,6 +698,7 @@ export default function SplitScreenTailorView() {
     recordAgentStep(10, "Analyzing your resume and target job requirements...", "Tailoring Pipeline");
 
     const source = prefillResumeId ? "prefill" : (resume.trim().length > 0 ? "return_visit" : "blank");
+    trackFunnel(FUNNEL_EVENTS.FREE_RUN_STARTED, { step: "free_run", source, authenticated: Boolean(user), hasActivePass });
     analytics.trackEvent(analytics.events.RESUME_TAILOR, {
       ...analytics.getTrackingContext({
         section: "tailorResume",
@@ -715,7 +741,8 @@ export default function SplitScreenTailorView() {
           // ignore
         }
       }
-      analytics.trackEvent(analytics.events.RESUME_TAILOR_SUCCESS, {
+      trackFunnel(FUNNEL_EVENTS.FREE_RUN_COMPLETED, { step: "free_run", source, authenticated: Boolean(user), hasActivePass, scoreBucket: scoreBucket(data?.matchScore) });
+    analytics.trackEvent(analytics.events.RESUME_TAILOR_SUCCESS, {
         ...analytics.getTrackingContext({
           section: "tailorResume",
           element: "tailor_button",
@@ -896,13 +923,13 @@ export default function SplitScreenTailorView() {
                         : "bg-[#2B6B5A] hover:bg-[#225648] text-[#FFFDF8]"
                     }`}
                   >
-                    <span>Start Free Tailor →</span>
+                    <span>Start Free Audit — No Signup →</span>
                   </button>
                   <Link
                     href="/sample-result"
                     className="min-h-[44px] px-4 py-3 rounded-full text-sm font-bold inline-flex items-center border border-[#1C2028]/30 bg-white text-[#1C2028] hover:bg-[#FAF7F0] transition-colors"
                   >
-                    View Sample Result
+                    ▶ One-Click Sample (No Resume Needed)
                   </Link>
                   <Link
                     href="/futureproof"
@@ -1405,7 +1432,7 @@ export default function SplitScreenTailorView() {
                 setResults((prev) => (prev ? { ...prev, sectionGroups: updatedGroups } : null))
               }
               isUnlocked={results.isUnlocked !== undefined ? results.isUnlocked : true}
-              onUnlockRequest={() => setShowAuthModalMode("signup")}
+              onUnlockRequest={() => setShowTierModal(true)} // ART-160: unlock means pricing/guest checkout; signup is the separate save CTA below
               beforeScore={results.beforeScore ?? 50}
               matchScore={results.matchScore ?? 85}
               loading={false}
@@ -1428,13 +1455,14 @@ export default function SplitScreenTailorView() {
                 </span>
               </p>
             )}
+            {!hasActivePass && <FunnelPricingStrip source="free_run_anonymous" />}
             <div className="flex flex-col items-center gap-3 pt-4">
               <button
                 type="button"
                 onClick={() => setShowAuthModalMode("signup")}
                 className="neo-btn px-6 py-3.5 rounded-xl font-mono font-bold text-sm bg-[#FF5722] text-white border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] hover:bg-[#F4511E] transition-all"
               >
-                ⚡ CREATE FREE ACCOUNT TO SAVE &amp; GET 2 FREE AUDITS
+                ⚡ CREATE FREE ACCOUNT TO SAVE &amp; GET {FREE_AUDIT_LIMIT} FREE AUDITS
               </button>
               <p className="text-xs font-mono text-gray-600 dark:text-gray-400">
                 Already have an account?{" "}

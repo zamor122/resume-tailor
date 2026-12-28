@@ -23,6 +23,7 @@ import {
   type JevJudgeResult,
 } from "@/app/services/jev";
 import { getDomainTaxonomy } from "@/app/config/domainTaxonomy";
+import { isTokenPassHardStop } from "@/app/services/tokenPass";
 
 /**
  * Contextually distributes target missing keywords across multiple career roles
@@ -158,6 +159,11 @@ export async function surgicalTailorNode(
   }
 
   type BulletTaskResult = { type: "bullets"; index: number; text: string; originalInputText: string };
+  // Token Pass hard stop (429/403/quota): if every bullet task fails this
+  // way, surface the retry message instead of returning the original resume
+  // as if tailored. Partial success keeps the tailored jobs (retry is cheap
+  // via the response cache).
+  let bulletHardStop: unknown = null;
   const jobChanges = bulletPlan?.jobBulletChanges || [];
   const results: BulletTaskResult[] = (
     await runWithConcurrencyLimit(jobChanges, 2, async ({ jobIndex, bulletIndices, recencyTier }) => {
@@ -242,7 +248,7 @@ export async function surgicalTailorNode(
           }),
           // Heavy-generation node -> penny engine when keyed, free chain otherwise.
           resolveStepModel("tailor", state.modelKey),
-          { maxTokens: 2000, temperature: 0.2 },
+          { maxTokens: 2000, temperature: 0, seed: 42 + jobIndex },
           state.sessionApiKeys
         );
         const cleanText = stripModelThinking(res.text).trim();
@@ -254,6 +260,7 @@ export async function surgicalTailorNode(
           originalInputText: bulletsText,
         };
       } catch (err) {
+        if (isTokenPassHardStop(err)) bulletHardStop = err;
         console.warn(`[surgicalTailor] Job ${jobIndex} bullet tailoring LLM failed:`, err);
         return {
           type: "bullets" as const,
@@ -264,6 +271,14 @@ export async function surgicalTailorNode(
       }
     })
   ).filter(Boolean) as BulletTaskResult[];
+
+  if (
+    bulletHardStop &&
+    results.length > 0 &&
+    results.every((r) => r.text === r.originalInputText)
+  ) {
+    throw bulletHardStop;
+  }
 
   let tailoredSummary: string | undefined = resumeAST?.summary?.trim() || undefined;
   const tailoredBulletsByJob: string[] = experience.map((e) => e.description);
@@ -485,7 +500,7 @@ export async function surgicalTailorNode(
           userSuppliedFacts: state.userSuppliedFacts,
         }),
         resolveStepModel("tailor", state.modelKey),
-        { maxTokens: 800, temperature: 0.2 },
+        { maxTokens: 800, temperature: 0, seed: 42 },
         state.sessionApiKeys
       );
 
@@ -589,7 +604,7 @@ export async function surgicalTailorNode(
             userSuppliedFacts: state.userSuppliedFacts,
           }),
           resolveStepModel("tailor", state.modelKey),
-          { maxTokens: 1200, temperature: 0.2 },
+          { maxTokens: 1200, temperature: 0, seed: 42 },
           state.sessionApiKeys
         );
         const cleanRescueText = stripModelThinking(rescueRes.text).trim();
@@ -610,6 +625,9 @@ export async function surgicalTailorNode(
           });
         }
       } catch (rescueErr) {
+        // Last-resort pass with 0 suggestions so far: a hard stop must reach
+        // the user as a retry message, not an empty "tailored" result.
+        if (isTokenPassHardStop(rescueErr)) throw rescueErr;
         console.warn("[surgicalTailor] Rescue pass failed:", rescueErr);
       }
     }

@@ -44,7 +44,7 @@ export async function candidateProfilerNode(
       generateWithFallback(
         PROFILE_PROMPT(snippet),
         resolveStepModel("readResume", state.modelKey),
-        { maxTokens: 250, temperature: 0.1 },
+        { maxTokens: 250, temperature: 0, seed: 42 },
         state.sessionApiKeys
       ),
       new Promise<{ text: string }>((resolve) =>

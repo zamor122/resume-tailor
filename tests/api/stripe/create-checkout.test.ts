@@ -30,13 +30,6 @@ vi.mock('@/app/utils/accessManagerServer', () => ({
 vi.mock('@/app/config/pricing', () => ({
   getTierConfig: (...args: unknown[]) => mockGetTierConfig(...args),
   ALL_VALID_CHECKOUT_TIERS: new Set(['2D', '14D', '30D', '90D', 'BUNDLE']),
-  COVER_LETTER_BUMP: {
-    tier: 'COVER_LETTER',
-    price: 7.0,
-    priceId: '',
-    label: 'AI Cover Letter Add-On (+$7)',
-    description: 'Honest cover letter add-on',
-  },
 }));
 
 vi.mock('@/app/config/pricingServer', () => ({
@@ -46,7 +39,6 @@ vi.mock('@/app/config/pricingServer', () => ({
     if (tier === '30D') return 'price_30d_test';
     return '';
   },
-  getCoverLetterPriceId: () => '',
 }));
 
 vi.mock('@/app/utils/siteUrl', () => ({
@@ -61,7 +53,7 @@ describe('POST /api/stripe/create-checkout', () => {
     mockGetAccessInfoServer.mockResolvedValue({ hasAccess: false, isExpired: true });
     mockGetTierConfig.mockImplementation((tier: string) => {
       if (tier === '14D') return { tier: '14D', price: 19.0, durationDays: 14 };
-      if (tier === '2D') return { tier: '2D', price: 9.0, durationDays: 2 };
+      if (tier === '2D') return { tier: '2D', price: 9.0, durationDays: 7, label: '7-Day Sprint Pass', description: 'Unlimited Tailor for 7 days' };
       if (tier === '30D') return { tier: '30D', price: 29.0, durationDays: 30 };
       return undefined;
     });
@@ -188,6 +180,7 @@ describe('POST /api/stripe/create-checkout', () => {
       line_items: [{ price: 'price_14d_test', quantity: 1 }],
       metadata: {
         tier: '14D',
+        durationDays: '14',
         resumeId: 'resume-xyz',
         userId: 'user-123',
       },
@@ -233,7 +226,7 @@ describe('POST /api/stripe/create-checkout', () => {
     );
   });
 
-  it('should return 500 when Stripe API fails', async () => {
+  it('should return a structured retryable 502 without leaking Stripe detail when Stripe API fails', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockCreateSession.mockRejectedValueOnce(new Error('Stripe network timeout'));
 
@@ -243,13 +236,45 @@ describe('POST /api/stripe/create-checkout', () => {
     });
 
     const res = await POST(req);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(502);
     const data = await res.json();
-    expect(data.error).toBe('Failed to create checkout session');
+    expect(data.code).toBe('CHECKOUT_FAILED');
+    expect(data.retryable).toBe(true);
+    expect(data.error).toContain('not been charged');
+    expect(data.error).not.toContain('Stripe network timeout');
     consoleSpy.mockRestore();
   });
 
-  it('uses Stripe price_data fallback for expanded tiers (90D) and +$7 cover letter bump when env Price IDs are unset', async () => {
+  it('rejects legacy 7D tier for new purchases with 400 and creates no session (ART-136)', async () => {
+    const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify({ userId: 'user-123', tier: '7D', email: 'candidate@example.com' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain('Invalid tier');
+    expect(mockCreateSession).not.toHaveBeenCalled();
+  });
+
+  it('stamps durationDays=7 into checkout metadata for the $9 pass', async () => {
+    const req = new NextRequest('http://localhost:3000/api/stripe/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify({ userId: 'user-123', tier: '2D', email: 'candidate@example.com' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockCreateSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line_items: [{ price: 'price_2d_test', quantity: 1 }],
+        metadata: expect.objectContaining({ tier: '2D', durationDays: '7' }),
+      })
+    );
+  });
+
+  it('uses Stripe price_data fallback for expanded tiers (90D) with a single line item; legacy cover-letter flag is ignored, never charged', async () => {
     mockGetTierConfig.mockReturnValueOnce({
       tier: '90D',
       priceId: '',
@@ -271,19 +296,18 @@ describe('POST /api/stripe/create-checkout', () => {
 
     const res = await POST(req);
     expect(res.status).toBe(200);
-    expect(mockCreateSession).toHaveBeenLastCalledWith(
+    const payload = mockCreateSession.mock.calls.at(-1)[0];
+    // Exactly one line item: the pass itself. No cover-letter line item,
+    // even though the legacy includeCoverLetterBump flag was sent.
+    expect(payload.line_items).toHaveLength(1);
+    expect(payload.line_items[0]).toEqual(
       expect.objectContaining({
-        line_items: [
-          expect.objectContaining({
-            price_data: expect.objectContaining({ unit_amount: 4900, currency: 'usd' }),
-            quantity: 1,
-          }),
-          expect.objectContaining({
-            price_data: expect.objectContaining({ unit_amount: 700, currency: 'usd' }),
-            quantity: 1,
-          }),
-        ],
+        price_data: expect.objectContaining({ unit_amount: 4900, currency: 'usd' }),
+        quantity: 1,
       })
     );
+    expect(JSON.stringify(payload.line_items)).not.toMatch(/cover letter add-on|700/i);
+    expect(payload.metadata).not.toHaveProperty('includeCoverLetter');
+    expect(payload.metadata).toMatchObject({ tier: '90D', durationDays: '90' });
   });
 });

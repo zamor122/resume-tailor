@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { requireAuth } from "@/app/utils/auth";
-import { getTierConfig, formatPassEndDate } from "@/app/config/pricing";
+import { getTierConfig, formatPassEndDate, formatPassExpiryDate } from "@/app/config/pricing";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -41,18 +41,48 @@ export async function GET(req: NextRequest) {
       return {
         id: p.id,
         date: p.created_at,
+        createdAt: p.created_at,
+        paymentMethod: "card",
+        receiptUrl: null,
+        isCouponZeroDollar: (p.amount_cents ?? 0) === 0,
         tier: p.tier_purchased,
         tierLabel: tierCfg?.label || `${p.tier_purchased} Pass`,
         amountCents: p.amount_cents ?? 0,
         currency: (p.currency || "usd").toUpperCase(),
         status: p.status,
         expiresAt,
-        endSummary: tierCfg ? formatPassEndDate(tierCfg.durationDays, new Date(p.created_at)) : null,
+        // Prefer the grant's stored expiry: recomputing from today's tier duration
+        // would misstate passes bought under older terms (e.g. pre-Dec-26 $9/2-day).
+        endSummary: expiresAt
+          ? formatPassExpiryDate(new Date(expiresAt))
+          : tierCfg
+            ? formatPassEndDate(tierCfg.durationDays, new Date(p.created_at))
+            : null,
         isZeroDollarCouponOrder: (p.amount_cents ?? 0) === 0,
         receiptNumber: `ART-${p.id.slice(0, 8).toUpperCase()}`,
       };
     });
 
+    // Grant-only passes (owner verification grants, bulk codes) have no
+    // payments row; surface them so profile pass status and receipts agree.
+    const paidSessions = new Set((payments || []).map((p) => p.stripe_session_id));
+    for (const g of grants || []) {
+      if (!g.stripe_session_id || paidSessions.has(g.stripe_session_id)) continue;
+      const tierCfg = getTierConfig(g.tier_purchased);
+      const isOwnerGrant = g.stripe_session_id.startsWith("owner_grant_");
+      receipts.push({
+        id: g.id, date: g.payment_timestamp, createdAt: g.payment_timestamp,
+        paymentMethod: isOwnerGrant ? "owner_grant" : "pass_code", receiptUrl: null,
+        isCouponZeroDollar: true, tier: g.tier_purchased,
+        tierLabel: tierCfg?.label || `${g.tier_purchased} Pass`, amountCents: 0,
+        currency: "USD", status: g.is_active ? "active" : "inactive",
+        expiresAt: g.expires_at,
+        endSummary: tierCfg && g.payment_timestamp ? formatPassEndDate(tierCfg.durationDays, new Date(g.payment_timestamp)) : null,
+        isZeroDollarCouponOrder: true,
+        receiptNumber: `ART-${String(g.id).slice(0, 8).toUpperCase()}`,
+      } as (typeof receipts)[number]);
+    }
+    receipts.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     return NextResponse.json({ receipts });
   } catch (err) {
     console.error("[Receipts] Fetch failed:", err);

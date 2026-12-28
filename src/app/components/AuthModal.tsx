@@ -277,10 +277,12 @@ export default function AuthModal({
                 <input
                   id="forgot-email"
                   type="email"
+                  autoComplete="email"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
+                  className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
                   placeholder="you@example.com"
                 />
               </div>
@@ -291,7 +293,7 @@ export default function AuthModal({
               />
 
               {error && (
-                <div className="p-2.5 rounded-lg bg-red-100 border-2 border-red-500 text-red-700 font-mono text-xs font-bold">
+                <div role="alert" className="p-2.5 rounded-lg bg-red-100 border-2 border-red-500 text-red-700 font-mono text-xs font-bold">
                   {error}
                 </div>
               )}
@@ -331,10 +333,12 @@ export default function AuthModal({
                   <input
                     id="email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
+                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
                     placeholder="you@example.com"
                   />
                 </div>
@@ -357,12 +361,13 @@ export default function AuthModal({
                   <input
                     id="password"
                     type="password"
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     minLength={mode === "signup" ? 12 : 6}
                     aria-describedby={mode === "signup" ? "password-policy-hint" : undefined}
-                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
+                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
                     placeholder="••••••••••••"
                   />
                   {mode === "signup" && (
@@ -378,7 +383,7 @@ export default function AuthModal({
                 />
 
                 {error && (
-                  <div className="p-2.5 rounded-lg bg-red-100 border-2 border-red-500 text-red-700 font-mono text-xs font-bold">
+                  <div role="alert" className="p-2.5 rounded-lg bg-red-100 border-2 border-red-500 text-red-700 font-mono text-xs font-bold">
                     {error}
                   </div>
                 )}

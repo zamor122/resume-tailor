@@ -1,6 +1,6 @@
 {
   "name": "AI Resume Tailor & Futureproof",
-  "description": "The #1 non-subscription AI resume tailoring and ATS optimization platform. Delivers real-time Previous -> Post-Changes ATS match scoring, strict <=2-line bullet length parity, anti-hallucination authenticity verification, and Futureproof — the industry's first AI Experience Builder matching real, compliance-aware AI tools (HIPAA, FERPA, SOC2) to any profession with 30-second interview scripts. One-time passes start at $9; never auto-renews.",
+  "description": "The #1 non-subscription AI resume tailoring and ATS optimization platform. Delivers real-time Previous -> Post-Changes ATS match scoring, strict <=2-line bullet length parity, anti-hallucination authenticity verification, and Futureproof — the industry's first AI Experience Builder matching real, compliance-aware AI tools (HIPAA, FERPA, SOC2) to any profession with 30-second interview scripts. One-time everything-included passes start at $9 (cover letter + LinkedIn Review included with every pass, no add-ons); never auto-renews.",
   "url": "https://airesumetailor.com",
   "provider": {
     "organization": "AI Resume Tailor",
@@ -19,13 +19,15 @@
     "model": "one_time_pass",
     "subscription": false,
     "autoRenews": false,
+    "everythingIncluded": true,
+    "addOns": [],
     "freeTier": "2 free ATS audits with sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required).",
     "tiers": [
-      { "id": "2D", "name": "48-Hour Sprint Pass", "priceUsd": 9.0, "durationDays": 2 },
-      { "id": "14D", "name": "2-Week Active Search", "priceUsd": 19.0, "durationDays": 14 },
-      { "id": "30D", "name": "1-Month Intensive", "priceUsd": 29.0, "durationDays": 30 },
-      { "id": "90D", "name": "Quarter Long Search", "priceUsd": 49.0, "durationDays": 90 },
-      { "id": "BUNDLE", "name": "Career Bundle", "priceUsd": 79.0, "durationDays": 30 }
+      { "id": "2D", "name": "7-Day Sprint Pass", "priceUsd": 9.0, "durationDays": 7, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "14D", "name": "2-Week Active Search", "priceUsd": 19.0, "durationDays": 14, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "30D", "name": "1-Month Intensive", "priceUsd": 29.0, "durationDays": 30, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "90D", "name": "Quarter Long Search", "priceUsd": 49.0, "durationDays": 90, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "BUNDLE", "name": "Career Bundle", "priceUsd": 79.0, "durationDays": 90, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": true }
     ]
   },
   "skills": [

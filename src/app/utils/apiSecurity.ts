@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { extractIPAddress, extractRateLimitActorIp } from "@/app/utils/clientIp";
 import { checkRateLimit } from "@/app/utils/rateLimiter";
+import { setTokenPassActor } from "@/app/services/tokenPass";
 
 // ============================================================================
 // Shared Limits & Constants (ART-063, ART-034, ART-029)
@@ -325,6 +326,11 @@ export async function enforceDistributedRateLimit(params: {
 
   const ip = extractRateLimitActorIp(req);
   const actorKey = userId ? `user:${userId}` : `ip:${ip}`;
+
+  // Token Pass per-user/IP quota identity for downstream generate calls in
+  // this request (ART-149). Paid tier is not resolved here; routes that know
+  // it can pass options.quotaActor explicitly to override.
+  setTokenPassActor({ id: actorKey, tier: userId ? "free" : "guest" });
 
   // 1. Fast local backstop (works even in unit tests or without Supabase).
   // Keyed by actor (user/inbox bucket when provided, else IP) so per-account

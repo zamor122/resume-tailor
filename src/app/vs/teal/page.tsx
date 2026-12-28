@@ -36,7 +36,7 @@ export default function VsTealPage() {
         <div className="neo-box bg-white border-2 border-[#1C2028] rounded-xl p-6 space-y-3">
           <h2 className="text-xl font-mono font-bold">Why Switch From Recurring Trackers</h2>
           <ul className="list-disc pl-5 space-y-2 text-sm font-sans text-[#374151]">
-            <li><strong>Finish faster during active sprints:</strong> Buy a 48-hour ($9) or 14-day ($19) pass when applying, then never worry about canceling.</li>
+            <li><strong>Finish faster during active sprints:</strong> Buy a 7-day ($9) or 14-day ($19) pass when applying, then never worry about canceling.</li>
             <li><strong>Zero metric invention:</strong> Every suggested rewrite undergoes programmatic honesty verification against your source resume.</li>
             <li><strong>24h guest auto-cleanup &amp; self-serve deletion:</strong> Your career history stays yours.</li>
           </ul>

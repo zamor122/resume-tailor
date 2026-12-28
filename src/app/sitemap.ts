@@ -192,6 +192,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.85,
     },
+    // ART-153–157 micro-tools (embed surface intentionally excluded: noindex)
+    ...["/tools", "/tools/bullet-xray", "/tools/keyword-gap", "/tools/job-post-decoder", "/tools/lie-detector"].map(
+      (path) => ({
+        url: `${baseUrl}${path}`,
+        lastModified: now,
+        changeFrequency: 'weekly' as const,
+        priority: path === "/tools" ? 0.85 : 0.9,
+      })
+    ),
     ...futureproofRoleEntries,
     ...roleEntries,
     ...blogEntries,

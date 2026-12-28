@@ -379,7 +379,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Pass Status Card */}
-      <div className={`mb-6 neo-box rounded-xl border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-5 ${hasAccess ? "bg-[#ECFDF5]" : "bg-white"}`}>
+      <div data-testid="profile-pass-status" className={`mb-6 neo-box rounded-xl border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] p-5 ${hasAccess ? "bg-[#ECFDF5]" : "bg-white"}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -468,7 +468,7 @@ export default function ProfilePage() {
                       {r.isCouponZeroDollar && " (Promo / $0 Order)"}
                     </p>
                     <p className="text-gray-600">
-                      Purchased {new Date(r.createdAt).toLocaleDateString()} · Ends {new Date(r.expiresAt).toLocaleDateString()}
+                      Purchased {r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "—"} · Ends {r.expiresAt ? new Date(r.expiresAt).toLocaleDateString() : "—"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

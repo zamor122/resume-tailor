@@ -90,7 +90,7 @@ describe("Holistic Summary Synthesis", () => {
       expect(generateWithFallback).toHaveBeenCalledWith(
         expect.stringContaining("Staff Cloud Engineer"),
         undefined,
-        { maxTokens: 400, temperature: 0.2 },
+        { maxTokens: 400, temperature: 0, seed: 42 },
         undefined
       );
     });
@@ -117,7 +117,7 @@ describe("Holistic Summary Synthesis", () => {
       expect(generateWithFallback).toHaveBeenCalledWith(
         expect.any(String),
         "openai/gpt-4o",
-        { maxTokens: 400, temperature: 0.2 },
+        { maxTokens: 400, temperature: 0, seed: 42 },
         { openai: "test-key" }
       );
     });
