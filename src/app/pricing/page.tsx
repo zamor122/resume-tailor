@@ -18,6 +18,7 @@ import {
 } from "@/app/config/pricing";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import { getStoredUtmParams } from "@/app/utils/utm";
+import { fetchCheckoutWithRefreshRetry } from "@/app/utils/checkoutFetch";
 
 function readAffiliateCookie(): string | undefined {
   if (typeof document === "undefined") return undefined;
@@ -133,13 +134,7 @@ export default function PricingPage() {
       }
 
       trackFunnel(FUNNEL_EVENTS.CHECKOUT_STARTED, { step: "checkout", source: "pricing_page", tier, authenticated: Boolean(user?.id) });
-      const res = await fetch("/api/stripe/create-checkout", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const res = await fetchCheckoutWithRefreshRetry({
           tier,
           resumeId: "",
           ...(user?.id
@@ -148,8 +143,7 @@ export default function PricingPage() {
           ...(readAffiliateCookie() ? { affiliateRef: readAffiliateCookie() } : {}),
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
           utm: getStoredUtmParams(),
-        }),
-      });
+        }, Boolean(user?.id));
 
       const data = await res.json();
 

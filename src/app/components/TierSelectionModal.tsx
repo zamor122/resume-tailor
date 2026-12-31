@@ -12,6 +12,7 @@ import {
 } from "@/app/config/pricing";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import { getStoredUtmParams } from "@/app/utils/utm";
+import { fetchCheckoutWithRefreshRetry } from "@/app/utils/checkoutFetch";
 import { useGamification } from "@/app/contexts/GamificationContext";
 
 function readAffiliateCookie(): string | undefined {
@@ -114,13 +115,7 @@ export default function TierSelectionModal({
         }
       }
 
-      const res = await fetch("/api/stripe/create-checkout", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const res = await fetchCheckoutWithRefreshRetry({
           tier,
           resumeId: resumeId || "",
           ...(user?.id
@@ -129,8 +124,7 @@ export default function TierSelectionModal({
           ...(readAffiliateCookie() ? { affiliateRef: readAffiliateCookie() } : {}),
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
           utm: getStoredUtmParams(),
-        }),
-      });
+        }, Boolean(user?.id));
 
       const data = await res.json();
 

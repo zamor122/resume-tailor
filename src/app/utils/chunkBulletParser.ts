@@ -251,7 +251,7 @@ export function parseChunkBulletsResponse(params: {
             (matchedKw.length
               ? `Shows the job's ${matchedKw.map((k) => `“${k}”`).join(" and ")} requirement in this bullet`
               : hasMetric
-                ? "Added the concrete number from your own evidence"
+                ? "Surfaced a concrete number from your resume"
                 : "Rewrote this bullet to name the work itself"),
           keywords: matchedKw,
           category: hasMetric ? "metric" : matchedKw.length > 0 ? "keyword" : "action_verb",
@@ -317,7 +317,7 @@ export function parseChunkBulletsResponse(params: {
         reason: matchedKw.length
           ? `Shows the job's ${matchedKw.map((k) => `“${k}”`).join(" and ")} requirement in this bullet`
           : hasMetric
-            ? "Added the concrete number from your own evidence"
+            ? "Surfaced a concrete number from your resume"
             : "Rewrote this bullet to name the work itself",
         keywords: matchedKw,
         category: hasMetric ? "metric" : matchedKw.length > 0 ? "keyword" : "action_verb",

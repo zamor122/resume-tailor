@@ -155,7 +155,7 @@ describe("Futureproof API Routes", () => {
         body: JSON.stringify({
           resumeText: SAMPLE_DOCTOR_RESUME,
           industry: "healthcare",
-          useIndustryStandards: true,
+          attestations: [{ id: "nuance-dax-copilot", status: "used" }, { id: "abridge-clinical", status: "used" }],
         }),
       });
 
@@ -201,7 +201,7 @@ describe("Futureproof API Routes", () => {
         body: JSON.stringify({
           resumeText: SAMPLE_DOCTOR_RESUME,
           industry: "healthcare",
-          selectedToolIds: ["nuance-dax-copilot", "abridge-clinical"],
+          attestations: [{ id: "nuance-dax-copilot", status: "used" }, { id: "abridge-clinical", status: "used" }],
         }),
       });
 
@@ -252,7 +252,7 @@ describe("Futureproof API Routes", () => {
           resumeText: SAMPLE_DOCTOR_RESUME,
           industry: "finance_accounting",
           hasRecentRoles: false,
-          useIndustryStandards: true,
+          attestations: [{ id: "copilot-for-finance", status: "used", sinceYear: 2024 }],
         }),
       });
 
