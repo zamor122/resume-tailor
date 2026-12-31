@@ -637,7 +637,7 @@ export default function SplitScreenTailorView() {
     recordAgentStep(5, "Checking requirements...", "Requirements Check");
     playSfx("click");
 
-    // Guided elicitation: ask 3-5 plain questions ONCE, after the job is known and
+    // Guided elicitation: ask 3 targeted plain questions ONCE, after the job is known and
     // before tailoring, so we can surface true specifics the resume omitted.
     // If the candidate already answered these questions in a previous session,
     // we repopulate the answers and avoid re-asking them (instant 1-click tailoring!).

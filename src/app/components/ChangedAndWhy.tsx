@@ -11,6 +11,7 @@ import {
 } from "@/app/utils/addedKeywordTracker";
 import { containsLockedPlaceholder } from "@/app/utils/gatingSanitizer";
 import AddedKeywordReactionBanner from "./AddedKeywordReactionBanner";
+import TruthReceipt from "./TruthReceipt";
 
 export interface ChangedAndWhyProps {
   suggestions?: ResumeSuggestion[];
@@ -26,6 +27,9 @@ export interface ChangedAndWhyProps {
   matchScore?: number | null;
   matchedKeywords?: string[];
   missingKeywords?: string[];
+  rubricVersion?: string | null;
+  modelVersion?: string | null;
+  inputHash?: string | null;
 }
 
 interface ShownChange {
@@ -37,6 +41,7 @@ interface ShownChange {
   reason: string | null;
   addedMissingKeywords: string[];
   reaction?: SuggestionReaction;
+  status?: string;
 }
 
 /**
@@ -60,8 +65,12 @@ export default function ChangedAndWhy({
   matchScore,
   matchedKeywords = [],
   missingKeywords = [],
+  rubricVersion,
+  modelVersion,
+  inputHash,
 }: ChangedAndWhyProps) {
   const [localReactions, setLocalReactions] = useState<Record<string, SuggestionReaction>>({});
+  const [localStatuses, setLocalStatuses] = useState<Record<string, string>>({});
 
   // Sync any persisted reactions from incoming suggestions
   useEffect(() => {
@@ -91,9 +100,10 @@ export default function ChangedAndWhy({
           reason: plainEnglishReason(s),
           addedMissingKeywords: resolveSuggestionAddedKeywords(s, originalResume),
           reaction: localReactions[s.id] ?? s.reaction,
+          status: localStatuses[s.id] ?? s.status,
         };
       });
-  }, [suggestions, originalResume, localReactions]);
+  }, [suggestions, originalResume, localReactions, localStatuses]);
 
   const handleReact = (change: ShownChange, reaction: SuggestionReaction) => {
     setLocalReactions((prev) => ({ ...prev, [change.id]: reaction }));
@@ -111,6 +121,15 @@ export default function ChangedAndWhy({
       accessToken,
       sessionId,
     });
+  };
+
+  const handleStatus = (change: ShownChange, status: "accepted" | "rejected") => {
+    setLocalStatuses((prev) => ({ ...prev, [change.id]: status }));
+    if (onSuggestionsChange) {
+      onSuggestionsChange(
+        (suggestions || []).map((s) => (s.id === change.id ? { ...s, status } : s))
+      );
+    }
   };
 
   if (changes.length === 0) {
@@ -187,7 +206,7 @@ export default function ChangedAndWhy({
           {count} meaningful {count === 1 ? "change" : "changes"} applied. Your original wording on the left, the tailored high-impact version on the right.
         </p>
       </header>
-
+      <TruthReceipt beforeScore={beforeScore} matchScore={matchScore} rubricVersion={rubricVersion} modelVersion={modelVersion} inputHash={inputHash} matchedKeywords={matchedKeywords} missingKeywords={missingKeywords} />
       <ul className="space-y-4">
         {changes.map((change, idx) => (
           <li
@@ -250,6 +269,13 @@ export default function ChangedAndWhy({
                 <span className="text-xs font-mono font-medium text-[#1C2028] leading-relaxed">
                   {change.reason}
                 </span>
+              </div>
+            )}
+            {!change.isLocked && (
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="Accept this change" aria-pressed={change.status === "accepted"} onClick={() => handleStatus(change, "accepted")} className={`px-3 py-1.5 text-[11px] font-mono font-bold uppercase border-2 border-[#1C2028] ${change.status === "accepted" ? "bg-[#10B981] text-white" : "bg-white text-[#1C2028]"}`}>✓ Accept</button>
+                <button type="button" aria-label="Deny this change" aria-pressed={change.status === "rejected"} onClick={() => handleStatus(change, "rejected")} className={`px-3 py-1.5 text-[11px] font-mono font-bold uppercase border-2 border-[#1C2028] ${change.status === "rejected" ? "bg-[#FF5722] text-white" : "bg-white text-[#1C2028]"}`}>✕ Deny</button>
+                {change.status === "rejected" && <span className="text-[11px] font-mono text-gray-600">Denied — your original stays.</span>}
               </div>
             )}
             <AddedKeywordReactionBanner

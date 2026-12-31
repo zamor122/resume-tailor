@@ -613,6 +613,8 @@ export async function POST(req: NextRequest) {
                 resumeId: cachedResumeId || undefined,
                 rubricVersion: cachedWinner.rubricVersion,
                 modelVersion: cachedWinner.modelVersion,
+                inputHash,
+                reproducibilityReceipt: { inputHash, rubricVersion: cachedWinner.rubricVersion, modelVersion: cachedWinner.modelVersion, cached: true },
                 cached: true,
                 remainingAudits:
                   remainingAuditsBeforeRun === null
@@ -1116,6 +1118,8 @@ export async function POST(req: NextRequest) {
           remainingAudits: updatedRemainingAudits,
           rubricVersion: RUBRIC_VERSION,
           modelVersion: resolvedModelVersion,
+          inputHash,
+          reproducibilityReceipt: { inputHash, rubricVersion: RUBRIC_VERSION, modelVersion: resolvedModelVersion, cached: false },
           outputLanguage: effectiveOutputLanguage,
           tailoringPreferences: preferences,
           discoveredJobs: agentResult.discoveredJobs,

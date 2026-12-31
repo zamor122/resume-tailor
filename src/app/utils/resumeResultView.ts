@@ -68,7 +68,13 @@ export interface ResumeResultData {
     atsKeywordsMatched?: number;
     activeVoiceConversions?: number;
     sectionsOptimized?: number;
+    rubricVersion?: string;
+    modelVersion?: string;
   };
+  rubricVersion?: string | null;
+  modelVersion?: string | null;
+  inputHash?: string | null;
+  reproducibilityReceipt?: { inputHash?: string; rubricVersion?: string; modelVersion?: string; cached?: boolean } | null;
   freeReveal?: { section: string; originalText: string; improvedText: string } | null;
   resumeId?: string;
   isUnlocked: boolean;
@@ -128,6 +134,10 @@ export function mapResumeRetrieveResponse(
     segments: Array.isArray(json.segments) ? json.segments : undefined,
     isGuestRun: json.isGuestRun === true,
     guestExpiresAt: typeof json.guestExpiresAt === "string" ? json.guestExpiresAt : null,
+    rubricVersion: json.rubricVersion ?? json.improvementMetrics?.rubricVersion ?? null,
+    modelVersion: json.modelVersion ?? json.improvementMetrics?.modelVersion ?? null,
+    inputHash: json.inputHash ?? json.reproducibilityReceipt?.inputHash ?? null,
+    reproducibilityReceipt: json.reproducibilityReceipt ?? null,
     suggestions: (json.suggestions || json.improvementMetrics?.suggestions || json.formatSpec?.suggestions || []) as ResumeSuggestion[],
     sectionGroups: (json.sectionGroups || json.formatSpec?.sectionGroups || json.improvementMetrics?.sectionGroups || ((json.suggestions || json.formatSpec?.suggestions) && json.originalResume ? groupSuggestionsBySection((json.suggestions || json.formatSpec?.suggestions), json.resumeAST || json.formatSpec?.resumeAST, json.originalResume) : undefined)) as ResumeSectionGroup[] | undefined,
     resumeAST: (json.resumeAST || json.formatSpec?.resumeAST || json.improvementMetrics?.resumeAST || undefined) as ParsedResumeForReassemble | undefined,

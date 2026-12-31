@@ -24,4 +24,4 @@ export interface ElicitationFact {
 }
 
 export const ELICITATION_MIN_QUESTIONS = 3;
-export const ELICITATION_MAX_QUESTIONS = 5;
+export const ELICITATION_MAX_QUESTIONS = 3;

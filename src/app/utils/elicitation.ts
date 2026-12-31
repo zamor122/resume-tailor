@@ -1,7 +1,7 @@
 /**
  * Guided elicitation ("A few things your resume didn't say").
  *
- * Ask 3-5 plain-English questions that surface TRUE specifics the candidate
+ * Ask 3 targeted plain-English questions that surface TRUE specifics the candidate
  * already knows but didn't write down (scale, outcomes, size). The answers are
  * user-supplied facts and are the ONLY place new numbers may come from.
  *
@@ -80,7 +80,7 @@ function isPlainEnglish(question: string): boolean {
 }
 
 /**
- * Prompt asking the model to write 3-5 targeted, plain-English questions about
+ * Prompt asking the model to write exactly 3 targeted, plain-English questions about
  * specifics the resume is missing relative to this job. The model writes
  * QUESTIONS only — never numbers, never answers.
  */
@@ -90,7 +90,7 @@ export function buildElicitationQuestionPrompt(
   jobTitle?: string
 ): string {
   const roleLine = jobTitle?.trim() ? `Target role: ${jobTitle.trim()}\n` : "";
-  return `You are a warm, plain-spoken resume coach. Read the candidate's resume and the job posting, then write 3 to 5 short questions that ask the candidate for TRUE SPECIFICS their resume left out — the kind of concrete detail (scale, results, size, outcomes) that makes a resume land.
+  return `You are a warm, plain-spoken resume coach. Read the candidate's resume and the job posting, then write exactly 3 short questions that ask the candidate for TRUE SPECIFICS their resume left out — the kind of concrete detail (scale, results, size, outcomes) that makes a resume land.
 
 ${roleLine}STRICT RULES:
 - Write QUESTIONS ONLY. Never write example numbers, never suggest a value, never answer the question.
@@ -192,7 +192,7 @@ export function sanitizeElicitationEntities(
 }
 
 /**
- * Parse a model response into 3-5 clean, jargon-free questions.
+ * Parse a model response into 3 clean, jargon-free questions.
  * Returns [] when the model produced nothing usable, so the caller can fall back to the
  * generic questions AND label them as such — padding here used to make a silent model
  * miss indistinguishable from a real generation (the route labelled both "generated").

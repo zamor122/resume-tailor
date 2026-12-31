@@ -126,7 +126,7 @@ describe('parseElicitationQuestions', () => {
     const raw = JSON.stringify(Array.from({ length: 8 }, (_, i) => `Question number ${i + 1} that is long enough?`));
     const qs = parseElicitationQuestions(raw);
     expect(qs.length).toBe(ELICITATION_MAX_QUESTIONS);
-    expect(qs.map((q) => q.id)).toEqual(['q1', 'q2', 'q3', 'q4', 'q5']);
+    expect(qs.map((q) => q.id)).toEqual(['q1', 'q2', 'q3']);
   });
 
   it('pads to the minimum from the honest fallback when the model returns too few', () => {

@@ -526,6 +526,9 @@ export default function ResumeDetailPage() {
                 matchScore={data.matchScore ?? null}
                 matchedKeywords={data.keywordGap?.foundInResume ?? []}
                 missingKeywords={data.keywordGap?.missingKeywords ?? []}
+                rubricVersion={data.rubricVersion ?? data.improvementMetrics?.rubricVersion ?? null}
+                modelVersion={data.modelVersion ?? data.improvementMetrics?.modelVersion ?? null}
+                inputHash={data.inputHash ?? data.reproducibilityReceipt?.inputHash ?? null}
               />
             )}
             {viewMode === "resume" && (
