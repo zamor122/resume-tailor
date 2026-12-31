@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 export const revalidate = 300;
+export const dynamicParams = false; // unknown slugs are real 404s, not soft-404s
 
 export async function generateStaticParams() {
   const posts = await getAllPosts().catch(() => []);
@@ -79,33 +80,6 @@ export default async function BlogPostPage({ params }: PageProps) {
   if (!post) {
     notFound();
   }
-  if (false) {
-    return (
-      <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-16 px-4">
-        <section
-          className="max-w-2xl mx-auto neo-box bg-[#F4F1EA] p-8 border-2 border-[#1C2028] shadow-[4px_4px_0px_#1C2028] rounded-xl text-center"
-          aria-label="Blog post not found"
-        >
-          <span className="text-4xl block mb-2">🔍</span>
-          <h1 className="text-xl font-mono font-bold text-[#1C2028] mb-2">
-            Dispatch Not Found
-          </h1>
-          <p className="text-sm text-gray-600 mb-6 font-mono">
-            The requested manual page does not exist or has moved.
-          </p>
-          <nav aria-label="Breadcrumb">
-            <Link
-              href="/blog"
-              className="neo-btn inline-block bg-[#1C2028] text-white px-5 py-2 text-xs font-mono font-bold uppercase tracking-wider"
-            >
-              ← Return to Manual Index
-            </Link>
-          </nav>
-        </section>
-      </div>
-    );
-  }
-
   const readingMinutes = estimateReadingMinutes(post.body);
   const formattedDate = new Date(post.published_at).toLocaleDateString(
     "en-US",
