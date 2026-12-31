@@ -166,3 +166,15 @@ staging redirect URLs) — never point staging at production data.
 3. CPU budget proven per route or overflow wired for violators.
 4. Shayne approves DNS cutover explicitly. Until then: **no DNS
    changes, no production Pages project, Vercel remains production.**
+
+## 8. Staging build (Dec 30, 2026, ART-151)
+OpenNext adapter `@opennextjs/cloudflare@1.15.0` (compatible with
+Next 16.1.1; newer adapters need Next >=16.2) + wrangler devDeps,
+`open-next.config.ts`, `wrangler.jsonc` (Workers, name
+`airesumetailor-staging`, nodejs_compat, ASSETS binding, no custom
+domain/DNS). Scripts: `cf:build`, `cf:preview`,
+`cf:deploy:staging`. CI job `cloudflare-staging-build` builds the
+Worker on every PR (no deploy, no secrets).
+Deploy needs Shayne's Cloudflare login (`wrangler login`) once, then
+`npm run cf:deploy:staging` -> https://airesumetailor-staging.<account>.workers.dev
+Secrets via `wrangler secret put` (Stripe TEST keys first).
