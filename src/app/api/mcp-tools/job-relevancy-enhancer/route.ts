@@ -3,6 +3,8 @@ import { generateWithFallback } from "@/app/services/model-fallback";
 import { getModelFromSession } from "@/app/utils/model-helper";
 import { parseJSONFromText } from "@/app/utils/json-extractor";
 import { getEnhancementPrompt } from "@/app/prompts/enhancement";
+import { requireAuth } from "@/app/utils/auth";
+import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 
 export const runtime = "nodejs";
 export const preferredRegion = "auto";
@@ -29,6 +31,13 @@ export async function POST(req: NextRequest) {
       sessionId?: string;
     };
 
+    const authResult = await requireAuth(req, { accessToken: (body as {accessToken?: string})?.accessToken });
+    if ("error" in authResult) return authResult.error;
+    const accessInfo = await getAccessInfoServer(authResult.userId);
+    if (!accessInfo?.hasAccess) return NextResponse.json({ error: "Active access pass required." }, { status: 403 });
+    if (typeof baseResume !== "string" || typeof originalResume !== "string" || typeof jobDescription !== "string" || baseResume.length > 60000 || originalResume.length > 60000 || jobDescription.length > 30000) {
+      return NextResponse.json({ error: "Invalid Input", message: "Inputs must be strings within size limits" }, { status: 400 });
+    }
     if (!baseResume || !originalResume || !jobDescription) {
       return NextResponse.json(
         {
@@ -100,7 +109,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "Enhancement failed",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: "Enhancement failed. Please try again.",
       },
       { status: 500 }
     );

@@ -1,6 +1,7 @@
 import type { ResumeSuggestion } from "@/app/agent/state";
 import type { ElicitationFact } from "@/app/types/elicitation";
 import { sanitizeElicitationValue } from "@/app/utils/elicitation";
+import { isNegatedCalibrationAnswer } from "@/app/utils/honestyGrounding";
 
 /**
  * Deterministic quality reconciliation (Dec 30 guest run).
@@ -20,7 +21,7 @@ const SYNONYMS: Record<string, string> = {
 };
 
 export function contentTokens(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9][a-z0-9+#.-]*/g) || [])
+  return (text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu) || [])
     .map((t) => SYNONYMS[t] || t.replace(/(ing|ed|es|s)$/, ""))
     .filter((t) => t.length > 2 && !STOP.has(t));
 }
@@ -119,7 +120,7 @@ export function weaveEvidenceFacts(
       question: sanitizeElicitationValue(f?.question, 180),
       answer: sanitizeElicitationValue(f?.answer, 400),
     }))
-    .filter((f) => f.answer);
+    .filter((f) => f.answer && !isNegatedCalibrationAnswer(f.answer));
   if (!cleanFacts.length) return suggestions;
 
   const out: ResumeSuggestion[] = suggestions.map((s) => ({ ...s, evidenceFacts: s.evidenceFacts ? [...s.evidenceFacts] : undefined }));

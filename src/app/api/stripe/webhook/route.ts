@@ -106,8 +106,10 @@ async function handleCheckoutCompleted(
       return NextResponse.json({ error: "Bulk batch insert failed" }, { status: 500 });
     }
 
+    const { count: existingCodes } = await supabaseAdmin.from("bulk_pass_codes").select("id", { count: "exact", head: true }).eq("batch_id", batchRow.id);
+    if ((existingCodes ?? 0) >= qty) return NextResponse.json({ received: true, bulkBatchId: batchRow.id, duplicate: true }, { status: 200 });
     const codeExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-    const generatedCodes = Array.from({ length: qty }, () => ({
+    const generatedCodes = Array.from({ length: qty - (existingCodes ?? 0) }, () => ({
       batch_id: batchRow.id,
       code: `ART-${randomBytes(4).toString("hex").toUpperCase()}`,
       tier: batchTier,
@@ -286,31 +288,23 @@ async function handleCheckoutCompleted(
       metadata: { tier, source: "access_grant", amount_discount: amountDiscount },
     });
 
-    if (paymentError) {
-      // Both tables are keyed UNIQUE on stripe_session_id, so a Stripe retry is
-      // idempotent: the grant insert hits 23505 and is skipped, and the ledger
-      // row is retried. Fail loudly so a sale can never silently go unrecorded.
+    if (paymentError && paymentError.code !== "23505") {
       console.error("[Webhook] Failed to insert payment record:", paymentError);
-      return NextResponse.json(
-        { error: "Failed to record payment" },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: "Failed to record payment" }, { status: 500 });
     }
 
     // Record affiliate commission attribution held through 7-day refund window (ART-073)
     const affiliateCode = typeof metadata.affiliateRef === "string" ? metadata.affiliateRef.trim() : "";
     if (affiliateCode && amountTotal > 0) {
-      const holdUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      await supabaseAdmin.from("affiliate_attributions").insert({
+      const { error: affErr } = await supabaseAdmin.from("affiliate_attributions").upsert({
         affiliate_code: affiliateCode,
-        referred_user_id: userId,
-        referred_email: guestEmail || null,
+        user_id: userId,
         stripe_session_id: session.id,
-        gross_amount_cents: amountTotal,
-        commission_cents: affiliatePayoutsActive() ? Math.round(amountTotal * 0.5) : 0, // payouts inactive: attribution recorded, nothing payable
-        commission_status: "held",
-        hold_until: holdUntil,
-      });
+        source_type: "link",
+        commission_cents: affiliatePayoutsActive() ? Math.round(amountTotal * 0.5) : 0,
+        status: "pending",
+      }, { onConflict: "stripe_session_id", ignoreDuplicates: true });
+      if (affErr) console.error("[Webhook] Affiliate attribution failed:", affErr);
     }
   } catch (err) {
     console.error("[Webhook] Error inserting payment record:", err);

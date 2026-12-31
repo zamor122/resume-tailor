@@ -77,7 +77,7 @@ function AuthCallbackPageInner() {
       }
     };
 
-    handleCallback();
+    handleCallback().catch(() => { setError("Sign-in could not be completed. Please try again."); setTimeout(() => router.push("/?auth_error=true"), 2000); });
   }, [searchParams, router, user, loading, refreshSession]);
 
   if (error) {

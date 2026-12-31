@@ -187,7 +187,7 @@ describe('POST /api/stripe/create-checkout', () => {
       success_url: 'https://app.resumetailor.ai/success?session_id={CHECKOUT_SESSION_ID}',
       cancel_url: 'https://app.resumetailor.ai/',
       customer_email: 'candidate@example.com',
-    });
+    }, expect.objectContaining({ idempotencyKey: expect.any(String) }));
   });
 
   it('should sanitize returnUrl to prevent open redirects', async () => {
@@ -203,9 +203,8 @@ describe('POST /api/stripe/create-checkout', () => {
 
     await POST(reqMalicious);
     expect(mockCreateSession).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        cancel_url: 'https://app.resumetailor.ai/',
-      })
+      expect.objectContaining({ cancel_url: 'https://app.resumetailor.ai/' }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) })
     );
 
     // Legitimate same-origin returnUrl
@@ -220,9 +219,8 @@ describe('POST /api/stripe/create-checkout', () => {
 
     await POST(reqLegit);
     expect(mockCreateSession).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        cancel_url: 'https://app.resumetailor.ai/pricing?ref=upgrade',
-      })
+      expect.objectContaining({ cancel_url: 'https://app.resumetailor.ai/pricing?ref=upgrade' }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) })
     );
   });
 
@@ -270,7 +268,8 @@ describe('POST /api/stripe/create-checkout', () => {
       expect.objectContaining({
         line_items: [{ price: 'price_2d_test', quantity: 1 }],
         metadata: expect.objectContaining({ tier: '2D', durationDays: '7' }),
-      })
+      }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) })
     );
   });
 

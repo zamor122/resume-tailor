@@ -6,8 +6,10 @@ export const runtime = "nodejs";
 export const preferredRegion = "auto";
 export const maxDuration = 60;
 
+class UpstreamError extends Error { constructor(message: string, public status: number) { super(message); } }
 async function runHumanizeStream(
   baseUrl: string,
+  forwardHeaders: Record<string,string>,
   params: {
     resume: string;
     jobDescription: string;
@@ -27,7 +29,7 @@ async function runHumanizeStream(
 }> {
   const response = await fetch(`${baseUrl}/api/humanize/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...forwardHeaders },
     body: JSON.stringify({
       resume: params.resume,
       jobDescription: params.jobDescription,
@@ -39,7 +41,7 @@ async function runHumanizeStream(
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
-    throw new Error(err.message || err.error || "Humanize stream failed");
+    throw new UpstreamError(err.message || err.error || "Humanize stream failed", response.status);
   }
 
   const reader = response.body?.getReader();
@@ -129,8 +131,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    resume = body.resume || "";
-    jobDescription = body.jobDescription || "";
+    resume = typeof body.resume === "string" ? body.resume : "";
+    jobDescription = typeof body.jobDescription === "string" ? body.jobDescription : "";
     sessionId = body.sessionId;
     modelKey = body.modelKey;
     userId = body.userId;
@@ -150,7 +152,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const baseUrl = req.nextUrl.origin;
-    const result = await runHumanizeStream(baseUrl, {
+    const fwd: Record<string,string> = {};
+    for (const h of ["cookie","authorization","x-forwarded-for","x-real-ip"]) { const v = req.headers.get(h); if (v) fwd[h]=v; }
+    const result = await runHumanizeStream(baseUrl, fwd, {
       resume: resume.trim(),
       jobDescription: jobDescription.trim(),
       sessionId,
@@ -197,6 +201,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (error instanceof UpstreamError && error.status >= 400 && error.status < 500) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : "An unknown error occurred";
     await trackEventServer("resume_tailor_error", {
       endpoint: "tailor",

@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
   try {
     // Delete user-owned rows across all tables containing resume/profile data
-    await Promise.allSettled([
+    const deleteResults = await Promise.allSettled([
       supabaseAdmin.from("resumes").delete().eq("user_id", userId),
       supabaseAdmin.from("master_resumes").delete().eq("user_id", userId),
       supabaseAdmin.from("linkedin_sync_profiles").delete().eq("user_id", userId),
@@ -59,6 +59,11 @@ export async function POST(req: NextRequest) {
         .update({ is_active: false, revoked_at: new Date().toISOString(), revoked_reason: "account_deleted" })
         .eq("user_id", userId),
     ]);
+    const failedDeletes = deleteResults.filter((r) => r.status === "rejected" || (r.status === "fulfilled" && (r.value as { error?: unknown })?.error));
+    if (failedDeletes.length > 0) {
+      console.error("[AccountDelete] Data deletion incomplete:", failedDeletes.length);
+      return apiErrorResponse({ code: "DELETE_INCOMPLETE", message: "We could not delete all of your data, so your account was not deleted. Please try again or contact hello@airesumetailor.com.", status: 500, requestId: parsed.requestId });
+    }
 
     const rawToken = extractAuthToken(req, { accessToken: parsed.data.accessToken });
     if (rawToken) {

@@ -40,6 +40,7 @@ function SuccessPageInner() {
       try {
         const res = await fetch("/api/stripe/verify-payment", {
           method: "POST",
+          signal: AbortSignal.timeout(15000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionId }),
         });

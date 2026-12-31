@@ -18,7 +18,7 @@ export interface CachedTailorPayload {
   modelVersion: string;
 }
 
-const memoryResultCache = new Map<string, CachedTailorPayload>();
+const memoryResultCache = new Map<string, { payload: CachedTailorPayload; expiresAtMs: number }>();
 
 /** JSON.stringify with recursively sorted object keys (array order preserved). */
 function stableStringify(value: unknown): string {
@@ -31,7 +31,7 @@ function stableStringify(value: unknown): string {
 }
 
 function normalizeForHash(s: string): string {
-  return (s || "").replace(/\r\n/g, "\n").trim().replace(/\s+/g, " ");
+  return (s || "").replace(/\r\n/g, "\n").split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").trim();
 }
 
 /**
@@ -75,20 +75,22 @@ export async function getCachedTailorWinner(
   inputHash: string
 ): Promise<CachedTailorPayload | null> {
   const local = memoryResultCache.get(inputHash);
-  if (local) return local;
+  if (local && local.expiresAtMs > Date.now() && local.payload.rubricVersion === RUBRIC_VERSION) return local.payload;
+  if (local) memoryResultCache.delete(inputHash);
 
   try {
     const { data, error } = await supabaseAdmin
       .from("tailor_result_cache")
-      .select("payload, model_version, rubric_version")
+      .select("payload, model_version, rubric_version, expires_at")
       .eq("input_hash", inputHash)
       .eq("rubric_version", RUBRIC_VERSION)
       .maybeSingle();
 
     if (error || !data?.payload) return null;
+    if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) return null;
     const payload = data.payload as CachedTailorPayload;
     if (memoryResultCache.size > 200) memoryResultCache.clear();
-    memoryResultCache.set(inputHash, payload);
+    memoryResultCache.set(inputHash, { payload, expiresAtMs: data.expires_at ? new Date(data.expires_at).getTime() : Date.now() + 3600_000 });
     return payload;
   } catch {
     return null;
@@ -100,7 +102,7 @@ export async function saveCachedTailorWinner(
   payload: CachedTailorPayload
 ): Promise<void> {
   if (memoryResultCache.size > 200) memoryResultCache.clear();
-  memoryResultCache.set(inputHash, payload);
+  memoryResultCache.set(inputHash, { payload, expiresAtMs: Date.now() + 30 * 24 * 60 * 60 * 1000 });
 
   const cacheKey = `tailor:${payload.modelVersion}:${payload.rubricVersion}:${inputHash}`;
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();

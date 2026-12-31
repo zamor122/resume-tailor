@@ -282,7 +282,7 @@ export default function AuthModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
+                  className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] "
                   placeholder="you@example.com"
                 />
               </div>
@@ -338,7 +338,7 @@ export default function AuthModal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
+                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] "
                     placeholder="you@example.com"
                   />
                 </div>
@@ -367,7 +367,7 @@ export default function AuthModal({
                     required
                     minLength={mode === "signup" ? 12 : 6}
                     aria-describedby={mode === "signup" ? "password-policy-hint" : undefined}
-                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] focus:outline-none focus:ring-0"
+                    className="w-full px-3 py-2 rounded-lg bg-white border-2 border-[#1C2028] text-[#1C2028] placeholder-gray-400 font-mono text-base sm:text-xs shadow-[2px_2px_0px_#1C2028] "
                     placeholder="••••••••••••"
                   />
                   {mode === "signup" && (

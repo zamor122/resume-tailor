@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
             <span>DATA PRIVACY</span>
           </div>
           <h1 className="text-3xl md:text-4xl font-mono font-extrabold text-[#1C2028] mb-2">Privacy Policy</h1>
-          <p className="text-gray-600 font-mono text-xs mb-8">Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+          <p className="text-gray-600 font-mono text-xs mb-8">Last updated: December 30, 2026</p>
 
           <div className="space-y-8 text-gray-700 text-sm leading-relaxed">
             <section>

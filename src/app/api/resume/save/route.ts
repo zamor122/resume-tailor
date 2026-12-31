@@ -41,6 +41,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (typeof originalResume !== "string" || typeof tailoredResume !== "string" || tailoredResume.length > 120000 || JSON.stringify(improvementMetrics ?? {}).length > 200000 || JSON.stringify(suggestions ?? []).length > 200000 || JSON.stringify(formatSpec ?? {}).length > 50000) {
+      return NextResponse.json({ error: "Payload too large or invalid" }, { status: 413 });
+    }
     const capError = validateTextFieldCaps({
       resume: originalResume,
       jobDescription: typeof jobDescription === "string" ? jobDescription : undefined,

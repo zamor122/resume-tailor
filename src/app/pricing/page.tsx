@@ -506,7 +506,7 @@ export default function PricingPage() {
                 Coaches &amp; Universities
               </Link>
               <Link href="/affiliates" className="min-h-[44px] inline-flex items-center underline font-bold text-[#1C2028]">
-                Affiliate Program (25%)
+                Affiliate Program (50%)
               </Link>
             </div>
           </div>

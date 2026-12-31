@@ -23,7 +23,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/private/'],
+        disallow: ['/api/', '/private/', '/auth/', '/success', '/resume/', '/preview-neo', '/design-lab'],
       },
       {
         userAgent: AI_CRAWLERS,
