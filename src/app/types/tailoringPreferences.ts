@@ -23,7 +23,7 @@ export interface TailoringPreferences {
 
 export const DEFAULT_PREFERENCES: TailoringPreferences = {
   intensity: 'targeted',
-  metricsMode: 'placeholders',
+  metricsMode: 'strict',
   seniorityLevel: 'senior',
   sectionsToModify: { summary: true, experience: true, skills: true },
 };

@@ -76,13 +76,13 @@ export function buildMetricsInstruction(mode: MetricsMode): string {
 - Use ONLY numbers, percentages, and metrics already present in the original resume.
 - Do not invent, estimate, or infer new metrics. If a bullet lacks a metric in the original, keep it metric-free.`;
     case "placeholders":
-      return `METRICS MODE — SMART PLACEHOLDERS [X%]:
-- Where a bullet clearly implies measurable impact but no exact number is given, insert an editable bracketed placeholder inline: e.g. "increasing output by [X%]", "reducing turnaround time by [Y hours]", "supporting [N] concurrent cases".
-- Use at most one bracketed placeholder per bullet. Do not invent exact numbers.`;
+      return `METRICS MODE — STRICT (KEEP ORIGINAL NUMBERS ONLY):
+- Use ONLY numbers already present in the original resume or candidate-supplied facts.
+- Never insert bracketed placeholders like [X%] and never invent metrics.`;
     case "benchmarks":
       return `METRICS MODE — INDUSTRY KPI BENCHMARKS:
 - Re-frame accomplishments using standard industry KPI frameworks relevant to the target role (e.g. volume handled, cycle time, accuracy, utilization, conversion rate, budget efficiency).
-- Quantify context realistically based on the candidate's actual responsibilities and domain scale.`;
+- Use ONLY numbers already in the original resume or candidate-supplied facts. Never estimate or invent a figure to fit a KPI framework.`;
   }
 }
 

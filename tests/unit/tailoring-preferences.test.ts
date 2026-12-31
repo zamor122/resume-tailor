@@ -29,8 +29,9 @@ describe("Tailoring Preferences & Controlling Levers", () => {
     expect(strict).toContain("STRICT (KEEP ORIGINAL NUMBERS ONLY)");
 
     const placeholders = buildMetricsInstruction("placeholders");
-    expect(placeholders).toContain("SMART PLACEHOLDERS [X%]");
-    expect(placeholders).toContain("bracketed placeholder");
+    // Placeholders mode no longer instructs inserting [X%] into a resume.
+    expect(placeholders).toContain("STRICT (KEEP ORIGINAL NUMBERS ONLY)");
+    expect(placeholders).toContain("Never insert bracketed placeholders");
 
     const benchmarks = buildMetricsInstruction("benchmarks");
     expect(benchmarks).toContain("INDUSTRY KPI BENCHMARKS");

@@ -24,7 +24,9 @@ export async function POST(req: NextRequest) {
     const { action, versions, currentResume, compareWith, sessionId, modelKey } = await req.json();
     
     // Use sessionId if provided, otherwise use a default key
-    const storageKey = sessionId || 'default';
+    if (typeof sessionId !== 'string' || sessionId.length < 32) return NextResponse.json({ error: 'A session token of at least 32 characters is required' }, { status: 400 });
+    if (typeof currentResume === 'string' && currentResume.length > 60000) return NextResponse.json({ error: 'Resume too large' }, { status: 413 });
+    const storageKey = sessionId;
     
     // Initialize storage for this session if it doesn't exist
     if (!versionStore.has(storageKey)) {
@@ -53,7 +55,7 @@ export async function POST(req: NextRequest) {
       newVersion.jobTitle = currentResume.match(/(?:title|position|role):\s*(.+)/i)?.[1] || undefined;
       newVersion.relevancyScore = undefined;
       // Save to storage
-      sessionVersions.push(newVersion);
+      sessionVersions.push(newVersion); while (sessionVersions.length > 20) sessionVersions.shift(); if (versionStore.size > 500) versionStore.delete(versionStore.keys().next().value as string);
       versionStore.set(storageKey, sessionVersions);
 
       return NextResponse.json({

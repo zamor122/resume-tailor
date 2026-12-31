@@ -108,8 +108,21 @@ export async function reassembleAndScoreNode(
     state.userSuppliedFacts || [],
     resumeAST?.experience || []
   ).filter((sug) => !isTrivialRewrite(sug));
+  // Templated repetition guard: the same appended clause on multiple bullets
+  // reads as keyword stuffing and tanks the deterministic score. Keep the
+  // first occurrence, revert later duplicates to their original bullet.
+  const seenAddedClauses = new Set<string>();
+  const dedupedSuggestions = wovenSuggestions.filter((sug) => {
+    const orig = (sug.originalText || "").trim().toLowerCase();
+    const sugg = (sug.suggestedText || "").trim().toLowerCase();
+    const added = sugg.startsWith(orig.replace(/\.$/, "")) ? sugg.slice(orig.replace(/\.$/, "").length).trim() : "";
+    if (added.length < 20) return true;
+    if (seenAddedClauses.has(added)) return false;
+    seenAddedClauses.add(added);
+    return true;
+  });
   activeSuggestions.length = 0;
-  activeSuggestions.push(...wovenSuggestions);
+  activeSuggestions.push(...dedupedSuggestions);
 
   // 1b. Honesty & Grounding Gate (ART-040 / ART-067): strip unverified claims & placeholders
   const gated = enforceCandidateHonestyGate({
@@ -160,7 +173,7 @@ export async function reassembleAndScoreNode(
     const detBefore = scoreResumeDeterministically({ resumeText: rawResume, jobDescription: jd });
     const detAfter = scoreResumeDeterministically({ resumeText: finalResume, jobDescription: jd });
     beforeScore = detBefore.score;
-    afterScore = Math.max(beforeScore, detAfter.score);
+    afterScore = detAfter.score; // report truth; floor guarantee is candidate selection, not score masking
     emitAgentProgress({
       step: "finalizing",
       tool: "Deterministic Scorer",
@@ -169,16 +182,16 @@ export async function reassembleAndScoreNode(
     });
   } else if (detKeywordPanel) {
     beforeScore = baselineScore;
-    afterScore = Math.max(beforeScore, detKeywordPanel.matchPercent);
+    afterScore = detKeywordPanel.matchPercent;
   }
 
   // 5. Count metrics from what was ACTUALLY applied.
-  const placeholderCount = (finalResume.match(/\[[^\]]+\]/g) || []).length;
+  const placeholderCount = 0; // placeholders are stripped above; none are injected metrics
   const bulletsRewritten = vettedSuggestions.filter((s) => !(s as { honestyReverted?: boolean }).honestyReverted).length;
 
-  const beforeKeywordGap = computeKeywordGap(keywordResult, rawResume);
-  const keywordsAdded = keywordGap.foundInResume.filter(
-    (kw) => !beforeKeywordGap.foundInResume.includes(kw)
+  const finalKeywordGap = jd ? computeKeywordPanel(finalResume, jd) : keywordGap;
+  const keywordsAdded = finalKeywordGap.foundInResume.filter(
+    (kw) => !keywordGap.foundInResume.includes(kw)
   ).length;
 
   const improvementMetrics: ImprovementMetrics = {

@@ -131,7 +131,7 @@ export default async function BlogIndexPage() {
         <div className="pt-6">
           <BlogCtaBanner
             title="Ready to Boost Your ATS Score?"
-            subtitle="Join over 10,000+ job seekers who tailor their resumes with TailorBot MK-II."
+            subtitle="Tailor your resume truthfully with TailorBot MK-II."
             buttonText="⚡ OPTIMIZE MY RESUME NOW"
           />
         </div>

@@ -46,9 +46,9 @@ export const SCORE_FILLER_STOPLIST = new Set<string>([
 ]);
 
 const SYNONYM_EQUIVALENCE: Record<string, string[]> = {
-  "node.js": ["nodejs", "node js", "node"],
+  "node.js": ["nodejs", "node js"],
   "react.js": ["reactjs", "react js", "react"],
-  "next.js": ["nextjs", "next js", "next"],
+  "next.js": ["nextjs", "next js"],
   "typescript": ["ts"],
   "javascript": ["js", "ecmascript"],
   "postgresql": ["postgres", "psql"],
@@ -117,10 +117,12 @@ function termAppearsInText(term: string, normalizedText: string): boolean {
     }
   }
 
+  const techTerms = new Set([...Object.keys(SYNONYM_EQUIVALENCE), ...Object.values(SYNONYM_EQUIVALENCE).flat()]);
   for (const v of variants) {
     if (!v) continue;
+    const suffix = techTerms.has(v) || v.includes(".") ? "" : "(?:s|es|ed|ing)?";
     const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}_])${escapeRegex(v)}(?:s|es|ed|ing)?(?![\\p{L}\\p{N}_])`,
+      `(?<![\\p{L}\\p{N}_])${escapeRegex(v)}${suffix}(?![\\p{L}\\p{N}_])`,
       "iu"
     );
     if (pattern.test(normalizedText)) return true;
@@ -243,8 +245,8 @@ export function computeKeywordPanel(
     totalKeywords > 0 ? Math.round((foundInResume.length / totalKeywords) * 100) : 0;
 
   return {
-    foundInResume: foundInResume.slice(0, 12),
-    missingKeywords: missingKeywords.slice(0, 10),
+    foundInResume,
+    missingKeywords,
     totalKeywords,
     matchedCount: foundInResume.length,
     matchPercent,
@@ -441,7 +443,7 @@ export function scoreResumeDeterministically(params: {
       const value = m[1].replace(/,/g, "");
       const unit = (m[3] || m[2] || "").toLowerCase();
       if (!unit) continue;
-      if (/^(19|20)\d{2}$/.test(value) && unit === "years") continue;
+      if (/^(19|20)\d{2}$/.test(value)) continue; // bare calendar years are dates, not quantities
       quantifiedFacts.add(`${value} ${unit}`);
     }
     for (const m of line.matchAll(/\$\d[\d,.]*/g)) quantifiedFacts.add(m[0]);

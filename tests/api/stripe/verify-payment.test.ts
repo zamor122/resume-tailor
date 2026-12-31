@@ -79,11 +79,8 @@ describe('POST /api/stripe/verify-payment', () => {
     expect(data.status).toBe('paid');
     // Buyer PII must NOT be returned by an endpoint that cannot verify ownership.
     expect(data.customer_email).toBeUndefined();
-    expect(data.metadata).toEqual({
-      tier: '7D',
-      userId: 'user-xyz',
-      resumeId: 'resume-abc',
-    });
+    // Allowlisted metadata only: userId/email/affiliateRef never leak.
+    expect(data.metadata).toEqual({ tier: '7D', durationDays: null, resumeId: 'resume-abc' });
   });
 
   it('should return 500 when Stripe retrieval fails', async () => {

@@ -49,8 +49,8 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const limit = Math.min(Math.max(1, parseInt(searchParams.get('limit') || '50', 10)), 100);
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
+    const limitRaw = parseInt(searchParams.get('limit') || '50', 10); const limit = Math.min(Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 50), 100);
+    const pageRaw = parseInt(searchParams.get('page') || '1', 10); const page = Math.max(1, Number.isFinite(pageRaw) ? pageRaw : 1);
     const start = (page - 1) * limit;
 
     let resumeQuery = supabaseAdmin

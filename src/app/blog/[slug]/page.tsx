@@ -8,6 +8,7 @@ import { safeJsonLd } from "@/app/utils/safeJsonLd";
 import BlogCtaBanner from "@/app/components/BlogCtaBanner";
 import ArticleReadTracker from "@/app/components/ArticleReadTracker";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 export const revalidate = 300;
 
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const post = await getPostBySlug(slug);
   if (!post) {
-    return { title: "Post Not Found" };
+    return { title: "Post Not Found", robots: { index: false, follow: false } };
   }
   const url = `${SITE_URL}/blog/${slug}`;
   // Root layout template appends " | AI Resume Tailor"; clamp slug title cleanly to avoid bloated >75ch SERP titles (ART-140)
@@ -76,6 +77,9 @@ export default async function BlogPostPage({ params }: PageProps) {
   const post = await getPostBySlug(slug);
 
   if (!post) {
+    notFound();
+  }
+  if (false) {
     return (
       <div className="min-h-screen bg-[#FAF7F0] text-[#1C2028] py-16 px-4">
         <section

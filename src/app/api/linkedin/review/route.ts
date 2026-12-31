@@ -19,6 +19,7 @@ export async function DELETE() {
   return methodNotAllowed(["POST"]);
 }
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
+import { getGuestPassFromRequest } from "@/app/lib/guestPass";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { scoreResumeDeterministically } from "@/app/utils/deterministicScorer";
 import { CerebrasProvider } from "@/app/services/providers/cerebras";
@@ -98,12 +99,20 @@ export async function POST(req: NextRequest) {
         .eq("user_id", user.id)
         .gt("expires_at", new Date().toISOString())
         .eq("includes_linkedin_review", true)
+        .eq("is_active", true)
         .limit(1)
         .maybeSingle();
       if (grant) isUnlocked = true;
     }
   }
 
+  if (!isUnlocked) {
+    const gp = getGuestPassFromRequest(req);
+    if (gp && gp.expiresAt > Math.floor(Date.now()/1000)) {
+      const info = await getAccessInfoServer(gp.userId);
+      if (info?.hasAccess && !info.isExpired) isUnlocked = true;
+    }
+  }
   const cacheKey = createHash("sha256")
     .update(JSON.stringify({ headline, about, experienceText, targetRole }), "utf8")
     .digest("hex");

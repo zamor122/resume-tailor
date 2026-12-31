@@ -176,19 +176,21 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await supabaseAdmin.from("access_grants").insert({
+    const { error: grantError } = await supabaseAdmin.from("access_grants").insert({
       user_id: user.id,
       tier_purchased: codeRow.tier || "30D",
-      purchased_at: now.toISOString(),
+      payment_timestamp: now.toISOString(),
       expires_at: passExpiry.toISOString(),
-      amount_paid_cents: 0,
-      currency: "usd",
-      payment_method: "bulk_code",
+      is_active: true,
       stripe_session_id: `bulk_${codeRow.id}_${randomBytes(4).toString("hex")}`,
       includes_cover_letter: true,
       includes_linkedin_review: true,
       includes_interview_pack: true,
     });
+    if (grantError) {
+      await supabaseAdmin.from("bulk_pass_codes").update({ redeemed_by_user_id: null, redeemed_at: null }).eq("id", codeRow.id);
+      return apiErrorResponse({ code: "GRANT_FAILED", message: "Could not activate your pass. Your code was not consumed; please try again.", status: 500, requestId: parsed.requestId });
+    }
 
     return NextResponse.json({
       success: true,

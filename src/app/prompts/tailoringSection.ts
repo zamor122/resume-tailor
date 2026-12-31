@@ -218,7 +218,7 @@ export function getSummaryTailoringPrompt(params: {
   const topUserBlock = hasUserRequests
     ? `
 
-HIGHEST PRIORITY – USER PREFERENCES & CONTROLS (follow these first):
+USER PREFERENCES & CONTROLS (subordinate to the anti-inflation mandate):
 ${leverBlock}${userBlock}${keywordsBlock}`
     : "";
   return `You are an expert resume writer. Tailor ONLY the candidate's existing Summary/Objective section for the job below.${topUserBlock}
@@ -340,14 +340,14 @@ export function getExperienceBulletsPrompt(
     : "";
   const keywordsBlock =
     userRequestedKeywords && userRequestedKeywords.length > 0
-      ? `\nTARGET KEYWORDS TO WEAVE: ${userRequestedKeywords.join(", ")}\n`
+      ? `\nJOB KEYWORDS (use ONLY where the original bullet already evidences them; never add a claim to fit a keyword): ${userRequestedKeywords.join(", ")}\n`
       : "";
   const leverBlock = preferences ? `\n${buildLeverInstructions(preferences)}\n` : "";
   const hasUserRequests = !!(userInstructions || (userRequestedKeywords && userRequestedKeywords.length > 0) || preferences);
   const topUserBlock = hasUserRequests
     ? `
 
-HIGHEST PRIORITY – USER PREFERENCES & CONTROLS (follow these first):
+USER PREFERENCES & CONTROLS (subordinate to the anti-inflation mandate):
 ${leverBlock}${userBlock}${keywordsBlock}`
     : "";
 

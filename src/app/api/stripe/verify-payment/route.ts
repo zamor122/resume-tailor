@@ -8,8 +8,8 @@ export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
-    const { sessionId } = await req.json();
-    if (!sessionId) {
+    const { sessionId } = await req.json().catch(() => ({}));
+    if (typeof sessionId !== "string" || !sessionId.startsWith("cs_")) {
       return NextResponse.json({ error: "sessionId is required" }, { status: 400 });
     }
     const session = await stripe.checkout.sessions.retrieve(sessionId);
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       paid: true,
       status: session.payment_status,
-      metadata: session.metadata,
+      metadata: { tier: session.metadata?.tier ?? null, durationDays: session.metadata?.durationDays ?? null, resumeId: session.metadata?.resumeId || null },
       accessActivated: Boolean(fulfilled),
       guestCheckout: Boolean(fulfilled?.guestCheckout),
       expiresAt: fulfilled?.expiresAt.toISOString() ?? null,

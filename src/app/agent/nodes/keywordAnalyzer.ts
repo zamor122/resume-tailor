@@ -118,7 +118,9 @@ export async function keywordAnalyzerNode(
 
   // Calculate missing keywords
   const resumeLower = resume.toLowerCase();
-  const criticalKeywords = (keywordResult.criticalKeywords || []).filter(isRealKeyword);
+  const jdLower = (cleanedJD || "").toLowerCase();
+  const inJD = (kw: string) => jdLower.includes(kw.trim().toLowerCase()) || jdLower.replace(/[\s.-]/g,"").includes(kw.trim().toLowerCase().replace(/[\s.-]/g,""));
+  const criticalKeywords = (keywordResult.criticalKeywords || []).filter(isRealKeyword).filter(inJD);
   const missingCritical = criticalKeywords.filter((kw: string) => {
     const term = (kw || "").toLowerCase();
     const variations = [term, term.replace(/\s+/g, ""), term.replace(/\s+/g, "-"), term.replace(/\s+/g, "_")];
@@ -127,7 +129,7 @@ export async function keywordAnalyzerNode(
 
   const technicalKeywords = (keywordResult.keywords?.technical || [])
     .map((k) => k.term)
-    .filter((term) => isRealKeyword(term) && !resumeLower.includes(term.toLowerCase()));
+    .filter((term) => isRealKeyword(term) && inJD(term) && !resumeLower.includes(term.toLowerCase()));
 
   const allMissing = Array.from(new Set([...missingCritical, ...technicalKeywords])).slice(0, 20);
 

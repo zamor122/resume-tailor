@@ -15,6 +15,8 @@ import { parseResume } from "@/app/utils/resumeParser";
 import {
   extractSourceFactSet,
   validateGeneratedBullet,
+  enforceFullResumeHonestyGuard,
+  stripUnresolvedPlaceholders,
 } from "@/app/utils/honestyGrounding";
 import type { IndustryCategory } from "@/app/config/domainTaxonomy";
 import { extractJSONFromText } from "@/app/utils/json-extractor";
@@ -1047,11 +1049,11 @@ Return ONLY valid JSON with this exact shape:
     bulletUpgrades,
     skillsBlock: skillsBlock.length > 0 ? skillsBlock : resolved.tools.map((t) => t.name),
     interviewTalkingPoints: talkingPoints,
-    mergedResume:
-      typeof parsed.mergedResume === "string" &&
-      parsed.mergedResume.trim().length > 50
-        ? parsed.mergedResume.trim()
-        : null,
+    mergedResume: (() => {
+      if (typeof parsed.mergedResume !== "string" || parsed.mergedResume.trim().length <= 50) return null;
+      const guarded = enforceFullResumeHonestyGuard({ rawSourceResume: boundedResume, tailoredResume: stripUnresolvedPlaceholders(parsed.mergedResume.trim()).cleaned });
+      return guarded.resumeText.length > 50 ? guarded.resumeText : null;
+    })(),
     isUnlocked: true,
     totalUpgrades: bulletUpgrades.length,
     unlockedCount: bulletUpgrades.length,

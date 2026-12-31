@@ -1,11 +1,11 @@
 {
   "name": "AI Resume Tailor - Job Match Optimization",
   "short_name": "Resume Tailor",
-  "description": "Free AI-powered resume tailoring tool with real-time relevancy scoring",
+  "description": "Truthful AI resume tailoring: free audit, accept/deny every change, one-time passes from $9 for 7 days",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#6366f1",
+  "background_color": "#FAF7F0",
+  "theme_color": "#FAF7F0",
   "orientation": "portrait-primary",
   "icons": [
     {

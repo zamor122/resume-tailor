@@ -22,11 +22,9 @@ const LeadSchema = z.object({
 });
 
 function getSigningSecret(): string {
-  return (
-    process.env.CRON_SECRET ||
-    process.env.SUPABASE_SECRET_KEY ||
-    "free-audit-lead-hmac-fallback"
-  ).trim();
+  const secret = (process.env.CRON_SECRET || process.env.SUPABASE_SECRET_KEY || "").trim();
+  if (!secret) throw new Error("Lead signing secret not configured");
+  return secret;
 }
 
 function hashEmail(email: string): string {
@@ -79,6 +77,8 @@ export async function POST(req: NextRequest) {
 
   const normalizedEmail = parsed.data.email.trim().toLowerCase();
   const emailHash = hashEmail(normalizedEmail);
+  const emailRate = await enforceDistributedRateLimit({ req, endpoint: "free-audit-lead-email", userId: emailHash, maxPerMinute: 1, maxPerHour: 3, consumeGlobalBudget: false });
+  if (!emailRate.allowed) return emailRate.response;
 
   try {
     await supabaseAdmin.rpc("upsert_free_audit_lead", {

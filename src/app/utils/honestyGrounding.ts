@@ -38,7 +38,7 @@ export interface GroundingViolation {
 }
 
 const UNRESOLVED_PLACEHOLDER_RE =
-  /\[(?:X%?|N%?|XX%?|Metric|Number|Company|Role|Tool|KPI|Percentage|Amount|Team\s*Size|Years?)\]/i;
+  /\[[^\]\n]{1,40}\]|\{\{[^}\n]{1,40}\}\}/;
 
 /**
  * A calibration answer that denies the premise ("No, never used it") grounds
@@ -129,8 +129,8 @@ export function stripUnresolvedPlaceholders(text: string): { cleaned: string; ha
   if (!hadPlaceholders) return { cleaned: text, hadPlaceholders: false };
 
   const cleaned = text
-    .replace(/\bby\s+\[(?:X%?|N%?|XX%?|Percentage|Metric|Number)\]/gi, "measurably")
-    .replace(/\[(?:X%?|N%?|XX%?|Metric|Number|Company|Role|Tool|KPI|Percentage|Amount|Team\s*Size|Years?)\]/gi, "")
+    .replace(/\bby\s+(?:\[[^\]\n]{1,40}\]|\{\{[^}\n]{1,40}\}\})/gi, "measurably")
+    .replace(/\[[^\]\n]{1,40}\]|\{\{[^}\n]{1,40}\}\}/g, "")
     .replace(/\s{2,}/g, " ")
     .replace(/\s+([,.;:])/g, "$1")
     .trim();
@@ -497,9 +497,9 @@ export interface EvidenceGatedKeyword {
 }
 
 const KEYWORD_SYNONYM_GROUPS: Record<string, string[]> = {
-  "node.js": ["nodejs", "node js", "node"],
+  "node.js": ["nodejs", "node js"],
   "react.js": ["reactjs", "react js", "react"],
-  "next.js": ["nextjs", "next js", "next"],
+  "next.js": ["nextjs", "next js"],
   "typescript": ["ts"],
   "javascript": ["js", "ecmascript"],
   "postgresql": ["postgres", "psql"],
@@ -563,10 +563,14 @@ export function enforceFullResumeHonestyGuard(params: {
     .map((l) => l.trim())
     .filter((l) => l.length >= 12);
 
+  const sourceLineSet = new Set((params.rawSourceResume || "").split("\n").map((l) => l.trim().replace(/^[-•*]\s*/, "").toLowerCase()).filter(Boolean));
   let revertedLines = 0;
   const fixedLines = (params.tailoredResume || "").split("\n").map((line) => {
     const trimmed = line.trim();
-    if (trimmed.length < 15 || /^#+/.test(trimmed)) return line;
+    const bare = trimmed.replace(/^#+\s*/, "");
+    if (/^(summary|experience|work experience|education|skills|certifications|projects|professional summary|core competencies|achievements|contact)$/i.test(bare)) return line;
+    if (trimmed.length < 4) return line;
+    if (sourceLineSet.has(bare.replace(/^[-•*]\s*/, "").toLowerCase())) return line; // verbatim source line is grounded by definition
     const violations = validateGeneratedBullet(trimmed, factSet);
     if (violations.length === 0) return line;
 

@@ -287,7 +287,7 @@ export function buildUserSuppliedFactsBlock(facts?: ElicitationFact[]): string {
   for (const fact of facts) {
     const question = sanitizeElicitationValue(fact?.question, MAX_QUESTION_LENGTH);
     const answer = sanitizeElicitationValue(fact?.answer, MAX_FACT_LENGTH);
-    if (!answer) continue;
+    if (!answer || /^(no|nope|never|none|not really|n\/a)\b/i.test(answer) || /\b(never (used|did|have)|have not|haven't|did not|didn't|no experience)\b/i.test(answer)) continue;
     lines.push(question ? `- Asked: "${question}"\n  Candidate answered: "${answer}"` : `- Candidate supplied: "${answer}"`);
   }
   if (lines.length === 0) return "";

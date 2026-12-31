@@ -980,10 +980,11 @@ export async function POST(req: NextRequest) {
           if (parentResumeId) {
             const { data: parentRow } = await supabaseAdmin
               .from("resumes")
-              .select("id, user_id, version_number, root_resume_id, original_content, job_description")
+              .select("id, user_id, guest_token_hash, version_number, root_resume_id, original_content, job_description")
               .eq("id", parentResumeId)
               .single();
-            if (parentRow && (!authenticatedUserId || parentRow.user_id === authenticatedUserId)) {
+            const ownsParent = parentRow && ((authenticatedUserId && parentRow.user_id === authenticatedUserId) || (!authenticatedUserId && !parentRow.user_id && guestTokenHash && parentRow.guest_token_hash === guestTokenHash));
+            if (parentRow && ownsParent) {
               parentResumeIdVal = parentResumeId;
               versionNumber = (parentRow.version_number ?? 1) + 1;
               rootResumeIdVal = parentRow.root_resume_id ?? parentRow.id;

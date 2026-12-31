@@ -9,6 +9,7 @@ import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { getURL } from "@/app/utils/siteUrl";
 import { stripe } from "@/app/lib/stripe";
+import { createHash } from "crypto";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -182,6 +183,10 @@ export async function POST(req: NextRequest) {
       success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: cancelUrl,
       ...(email && { customer_email: email }),
+    }, {
+      // Double-submit within 10 minutes returns the same session instead of
+      // creating two payable checkouts.
+      idempotencyKey: createHash("sha256").update([resolvedUserId || (email||"").trim().toLowerCase(), tier, resumeId || "", Math.floor(Date.now()/600000)].join("|")).digest("hex"),
     });
 
     if (!session.url) {

@@ -178,6 +178,8 @@ export function parseChunkBulletsResponse(params: {
   const suggestions: ResumeSuggestion[] = [];
   const tailoredBullets: string[] = [];
   const usedOpeningVerbs = new Set<string>();
+  const consumedItems = new Set<unknown>();
+  const consumedIndexes = new Set<number>();
 
   if (parsedItems && parsedItems.length > 0) {
     origBullets.forEach((origLine, idx) => {
@@ -187,12 +189,12 @@ export function parseChunkBulletsResponse(params: {
       // 1. Explicit item.index === idx
       // 2. Text similarity against item.originalText
       // 3. Fallback to position parsedItems[idx]
-      let match = parsedItems!.find((p) => p.index === idx);
+      let match = parsedItems!.find((p) => p.index === idx && !consumedItems.has(p));
 
       if (!match && cleanOrig) {
         const cleanOrigSnippet = cleanOrig.toLowerCase().slice(0, 30);
         match = parsedItems!.find((p) => {
-          if (!p.originalText) return false;
+          if (consumedItems.has(p) || !p.originalText) return false;
           const cleanItemOrig = p.originalText.replace(BULLET_PREFIX_REGEX, "").trim().toLowerCase();
           return (
             cleanItemOrig.includes(cleanOrigSnippet) ||
@@ -201,9 +203,10 @@ export function parseChunkBulletsResponse(params: {
         });
       }
 
-      if (!match && idx < parsedItems!.length) {
+      if (!match && idx < parsedItems!.length && !consumedItems.has(parsedItems![idx]) && !(typeof parsedItems![idx].index === "number" && consumedIndexes.has(parsedItems![idx].index))) {
         match = parsedItems![idx];
       }
+      if (match) { consumedItems.add(match); if (typeof match.index === "number") consumedIndexes.add(match.index); }
 
       const rawNew = (match?.suggestedText || (match as any)?.tailored || cleanOrig);
       let cleanNew = stripModelThinking(rawNew)
@@ -213,8 +216,7 @@ export function parseChunkBulletsResponse(params: {
       // Discard invalid thinking/preamble leaks
       if (isThinkingOrPreamble(cleanNew) || cleanNew.length < 5) {
         cleanNew = cleanOrig;
-      } else {
-        // Enforce opening verb diversity across bullets in this job
+      } else if (cleanNew !== cleanOrig) {
         cleanNew = diversifyOpeningVerb(cleanNew, usedOpeningVerbs);
       }
 
