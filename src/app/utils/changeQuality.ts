@@ -79,7 +79,7 @@ export function specificChangeReason(
   const origNumbers = numbers(s.originalText || "");
   const newNumbers = numbers(s.suggestedText || "").filter((n) => !origNumbers.includes(n));
   if (!dedupeFacts(s.evidenceFacts).length && newNumbers.length) {
-    parts.push(`added the concrete number ${newNumbers.slice(0, 2).join(" and ")} from your own evidence`);
+    parts.push(`surfaced the concrete number ${newNumbers.slice(0, 2).join(" and ")} already in your resume`);
   }
   const kw = addedKeywords(s).filter(
     (k) => !jobKeywords.length || jobKeywords.some((j) => j.toLowerCase() === k.toLowerCase())

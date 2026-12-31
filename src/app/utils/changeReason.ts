@@ -66,10 +66,10 @@ function deriveFromDiff(s: ResumeSuggestion): string | null {
   const suggested = (s.suggestedText || "").trim();
   if (!suggested) return null;
 
-  // 1. A number the user supplied that wasn't in the original.
+  // 1. A number that wasn't in the original.
   const originalNumbers = numbersIn(original);
   const newNumber = numbersIn(suggested).find((n) => !originalNumbers.includes(n));
-  if (newNumber) return `added the number you gave us (${newNumber})`;
+  if (newNumber) return `surfaced the number ${newNumber} from your resume`;
 
   // 2. A word the job posting uses, newly present in the bullet.
   const addedKeyword = (s.keywords || []).find((keyword) => {

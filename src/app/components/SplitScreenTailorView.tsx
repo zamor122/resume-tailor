@@ -540,9 +540,10 @@ export default function SplitScreenTailorView() {
         sessionId,
         uploadMode: "paste",
         timestamp: Date.now(),
+        ownerUserId: user?.id ?? null,
       });
     }
-  }, [resume, jobDescription, results, sessionId]);
+  }, [resume, jobDescription, results, sessionId, user?.id]);
 
   useEffect(() => {
     if (jobDescription.trim().length < 50) setDetectedJobTitle(null);

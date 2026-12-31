@@ -4,19 +4,24 @@ import type { Metadata } from "next";
 import AffiliateApplyForm from "./AffiliateApplyForm";
 import { affiliatePayoutsActive, AFFILIATE_PAYOUTS_INACTIVE_MESSAGE } from "@/app/config/affiliate";
 
-export const metadata: Metadata = {
-  title: "50% Affiliate Partner Program & Creator Terms",
-  description:
-    "Earn 50% one-time commission on every AI Resume Tailor pass purchase you refer—90-day cookie window, $25 monthly payouts, zero subscription traps.",
-  alternates: { canonical: "https://airesumetailor.com/affiliates" },
-  openGraph: {
-    title: "50% Affiliate Partner Program & Creator Terms",
-    description:
-      "50% commission on one-time passes ($9–$79), 90-day cookie window, and transparent payout & brand-bidding rules.",
-    url: "https://airesumetailor.com/affiliates",
-    images: ["https://airesumetailor.com/opengraph-image"],
-  },
-};
+export function generateMetadata(): Metadata {
+  const active = affiliatePayoutsActive();
+  return {
+    title: active ? "50% Affiliate Partner Program & Creator Terms" : "Affiliate Partner Program (Payouts Not Yet Active)",
+    description: active
+      ? "Earn 50% one-time commission on every AI Resume Tailor pass purchase you refer—90-day cookie window, $25 monthly payouts, zero subscription traps."
+      : "Affiliate applications are open for review. Payouts are not yet active; no commission is payable until the program is formally activated.",
+    alternates: { canonical: "https://airesumetailor.com/affiliates" },
+    openGraph: {
+      title: active ? "50% Affiliate Partner Program & Creator Terms" : "Affiliate Partner Program (Payouts Not Yet Active)",
+      description: active
+        ? "50% commission on one-time passes ($9–$79), 90-day cookie window, and transparent payout & brand-bidding rules."
+        : "Applications recorded for review; payouts not yet active.",
+      url: "https://airesumetailor.com/affiliates",
+      images: ["https://airesumetailor.com/opengraph-image"],
+    },
+  };
+}
 
 export default function AffiliatesPage() {
   const payoutsActive = affiliatePayoutsActive();
@@ -28,7 +33,7 @@ export default function AffiliatesPage() {
             CREATOR &amp; CAREER COACH PARTNERSHIPS
           </span>
           <h1 className="text-3xl sm:text-4xl font-mono font-extrabold text-[#1C2028]">
-            Earn 50% Commission on Every One-Time Pass
+            {payoutsActive ? "Earn 50% Commission on Every One-Time Pass" : "Affiliate Program — Payouts Not Yet Active"}
           </h1>
           <p className="text-sm sm:text-base font-sans text-[#374151] leading-relaxed">
             Recommend an ethical, zero-fabrication resume tool your audience actually trusts. Because we sell transparent one-time passes ($9–$79) instead of deceptive recurring subscriptions, visitors convert cleanly with almost zero buyer remorse.

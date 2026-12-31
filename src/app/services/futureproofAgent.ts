@@ -6,7 +6,6 @@ import {
   analyzeToolMentionsWithContext,
   getRecommendedToolsForResume,
   isRoleRecentForAi,
-  resolveVerifiedTools,
   validateCatalogToolIds,
   type AiToolEntry,
   type ComfortLevel,
@@ -239,7 +238,8 @@ export function resolveVerbatimHighlight(
     }
   }
 
-  return trimmed.length >= 3 ? trimmed : toolName;
+  // Last resort: first words of the bullet itself — always verbatim.
+  return upgradedBullet.split(/\s+/).slice(0, 6).join(" ");
 }
 
 /**
@@ -598,7 +598,9 @@ export async function generateFutureproofUpgrades(
   }
 
   const boundedResume = resumeText.slice(0, 24000);
-  const rawAttestations = Array.isArray(input.attestations) ? input.attestations : null;
+  // ART-013: attestations are mandatory server-side. Legacy selectedToolIds /
+  // useIndustryStandards without attestation must never manufacture experience.
+  const rawAttestations = Array.isArray(input.attestations) ? input.attestations : [];
 
   // Validate explicit catalog tool IDs strictly (ART-066): reject unknown non-custom IDs by name
   if (selectedToolIds.length > 0) {
@@ -623,6 +625,7 @@ export async function generateFutureproofUpgrades(
     comfortLevel,
     industryHint,
     hasRecentRoles,
+    detectedRoles,
     selectedToolIds,
     attestations: rawAttestations,
     useIndustryStandards,
@@ -742,19 +745,10 @@ export async function generateFutureproofUpgrades(
     }
   }
 
-  const resolved =
-    attestedEntries.length > 0
-      ? {
-          ...getRecommendationMeta(boundedResume, industryHint, comfortLevel),
-          tools: attestedEntries,
-        }
-      : resolveVerifiedTools({
-          resumeText: boundedResume,
-          industry: industryHint,
-          selectedToolIds,
-          useIndustryStandards,
-          comfortLevel,
-        });
+  const resolved = {
+    ...getRecommendationMeta(boundedResume, industryHint, comfortLevel),
+    tools: attestedEntries,
+  };
 
   if (resolved.tools.length === 0) {
     const emptyRes: FutureproofGenerateResponse = {

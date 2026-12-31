@@ -303,6 +303,9 @@ export async function POST(req: NextRequest) {
     selectedToolIds,
     attestations,
     useIndustryStandards,
+    hasRecentRoles,
+    detectedRoles,
+    calibrationNote,
   });
 
   if (!isUnlocked) {
