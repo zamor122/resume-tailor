@@ -365,11 +365,16 @@ export default function Navigation() {
               </Link>
             </div>
           ) : (
-            <div className="hidden md:flex items-center gap-2">
+            <div className="flex items-center gap-2">
+              {hasActivePass && (
+                <span className="px-2.5 py-1 rounded-full bg-[#E6F7EF] border border-[#0D7A58]/40 text-[#065F46] text-[11px] font-mono font-bold">
+                  ✓ Pass Active
+                </span>
+              )}
               <Link
                 href="/profile"
                 onClick={() => playSfx("click")}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                className={`hidden md:inline-flex px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                   isPom
                     ? "text-white hover:bg-white/15"
                     : "text-[#6C6358] hover:text-[#241F1A]"
@@ -380,7 +385,7 @@ export default function Navigation() {
               <Link
                 href="/#tailorResume"
                 onClick={() => playSfx("click")}
-                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-transform active:translate-y-0.5 ${
+                className={`hidden md:inline-flex px-4 py-1.5 rounded-full text-xs font-extrabold transition-transform active:translate-y-0.5 ${
                   isPom
                     ? "bg-[#F7B93E] text-[#3A0C22] border-[1.75px] border-[#3A0C22] shadow-[0_3px_0_#3A0C22] hover:bg-[#f9c65b]"
                     : "bg-[#2B6B5A] text-[#FFFDF8] shadow-[3px_3px_0_rgba(214,90,56,0.24)] hover:bg-[#225648]"
