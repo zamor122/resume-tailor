@@ -4,6 +4,10 @@ import { POST } from '@/app/api/stripe/verify-payment/route';
 
 const mockRetrieveSession = vi.fn();
 
+const mockFulfil = vi.fn();
+vi.mock('@/app/lib/fulfillCheckout', () => ({
+  fulfilPaidSession: (...args: unknown[]) => mockFulfil(...args),
+}));
 vi.mock('@/app/lib/stripe', () => ({
   stripe: {
     checkout: {
@@ -64,10 +68,14 @@ describe('POST /api/stripe/verify-payment', () => {
       body: JSON.stringify({ sessionId: 'cs_paid_123' }),
     });
 
+    mockFulfil.mockResolvedValueOnce({
+      userId: 'user-xyz', tier: '7D', expiresAt: new Date(Date.now() + 7 * 86400000), guestCheckout: false,
+    });
     const res = await POST(req);
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.paid).toBe(true);
+    expect(data.accessActivated).toBe(true);
     expect(data.status).toBe('paid');
     // Buyer PII must NOT be returned by an endpoint that cannot verify ownership.
     expect(data.customer_email).toBeUndefined();
@@ -92,5 +100,28 @@ describe('POST /api/stripe/verify-payment', () => {
     const data = await res.json();
     expect(data.error).toBe('Failed to verify payment');
     consoleSpy.mockRestore();
+  });
+});
+
+describe('guest checkout entitlement', () => {
+  it('sets guest pass cookie and reports accessActivated for paid guest session', async () => {
+    process.env.GUEST_PASS_SECRET = 'test-secret-at-least-16-chars';
+    mockRetrieveSession.mockResolvedValueOnce({
+      id: 'cs_guest_1', payment_status: 'paid',
+      metadata: { tier: '2D', guestCheckout: 'true', guestEmail: 'buyer@example.com' },
+    });
+    mockFulfil.mockResolvedValueOnce({
+      userId: 'guest-user-1', tier: '2D',
+      expiresAt: new Date(Date.now() + 7 * 86400000), guestCheckout: true,
+    });
+    const req = new NextRequest('http://localhost:3000/api/stripe/verify-payment', {
+      method: 'POST', body: JSON.stringify({ sessionId: 'cs_guest_1' }),
+    });
+    const res = await POST(req);
+    const data = await res.json();
+    expect(data.accessActivated).toBe(true);
+    expect(data.guestCheckout).toBe(true);
+    expect(res.headers.get('set-cookie') || '').toContain('art_guest_pass=');
+    expect(data.customer_email).toBeUndefined();
   });
 });

@@ -83,9 +83,15 @@ describe('accessManager utilities', () => {
   });
 
   describe('getAccessInfo', () => {
-    it('should return null for empty userId', async () => {
+    it('checks guest-pass cookie entitlement for empty userId', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ hasAccess: true, tier: '2D', isExpired: false,
+          expiresAt: new Date(Date.now() + 86400000).toISOString() }), { status: 200 })
+      );
       const result = await getAccessInfo('');
-      expect(result).toBeNull();
+      expect(fetchSpy).toHaveBeenCalledWith('/api/access/status', expect.anything());
+      expect(result?.hasAccess).toBe(true);
+      fetchSpy.mockRestore();
     });
 
     it('should return access info when user has active access', async () => {

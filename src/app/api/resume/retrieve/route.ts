@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/app/lib/supabase/server";
 import { getAccessInfoServer, isWithinFreeResumeLimitServer } from "@/app/utils/accessManagerServer";
 import { requireAuth, verifyUserIdMatch } from "@/app/utils/auth";
 import { getGuestTokenFromRequest } from "@/app/lib/authCookies";
+import { getGuestPassFromRequest } from "@/app/lib/guestPass";
 import {
   isGuestRunExpired,
   isValidGuestToken,
@@ -95,8 +96,12 @@ export async function POST(req: NextRequest) {
     // Uniform 404 ownership + TTL gate (ART-001, ART-025, ART-027, ART-033):
     // Malformed UUID, missing row, foreign account row, invalid/legacy guest token, and expired
     // guest runs all produce the identical 404 response.
+    const guestPass = getGuestPassFromRequest(req);
     if (resume.user_id) {
-      if (!authenticatedUserId || authenticatedUserId !== resume.user_id) {
+      if (
+        (!authenticatedUserId || authenticatedUserId !== resume.user_id) &&
+        guestPass?.userId !== resume.user_id
+      ) {
         return uniformNotFound();
       }
     } else {
@@ -135,6 +140,11 @@ export async function POST(req: NextRequest) {
       const paidAccess = Boolean(accessInfo?.hasAccess && !accessInfo.isExpired);
       const freeAccess = await isWithinFreeResumeLimitServer(resume.id, authenticatedUserId);
       hasAccess = paidAccess || freeAccess;
+    } else if (guestPass && (!resume.user_id || resume.user_id === guestPass.userId)) {
+      // Paid guest checkout in this browser: unlock the guest result (and
+      // runs stored under the pass account) after re-verifying the grant.
+      accessInfo = await getAccessInfoServer(guestPass.userId);
+      hasAccess = Boolean(accessInfo?.hasAccess && !accessInfo.isExpired);
     }
 
     const ms = resume.match_score as {

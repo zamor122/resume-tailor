@@ -351,7 +351,7 @@ export default function ResumeDetailPage() {
           >
             ⚡ Re-tailor this resume
           </Link>
-          {user && data.isUnlocked && data.tailoredResume && (
+          {data.isUnlocked && data.tailoredResume && (
             <button
               type="button"
               onClick={() => setShowSaveMyResume(true)}
@@ -857,7 +857,7 @@ export default function ResumeDetailPage() {
         }}
       />
 
-      {user && data.isUnlocked && data.tailoredResume && (
+      {data.isUnlocked && data.tailoredResume && (
         <SaveToMyResumeModal
           isOpen={showSaveMyResume}
           onClose={() => setShowSaveMyResume(false)}

@@ -56,12 +56,8 @@ export default function Navigation() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!user?.id) {
-      setAccessInfo(null);
-      return;
-    }
     let cancelled = false;
-    getAccessInfo(user.id)
+    getAccessInfo(user?.id ?? "")
       .then((info) => {
         if (cancelled) return;
         if (info) {

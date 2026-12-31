@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/app/lib/stripe";
+import { fulfilPaidSession } from "@/app/lib/fulfillCheckout";
+import { setGuestPassCookie } from "@/app/lib/guestPass";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -7,38 +9,45 @@ export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   try {
     const { sessionId } = await req.json();
-
     if (!sessionId) {
-      return NextResponse.json(
-        { error: "sessionId is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "sessionId is required" }, { status: 400 });
     }
-
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-
     if (session.payment_status !== "paid") {
-      return NextResponse.json(
-        { paid: false, status: session.payment_status },
-        { status: 200 }
-      );
+      return NextResponse.json({ paid: false, status: session.payment_status }, { status: 200 });
     }
 
-    // Deliberately does NOT return customer_email. This endpoint is reachable without a
-    // session (the post-payment /success page is intentionally sessionless and cannot send
-    // a bearer token), so it must not hand back buyer PII for any session id passed in.
-    // Session ids are cryptographically random and this route is rate-limited by middleware,
-    // which is what bounds the residual exposure here.
-    return NextResponse.json({
+    // Fulfil synchronously (idempotent) instead of waiting on the webhook,
+    // and for guest checkout set the signed guest-pass cookie so this
+    // browser is actually entitled — previously the pass was granted to a
+    // webhook-created account the anonymous browser could never act as,
+    // leaving every result locked after a confirmed payment.
+    // Deliberately does NOT return customer_email (sessionless endpoint).
+    const fulfilled = await fulfilPaidSession(session).catch((err) => {
+      console.error("[verify-payment] fulfilment failed:", err);
+      return null;
+    });
+
+    const res = NextResponse.json({
       paid: true,
       status: session.payment_status,
       metadata: session.metadata,
+      accessActivated: Boolean(fulfilled),
+      guestCheckout: Boolean(fulfilled?.guestCheckout),
+      expiresAt: fulfilled?.expiresAt.toISOString() ?? null,
     });
+
+    if (fulfilled?.guestCheckout) {
+      setGuestPassCookie(res, {
+        userId: fulfilled.userId,
+        tier: fulfilled.tier,
+        expiresAt: Math.floor(fulfilled.expiresAt.getTime() / 1000),
+        stripeSessionId: session.id,
+      });
+    }
+    return res;
   } catch (error) {
     console.error("Error verifying payment:", error);
-    return NextResponse.json(
-      { error: "Failed to verify payment" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to verify payment" }, { status: 500 });
   }
 }
