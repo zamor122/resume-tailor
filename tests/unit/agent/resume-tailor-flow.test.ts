@@ -308,7 +308,7 @@ HONORS & BOARD ROLES
   });
 
   describe("End-to-End Section Studio Tailoring Flow", () => {
-    it("initializes sectionGroups with bottom-to-top sequence and prepares Chunk 1 immediately", async () => {
+    it("initializes sectionGroups most-recent-role first (ART-178)", async () => {
       const initialState: AgentState = {
         rawResume: "Resume content",
         preferences: {
@@ -337,7 +337,7 @@ HONORS & BOARD ROLES
       const tailored = await surgicalTailorNode(stateWithPlan);
       expect(tailored.sectionGroups).toBeDefined();
       expect(tailored.sectionGroups?.length).toBeGreaterThan(0);
-      expect(tailored.sectionGroups?.[0].title).toContain("Chapman"); // Earliest role first
+      expect(tailored.sectionGroups?.[0].title).toContain("Google"); // Most recent role first
       expect(tailored.sectionGroups?.[0].status).toBe("ready");
       expect(tailored.activeSectionId).toBe(tailored.sectionGroups?.[0].id);
     });
@@ -387,28 +387,24 @@ HONORS & BOARD ROLES
       const tailored = await surgicalTailorNode(stateWithPlan);
       expect(tailored.sectionGroups).toBeDefined();
 
-      // Bottom-to-top sequence: Chapman (jobIndex: 2), Meta (jobIndex: 1), Google (jobIndex: 0)
+      // Most-recent-first: Google (jobIndex: 0), Meta (jobIndex: 1), Chapman (jobIndex: 2)
       const expGroups = tailored.sectionGroups?.filter((g) => g.sectionType === "experience");
       expect(expGroups).toHaveLength(3);
 
-      expect(expGroups?.[0].jobIndex).toBe(2);
-      expect(expGroups?.[0].title).toContain("Chapman");
-      expect(expGroups?.[0].status).toBe("unchanged");
-      expect(expGroups?.[0].auditRationale).toBe(
-        "Foundational early tenure preserved to maintain genuine career history"
-      );
+      expect(expGroups?.[0].jobIndex).toBe(0);
+      expect(expGroups?.[0].title).toContain("Google");
+      expect(expGroups?.[0].status).toBe("ready");
+      expect(expGroups?.[0].auditRationale).toBeTruthy();
 
       expect(expGroups?.[1].jobIndex).toBe(1);
       expect(expGroups?.[1].title).toContain("Meta");
       expect(expGroups?.[1].status).toBe("unchanged");
-      expect(expGroups?.[1].auditRationale).toBe(
-        "Role already satisfies target profile baseline; preserved as-is"
-      );
+      expect(expGroups?.[1].auditRationale).toContain("Meta");
 
-      expect(expGroups?.[2].jobIndex).toBe(0);
-      expect(expGroups?.[2].title).toContain("Google");
-      expect(expGroups?.[2].status).toBe("ready");
-      expect(expGroups?.[2].auditRationale).toBeTruthy();
+      expect(expGroups?.[2].jobIndex).toBe(2);
+      expect(expGroups?.[2].title).toContain("Chapman");
+      expect(expGroups?.[2].status).toBe("unchanged");
+      expect(expGroups?.[2].auditRationale).toContain("Chapman");
 
       expect(tailored.activeSectionId).toBe(tailored.sectionGroups?.[0].id);
     });

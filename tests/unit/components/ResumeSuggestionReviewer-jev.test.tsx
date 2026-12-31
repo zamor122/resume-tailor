@@ -25,7 +25,7 @@ describe("ResumeSuggestionReviewer Jev Badges (REQ-STA-02)", () => {
     },
   ];
 
-  it("renders Jev verification badge with match delta and impact score", () => {
+  it("renders Jev badge with reconciled points (not invented Jev delta) and impact", () => {
     render(
       <ResumeSuggestionReviewer
         suggestions={mockSuggestions}
@@ -36,7 +36,8 @@ describe("ResumeSuggestionReviewer Jev Badges (REQ-STA-02)", () => {
     );
 
     expect(screen.getByText(/Jev Verified/i)).toBeInTheDocument();
-    expect(screen.getByText(/\+28% Match/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+35 pts of the overall score change/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\+28% Match/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Authentic Tone/i)).toBeInTheDocument();
     expect(screen.getByText(/4\.8\/5 Impact/i)).toBeInTheDocument();
   });
@@ -72,7 +73,7 @@ describe("ResumeSuggestionReviewer Jev Badges (REQ-STA-02)", () => {
     );
 
     expect(screen.getByText(/Professional Tone/i)).toBeInTheDocument();
-    expect(screen.getByText(/\+15% Match/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+35 pts of the overall score change/i)).toBeInTheDocument();
     expect(screen.getByText(/4\/5 Impact/i)).toBeInTheDocument();
   });
 
@@ -122,7 +123,8 @@ describe("TailoredResumeChanges Jev Indicators (REQ-STA-02)", () => {
     render(<TailoredResumeChanges changes={changes} />);
 
     expect(screen.getByText(/Jev Verified/i)).toBeInTheDocument();
-    expect(screen.getByText(/\+20% Match/i)).toBeInTheDocument();
+    expect(screen.getByText(/Verified change/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\+20% Match/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Authentic Tone/i)).toBeInTheDocument();
   });
 
@@ -165,7 +167,8 @@ describe("TailoredResumeChanges Jev Indicators (REQ-STA-02)", () => {
     render(<TailoredResumeChanges changes={[]} suggestions={suggestions} />);
 
     expect(screen.getByText(/Jev Verified/i)).toBeInTheDocument();
-    expect(screen.getByText(/\+22% Match/i)).toBeInTheDocument();
+    expect(screen.getByText(/0 pts of the overall score change/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\+22% Match/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Experienced engineer delivering distributed systems/i)).toBeInTheDocument();
   });
 });

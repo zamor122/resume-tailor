@@ -552,7 +552,7 @@ Gerente de Operaciones y Almacén | Logística Norte (2022 - Presente)
     expect(dispJson.errorDetail.code).toBe("DISPOSABLE_EMAIL_BLOCKED");
   });
 
-  it("ART-086: Stream latency guardrails enforce bounded timeouts in ai-provider, keywordAnalyzer, and reassembleAndScore", () => {
+  it("ART-086: Stream latency guardrails enforce bounded timeouts; reassembleAndScore is deterministic (no model call to time out)", () => {
     const providerSrc = fs.readFileSync(path.join(process.cwd(), "src/app/services/ai-provider.ts"), "utf8");
     expect(providerSrc).toContain('model.startsWith("cline:") ? 45_000 : 12_000');
     const kwSrc = fs.readFileSync(path.join(process.cwd(), "src/app/agent/nodes/keywordAnalyzer.ts"), "utf8");
@@ -561,7 +561,8 @@ Gerente de Operaciones y Almacén | Logística Norte (2022 - Presente)
       path.join(process.cwd(), "src/app/agent/nodes/reassembleAndScore.ts"),
       "utf8"
     );
-    expect(reassembleSrc).toContain("4_500");
+    expect(reassembleSrc).not.toContain("evaluateResumeAlignmentWithJev");
+    expect(reassembleSrc).toContain("scoreResumeDeterministically");
   });
 
   it("ART-019 & ART-015: Retail store manager & pre-2023 warehouse everyday suggestions avoid leading executive Copilot / enterprise SAP Joule", () => {

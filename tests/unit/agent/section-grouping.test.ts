@@ -62,20 +62,20 @@ describe("groupSuggestionsBySection", () => {
     },
   ];
 
-  it("orders section groups bottom-to-top (earliest role -> recent role -> skills -> summary)", () => {
+  it("orders section groups most-recent role first (ART-178)", () => {
     const groups = groupSuggestionsBySection(mockSuggestions, mockAST);
 
     expect(groups.length).toBe(4);
-    // 1. Earliest experience (Chapman University, jobIndex: 1)
+    // 1. Most recent experience first (Google, jobIndex: 0)
     expect(groups[0].sectionType).toBe("experience");
-    expect(groups[0].jobIndex).toBe(1);
-    expect(groups[0].title).toContain("Chapman University");
+    expect(groups[0].jobIndex).toBe(0);
+    expect(groups[0].title).toContain("Google");
     expect(groups[0].orderIndex).toBe(0);
 
-    // 2. Recent experience (Google, jobIndex: 0)
+    // 2. Older experience (Chapman University, jobIndex: 1)
     expect(groups[1].sectionType).toBe("experience");
-    expect(groups[1].jobIndex).toBe(0);
-    expect(groups[1].title).toContain("Google");
+    expect(groups[1].jobIndex).toBe(1);
+    expect(groups[1].title).toContain("Chapman University");
     expect(groups[1].orderIndex).toBe(1);
 
     // 3. Skills section

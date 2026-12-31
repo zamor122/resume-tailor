@@ -24,6 +24,12 @@ import {
 } from "@/app/services/jev";
 import { getDomainTaxonomy } from "@/app/config/domainTaxonomy";
 import { isTokenPassHardStop } from "@/app/services/tokenPass";
+import {
+  isTrivialRewrite,
+  sortSuggestionsRecentFirst,
+  specificChangeReason,
+  weaveEvidenceFacts,
+} from "@/app/utils/changeQuality";
 
 /**
  * Contextually distributes target missing keywords across multiple career roles
@@ -356,7 +362,7 @@ export async function surgicalTailorNode(
                 ...sug,
                 id: `sug-job-${r.index}-bullet-${bulletIdx}`,
                 status: "accepted",
-                reason: planItem.reason || sug.reason,
+                reason: sug.reason,
                 jevJudge: judge,
               },
               jobIndex: r.index,
@@ -373,7 +379,7 @@ export async function surgicalTailorNode(
             // Passed the (strict) authenticity + (lenient) improvement gate -> ship it into
             // the final resume. The reviewer can still reject any suggestion.
             status: "accepted",
-            reason: planItem.reason || sug.reason,
+            reason: sug.reason,
             ...(judge ? { jevJudge: judge } : {}),
           });
         }
@@ -441,7 +447,7 @@ export async function surgicalTailorNode(
                 id: `sug-job-${r.index}-bullet-${originalIdx}`,
                 bulletIndex: originalIdx,
                 status: "accepted",
-                reason: planItem.reason || sug.reason,
+                reason: sug.reason,
                 jevJudge: judge,
               },
               jobIndex: r.index,
@@ -459,7 +465,7 @@ export async function surgicalTailorNode(
             // Passed the (strict) authenticity + (lenient) improvement gate -> ship it into
             // the final resume. The reviewer can still reject any suggestion.
             status: "accepted",
-            reason: planItem.reason || sug.reason,
+            reason: sug.reason,
             ...(judge ? { jevJudge: judge } : {}),
           });
         }
@@ -535,7 +541,7 @@ export async function surgicalTailorNode(
             section: "Professional Summary",
             originalText: originalSummary,
             suggestedText: synthesizedSummary.trim(),
-            reason: `Reframed summary to highlight target role competencies, core tech stack, and leadership scope`,
+            reason: "Summary rewritten from your tailored bullets",
             keywords: sortedMissingKeywords.slice(0, 4),
             category: "summary",
             // Passed the (strict) authenticity + (lenient) improvement gate -> ship it.
@@ -563,7 +569,7 @@ export async function surgicalTailorNode(
       if (tailoredBulletsByJob[item.jobIndex] !== undefined) {
         tailoredBulletsByJob[item.jobIndex] = spliceRewrittenBullets(
           tailoredBulletsByJob[item.jobIndex],
-          item.sug.suggestedText,
+          /^[-*•]/.test(item.sug.suggestedText.trim()) ? item.sug.suggestedText : `- ${item.sug.suggestedText.trim()}`,
           [item.localIdx]
         );
       }
@@ -622,7 +628,7 @@ export async function surgicalTailorNode(
           suggestions.push({
             ...sug,
             status: "accepted",
-            reason: sug.reason || "Aligned achievement wording with target job description keywords",
+            reason: sug.reason,
           });
         }
       } catch (rescueErr) {
@@ -648,7 +654,30 @@ export async function surgicalTailorNode(
     }
   }
 
-  // Group suggestions into bottom-to-top section groups
+  // Quality reconciliation (Dec 30): interview answers must be visible,
+  // trivial wording shuffles are suppressed, every rationale cites its
+  // evidence/job term, and the most recent role leads.
+  const woven = weaveEvidenceFacts(suggestions, state.userSuppliedFacts || [], experience);
+  const qualitySuggestions = sortSuggestionsRecentFirst(
+    woven
+      .filter((sug) => !isTrivialRewrite(sug))
+      .map((sug) => ({ ...sug, reason: specificChangeReason(sug, sortedMissingKeywords) }))
+  );
+  suggestions.length = 0;
+  suggestions.push(...qualitySuggestions);
+  for (const sug of suggestions) {
+    if (sug.jobIndex !== undefined && sug.bulletIndex !== undefined && tailoredBulletsByJob[sug.jobIndex]) {
+      tailoredBulletsByJob[sug.jobIndex] = spliceRewrittenBullets(
+        tailoredBulletsByJob[sug.jobIndex],
+        // Keep the bullet marker so a later splice doesn't drop this line
+        // when getBulletsList filters to marked bullet lines only.
+        /^[-*•]/.test(sug.suggestedText.trim()) ? sug.suggestedText : `- ${sug.suggestedText.trim()}`,
+        [sug.bulletIndex]
+      );
+    }
+  }
+
+  // Group suggestions most-recent-role first (ART-178)
   const sectionGroups = groupSuggestionsBySection(suggestions, resumeAST, rawResume);
 
   // Connect explicit audit rationales from bulletPlan.jobAudits and update tailoredContent
@@ -660,7 +689,7 @@ export async function surgicalTailorNode(
         }
         if (bulletPlan?.jobAudits && bulletPlan.jobAudits.length > 0) {
           const audit = bulletPlan.jobAudits.find((a) => a.jobIndex === group.jobIndex);
-          if (audit) {
+          if (audit && (!group.suggestions || group.suggestions.length === 0)) {
             group.auditRationale = audit.auditRationale;
             if (!audit.hasChanges && (!group.suggestions || group.suggestions.length === 0)) {
               group.status = "unchanged";
@@ -672,7 +701,7 @@ export async function surgicalTailorNode(
     });
   }
 
-  // Set initial active section to the first section group (bottom-to-top start)
+  // Set initial active section to the most recent role group
   const activeSectionId = sectionGroups[0]?.id;
 
   console.log(`[surgicalTailor] ✔ Completed. Generated ${suggestions.length} suggestions across ${sectionGroups.length} section groups:`, {

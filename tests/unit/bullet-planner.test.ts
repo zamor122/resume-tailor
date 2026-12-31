@@ -75,7 +75,7 @@ describe("Bullet Planner Node", () => {
     expect(result.bulletPlan?.jobBulletChanges[1].bulletIndices).toBe("all");
   });
 
-  test("processes all jobs with recency-graduated depth across any resume length (REQ-EVT-02, REQ-STA-01)", () => {
+  test("prioritizes recent roles; older roles capped to 2 most relevant bullets (Dec 30)", () => {
     const mockExp = [
       { company: "Alpha Health", description: "- Led ICU nursing team\n- Cut readmissions 12%" },
       { company: "Beta Clinic", description: "- Provided acute care\n- Mentored staff" },
@@ -89,7 +89,12 @@ describe("Bullet Planner Node", () => {
 
     const { bulletPlan } = bulletPlannerNode(state);
     expect(bulletPlan).toBeDefined();
-    expect(bulletPlan?.jobBulletChanges.length).toBe(3); // Every job chunk is processed!
+    expect(bulletPlan?.jobBulletChanges.length).toBe(3);
+    // Recent two roles rewritten fully; older Gamma capped, trivial rewrites suppressed downstream.
+    expect(bulletPlan?.jobBulletChanges[0].bulletIndices).toBe("all");
+    expect(bulletPlan?.jobBulletChanges[1].bulletIndices).toBe("all");
+    expect(Array.isArray(bulletPlan?.jobBulletChanges[2].bulletIndices)).toBe(true);
+    expect((bulletPlan?.jobBulletChanges[2].bulletIndices as number[]).length).toBeLessThanOrEqual(2);
     expect(bulletPlan?.jobAudits?.[0].recencyTier).toBe("recent_deep");
     expect(bulletPlan?.jobAudits?.[1].recencyTier).toBe("recent_deep");
     expect(bulletPlan?.jobAudits?.[2].recencyTier).toBe("mid_career");
@@ -110,7 +115,8 @@ describe("Bullet Planner Node", () => {
     };
 
     const { bulletPlan } = bulletPlannerNode(state);
-    expect(bulletPlan?.jobBulletChanges.length).toBe(5);
+    expect(bulletPlan?.jobBulletChanges.length).toBe(5); // every role dispatched, older ones capped
+    expect(bulletPlan?.jobBulletChanges.slice(2).every((c) => Array.isArray(c.bulletIndices) && c.bulletIndices.length <= 2)).toBe(true);
     expect(bulletPlan?.jobAudits?.[0].recencyTier).toBe("recent_deep");
     expect(bulletPlan?.jobAudits?.[1].recencyTier).toBe("recent_deep");
     expect(bulletPlan?.jobAudits?.[2].recencyTier).toBe("mid_career");

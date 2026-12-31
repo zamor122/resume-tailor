@@ -246,9 +246,11 @@ export function parseChunkBulletsResponse(params: {
           suggestedText: cleanNew,
           reason:
             match?.reason ||
-            (hasMetric
-              ? "Quantified operational impact metric for recruiter resonance"
-              : "Targeted ATS keyword alignment and active leadership voice"),
+            (matchedKw.length
+              ? `Shows the job's ${matchedKw.map((k) => `“${k}”`).join(" and ")} requirement in this bullet`
+              : hasMetric
+                ? "Added the concrete number from your own evidence"
+                : "Rewrote this bullet to name the work itself"),
           keywords: matchedKw,
           category: hasMetric ? "metric" : matchedKw.length > 0 ? "keyword" : "action_verb",
           status: "pending",
@@ -310,9 +312,11 @@ export function parseChunkBulletsResponse(params: {
         section: sectionGroupTitle,
         originalText: isolatePreciseOriginalChange(cleanOrig, cleanNew),
         suggestedText: cleanNew,
-        reason: hasMetric
-          ? "Quantified operational impact metric for recruiter resonance"
-          : "Targeted ATS keyword alignment and active leadership voice",
+        reason: matchedKw.length
+          ? `Shows the job's ${matchedKw.map((k) => `“${k}”`).join(" and ")} requirement in this bullet`
+          : hasMetric
+            ? "Added the concrete number from your own evidence"
+            : "Rewrote this bullet to name the work itself",
         keywords: matchedKw,
         category: hasMetric ? "metric" : matchedKw.length > 0 ? "keyword" : "action_verb",
         status: "pending",

@@ -1,114 +1,85 @@
-// tests/unit/agent/reassembleAndScore-jev.test.ts
+// Dec 30: scoring is deterministic-rubric only. The coarse Jev alignment
+// rating no longer overrides it (that bucketed real gains into 56->56 and
+// was not reproducible). Filename kept for history.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { reassembleAndScoreNode } from "@/app/agent/nodes/reassembleAndScore";
 import * as jevService from "@/app/services/jev";
+import { scoreResumeDeterministically } from "@/app/utils/deterministicScorer";
 
-describe("reassembleAndScoreNode Jev Match Scoring (REQ-STA-01)", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
+const JD = "Operations Analyst. Requirements: inventory management, data analysis, Excel, vendor coordination, reporting.";
+const RESUME = `Jordan Ellis
+Summary
+Operations specialist.
+Experience
+BrightPath Logistics – Operations Coordinator 2022 - Present
+- Coordinated inventory counts and vendor deliveries
+- Prepared weekly reports in Excel for managers
+Skills
+Excel, inventory
+Education
+B.A.`;
 
-  it("derives beforeScore and afterScore from Jev evaluation", async () => {
-    const jevSpy = vi.spyOn(jevService, "evaluateResumeAlignmentWithJev")
-      .mockResolvedValueOnce({ matchScore: 54, confidence: 0.95 }) // baseline before
-      .mockResolvedValueOnce({ matchScore: 88, confidence: 0.95 }); // tailored after
+function state(over: Record<string, unknown> = {}): any {
+  return {
+    rawResume: RESUME,
+    selectedJobDescription: JD,
+    baselineScore: 50,
+    sortedMissingKeywords: ["data analysis", "inventory management"],
+    suggestions: [
+      {
+        id: "sug-1", section: "BrightPath Logistics – Operations Coordinator",
+        originalText: "Coordinated inventory counts and vendor deliveries",
+        suggestedText: "Coordinated inventory counts across 12 stores and vendor deliveries, resolving roughly 300 tickets weekly",
+        reason: "generic", keywords: [], status: "accepted", jobIndex: 0, bulletIndex: 0,
+      },
+    ],
+    userSuppliedFacts: [{ question: "How many stores?", answer: "12 stores" }],
+    preferences: { intensity: "targeted" },
+    ...over,
+  };
+}
 
-    const mockState: any = {
-      rawResume: "Original resume text with basic keywords.",
-      selectedJobDescription: "Target job description looking for Senior Lead.",
-      baselineScore: 50,
-      suggestions: [
-        {
-          id: "sug-1",
-          section: "Experience",
-          originalText: "basic keywords",
-          suggestedText: "advanced strategic keywords and outcomes",
-          status: "accepted",
-          jevJudge: {
-            isAuthentic: true,
-            contentMatchScore: 5,
-            toneOfVoiceRating: "strong_authentic",
-            isBetterThanOriginal: true,
-            overallImpactScore: 5,
-            scoreDeltaPercent: 34,
-          },
-        },
-      ],
-      preferences: { intensity: "targeted" },
-      sessionApiKeys: { TYPESAFE_API_KEY: "test-jev-key" },
-    };
+describe("reassembleAndScoreNode deterministic scoring (Dec 30)", () => {
+  beforeEach(() => vi.restoreAllMocks());
 
-    const result = await reassembleAndScoreNode(mockState);
-    expect(jevSpy).toHaveBeenCalledTimes(2);
-    expect(jevSpy).toHaveBeenNthCalledWith(
-      1,
-      mockState.rawResume,
-      mockState.selectedJobDescription,
-      "test-jev-key"
-    );
-    expect(jevSpy).toHaveBeenNthCalledWith(
-      2,
-      result.finalResumeText,
-      mockState.selectedJobDescription,
-      "test-jev-key"
-    );
-
-    expect(result.beforeScore).toBe(54);
-    expect(result.afterScore).toBe(88);
-    expect(result.improvementMetrics?.scoreImprovement).toBe(34);
-  });
-
-  it("enforces floor guarantee so tailored score never drops below beforeScore without synthetic inflation (ART-007 / ART-041)", async () => {
-    vi.spyOn(jevService, "evaluateResumeAlignmentWithJev")
-      .mockResolvedValueOnce({ matchScore: 70, confidence: 0.9 })
-      .mockResolvedValueOnce({ matchScore: 68, confidence: 0.9 }); // 68 < 70 triggers floor guarantee
-
-    const mockState: any = {
-      rawResume: "Original resume content.",
-      selectedJobDescription: "Target JD",
-      baselineScore: 50,
-      preferences: { intensity: "targeted" },
-    };
-
-    const result = await reassembleAndScoreNode(mockState);
-    expect(result.beforeScore).toBe(70);
-    expect(result.afterScore).toBeGreaterThanOrEqual(70);
-    expect(result.improvementMetrics?.scoreImprovement).toBe(result.afterScore! - 70);
-  });
-
-  it("falls back gracefully to baseline token scoring when selectedJobDescription is missing or empty", async () => {
+  it("derives before/after from the deterministic rubric, never Jev, reproducibly", async () => {
     const jevSpy = vi.spyOn(jevService, "evaluateResumeAlignmentWithJev");
-
-    const mockState: any = {
-      rawResume: "Original resume content.",
-      selectedJobDescription: "",
-      baselineScore: 60,
-      preferences: { intensity: "targeted" },
-      keywordResult: { criticalKeywords: ["cloud", "react"] },
-    };
-
-    const result = await reassembleAndScoreNode(mockState);
+    const r1 = await reassembleAndScoreNode(state());
+    const r2 = await reassembleAndScoreNode(state());
     expect(jevSpy).not.toHaveBeenCalled();
-    expect(result.beforeScore).toBe(60);
-    expect(result.afterScore).toBeGreaterThanOrEqual(60);
-    expect(result.improvementMetrics?.scoreImprovement).toBe(result.afterScore! - 60);
+    expect(r1.beforeScore).toBe(scoreResumeDeterministically({ resumeText: RESUME, jobDescription: JD }).score);
+    expect(r1.afterScore).toBeGreaterThan(r1.beforeScore!);
+    expect(r2.beforeScore).toBe(r1.beforeScore);
+    expect(r2.afterScore).toBe(r1.afterScore);
+    expect(r1.improvementMetrics?.scoreImprovement).toBe(r1.afterScore! - r1.beforeScore!);
+    // Per-change points reconcile exactly with the overall delta.
+    const points = (r1.suggestions || []).reduce((n, s) => n + (s.scoreDeltaPoints ?? 0), 0);
+    expect(points).toBe(r1.afterScore! - r1.beforeScore!);
+    expect(r1.suggestions?.[0].reason).toContain("12 stores");
   });
 
-  it("falls back gracefully when evaluateResumeAlignmentWithJev throws", async () => {
-    const jevSpy = vi.spyOn(jevService, "evaluateResumeAlignmentWithJev")
-      .mockRejectedValue(new Error("Jev service unavailable"));
+  it("floor guarantee: tailored score never drops below before, no synthetic inflation", async () => {
+    const r = await reassembleAndScoreNode(state({ suggestions: [], userSuppliedFacts: [] }));
+    expect(r.afterScore).toBeGreaterThanOrEqual(r.beforeScore!);
+    expect(r.improvementMetrics?.scoreImprovement).toBe(r.afterScore! - r.beforeScore!);
+  });
 
-    const mockState: any = {
-      rawResume: "Original resume content.",
-      selectedJobDescription: "Target JD",
-      baselineScore: 65,
-      preferences: { intensity: "targeted" },
-    };
+  it("falls back to baseline when job description is missing", async () => {
+    const r = await reassembleAndScoreNode(state({ selectedJobDescription: "", baselineScore: 60, keywordResult: { criticalKeywords: ["cloud"] } }));
+    expect(r.beforeScore).toBe(60);
+    expect(r.afterScore).toBeGreaterThanOrEqual(60);
+  });
 
-    const result = await reassembleAndScoreNode(mockState);
-    expect(jevSpy).toHaveBeenCalled();
-    expect(result.beforeScore).toBe(65);
-    expect(result.afterScore).toBeGreaterThanOrEqual(65);
-    expect(result.improvementMetrics?.scoreImprovement).toBe(result.afterScore! - 65);
+  it("suppresses trivial rewrites and weaves interview answers visibly", async () => {
+    const r = await reassembleAndScoreNode(state({
+      suggestions: [
+        { id: "trivial", section: "RetailHub – Associate", originalText: "Responsible for stocking shelves and helping customers", suggestedText: "Stocked shelves and helped customers", reason: "x", keywords: [], status: "accepted", jobIndex: 1, bulletIndex: 0 },
+        { id: "real", section: "BrightPath – Ops", originalText: "Prepared weekly reports in Excel for managers", suggestedText: "Prepared weekly Excel reports for managers", reason: "x", keywords: [], status: "accepted", jobIndex: 0, bulletIndex: 1 },
+      ],
+      userSuppliedFacts: [{ question: "How many tickets?", answer: "roughly 300 tickets weekly" }],
+    }));
+    expect(r.suggestions?.map((s) => s.id)).toEqual(["real"]);
+    expect(r.suggestions?.[0].suggestedText).toContain("roughly 300 tickets weekly");
+    expect(r.finalResumeText).toContain("roughly 300 tickets weekly");
   });
 });

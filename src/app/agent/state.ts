@@ -78,6 +78,10 @@ export interface ResumeSuggestion {
   addedMissingKeywords?: string[];
   /** Candidate reaction capturing whether the keyword addition/change was helpful */
   reaction?: "helpful" | "not_helpful";
+  /** User-supplied interview facts visibly woven into this bullet (traceability). */
+  evidenceFacts?: ElicitationFact[];
+  /** Reconciled share of the overall score delta; all changes sum to it exactly. */
+  scoreDeltaPoints?: number;
   isLocked?: boolean;
   isFreeReveal?: boolean;
   isFreeSample?: boolean;

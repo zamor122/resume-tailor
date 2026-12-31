@@ -4,6 +4,7 @@ import React, { useMemo, useState, useEffect } from "react";
 import type { ResumeSuggestion } from "@/app/agent/state";
 import { isSubstantiveChange } from "@/app/utils/resumeReassemble";
 import { plainEnglishReason } from "@/app/utils/changeReason";
+import { allocateScoreDeltas, isTrivialRewrite, sortSuggestionsRecentFirst } from "@/app/utils/changeQuality";
 import {
   resolveSuggestionAddedKeywords,
   persistSuggestionReaction,
@@ -42,6 +43,7 @@ interface ShownChange {
   addedMissingKeywords: string[];
   reaction?: SuggestionReaction;
   status?: string;
+  scoreDeltaPoints?: number;
 }
 
 /**
@@ -84,8 +86,13 @@ export default function ChangedAndWhy({
   }, [suggestions]);
 
   const changes = useMemo<ShownChange[]>(() => {
-    return (suggestions || [])
-      .filter((s) => isSubstantiveChange(s.originalText, s.suggestedText))
+    const totalDelta = beforeScore != null && matchScore != null ? matchScore - beforeScore : 0;
+    const reconciled = allocateScoreDeltas(
+      sortSuggestionsRecentFirst(suggestions || []),
+      totalDelta
+    );
+    return reconciled
+      .filter((s) => isSubstantiveChange(s.originalText, s.suggestedText) && !isTrivialRewrite(s))
       .map((s) => {
         const after = (s.suggestedText || "").trim();
         const isLocked = Boolean(
@@ -101,9 +108,10 @@ export default function ChangedAndWhy({
           addedMissingKeywords: resolveSuggestionAddedKeywords(s, originalResume),
           reaction: localReactions[s.id] ?? s.reaction,
           status: localStatuses[s.id] ?? s.status,
+          scoreDeltaPoints: s.scoreDeltaPoints,
         };
       });
-  }, [suggestions, originalResume, localReactions, localStatuses]);
+  }, [suggestions, originalResume, localReactions, localStatuses, beforeScore, matchScore]);
 
   const handleReact = (change: ShownChange, reaction: SuggestionReaction) => {
     setLocalReactions((prev) => ({ ...prev, [change.id]: reaction }));
@@ -219,6 +227,9 @@ export default function ChangedAndWhy({
               </span>
               <span className="text-[10px] font-mono text-gray-500 font-bold">
                 BEFORE / AFTER
+                {typeof change.scoreDeltaPoints === "number" && (
+                  <> · {change.scoreDeltaPoints > 0 ? `+${change.scoreDeltaPoints}` : "0"} pts of the overall score change</>
+                )}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
