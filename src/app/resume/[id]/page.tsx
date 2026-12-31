@@ -374,10 +374,12 @@ export default function ResumeDetailPage() {
         <div className="mb-6 neo-box bg-[#FFFBEB] border-2 border-[#1C2028] shadow-[3px_3px_0px_#1C2028] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <p className="text-xs font-mono font-bold uppercase text-[#92400E]">
-              24-Hour Anonymous Guest Preview
+              {data.isUnlocked ? "✓ Pass Active — Result Unlocked" : "24-Hour Anonymous Guest Preview"}
             </p>
             <p className="text-xs sm:text-sm font-sans text-[#1C2028]">
-              Unclaimed guest results automatically expire after 24 hours. Save this preview to your free account (does not use your 2 free audits).
+              {data.isUnlocked
+                ? "Your pass unlocked this result. Unclaimed guest results still expire after 24 hours — save it to your free account to keep it (does not use your 2 free audits)."
+                : "Unclaimed guest results automatically expire after 24 hours. Save this preview to your free account (does not use your 2 free audits)."}
             </p>
             {claimError && (
               <p role="alert" className="text-xs sm:text-sm font-sans font-semibold text-[#991B1B]">

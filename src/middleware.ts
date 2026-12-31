@@ -103,11 +103,15 @@ export function buildContentSecurityPolicy(
       : `'nonce-${nonce}' ${DESIGN_INIT_SCRIPT_HASH}`;
   return [
     "default-src 'self'",
-    `script-src 'self' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com https://cloud.umami.is https://analytics.umami.is`,
+    // 'wasm-unsafe-eval' + connect-src data: are required by @react-pdf/renderer's
+    // yoga-layout WASM (inlined as a data: URL) — without them PDF export dies
+    // in-browser with a CSP CompileError (Dec 30 live failure). This is NOT
+    // 'unsafe-eval': it permits WebAssembly compilation only, not JS eval.
+    `script-src 'self' 'wasm-unsafe-eval' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com https://cloud.umami.is https://analytics.umami.is`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is",
+    "connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is",
     "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
