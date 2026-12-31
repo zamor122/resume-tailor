@@ -201,7 +201,7 @@ export async function POST(req: NextRequest) {
       message: msg,
     });
     return NextResponse.json({
-      questions: fallbackElicitationQuestions(),
+      questions: fallbackElicitationQuestions({ resume: trimmedResume, jobDescription: trimmedJd, jobTitle }),
       source: "fallback",
       fallback: true,
       reason: isTimeout ? "timeout" : "model_error",
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest) {
     message: "Empty parsed questions",
   });
   return NextResponse.json({
-    questions: fallbackElicitationQuestions(),
+    questions: fallbackElicitationQuestions({ resume: trimmedResume, jobDescription: trimmedJd, jobTitle }),
     source: "fallback",
     fallback: true,
     reason: "model_error",
