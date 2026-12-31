@@ -118,22 +118,23 @@ describe("ResumeSuggestionReviewer - Simplified GitHub Line-by-Line Diff Flow", 
     expect(screen.getByText(/Change 1 of 3/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Original \(Before\):/i).length).toBe(1);
     expect(screen.getAllByText(/Tailored \(Enhanced\):/i).length).toBe(1);
-    expect(screen.getByText("Built campus web apps")).toBeInTheDocument();
-    expect(screen.getByText(/Engineered high-concurrency student portal/i)).toBeInTheDocument();
-    expect(screen.getByText(/Quantified scale with measurable user metric/i)).toBeInTheDocument();
+    // Most recent role (Google, jobIndex 0) is reviewed first — ART-178.
+    expect(screen.getByText("Led service architecture")).toBeInTheDocument();
+    expect(screen.getByText(/Spearheaded fault-tolerant cloud architecture/i)).toBeInTheDocument();
+    expect(screen.getByText(/Highlighted high-availability cloud architecture/i)).toBeInTheDocument();
 
     // Change 2 and 3 should NOT be displayed simultaneously
-    expect(screen.queryByText("Led service architecture")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Spearheaded fault-tolerant cloud architecture/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Built campus web apps")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Engineered high-concurrency student portal/i)).not.toBeInTheDocument();
 
     // Navigating to Next reveals Change 2
     const nextBtn = screen.getByRole("button", { name: /^Next →$/i });
     fireEvent.click(nextBtn);
 
     expect(screen.getByText(/Change 2 of 3/i)).toBeInTheDocument();
-    expect(screen.getByText("Led service architecture")).toBeInTheDocument();
-    expect(screen.getByText(/Spearheaded fault-tolerant cloud architecture/i)).toBeInTheDocument();
-    expect(screen.queryByText("Built campus web apps")).not.toBeInTheDocument();
+    expect(screen.getByText("Built campus web apps")).toBeInTheDocument();
+    expect(screen.getByText(/Engineered high-concurrency student portal/i)).toBeInTheDocument();
+    expect(screen.queryByText("Led service architecture")).not.toBeInTheDocument();
   });
 
   it("accepts a change when clicking Accept Change on that row", () => {
@@ -154,7 +155,7 @@ describe("ResumeSuggestionReviewer - Simplified GitHub Line-by-Line Diff Flow", 
     expect(onSuggestionsChange).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({
-          id: "sug-1",
+          id: "sug-2",
           status: "accepted",
         }),
       ])
@@ -179,7 +180,7 @@ describe("ResumeSuggestionReviewer - Simplified GitHub Line-by-Line Diff Flow", 
     expect(onSuggestionsChange).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({
-          id: "sug-1",
+          id: "sug-2",
           status: "rejected",
         }),
       ])
@@ -247,8 +248,8 @@ describe("ResumeSuggestionReviewer - Simplified GitHub Line-by-Line Diff Flow", 
     const editBtns = screen.getAllByRole("button", { name: /Adjust \/ Edit|Edit/i });
     fireEvent.click(editBtns[0]);
 
-    const textarea = screen.getByDisplayValue(/Engineered high-concurrency student portal/i);
-    fireEvent.change(textarea, { target: { value: "Engineered high-concurrency portal serving 50k users" } });
+    const textarea = screen.getByDisplayValue(/Spearheaded fault-tolerant cloud architecture/i);
+    fireEvent.change(textarea, { target: { value: "Spearheaded fault-tolerant cloud architecture delivering 99.99% uptime for 50k users" } });
 
     const saveBtn = screen.getByRole("button", { name: /Save & Accept|Save/i });
     fireEvent.click(saveBtn);
@@ -256,8 +257,8 @@ describe("ResumeSuggestionReviewer - Simplified GitHub Line-by-Line Diff Flow", 
     expect(onSuggestionsChange).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({
-          id: "sug-1",
-          suggestedText: "Engineered high-concurrency portal serving 50k users",
+          id: "sug-2",
+          suggestedText: "Spearheaded fault-tolerant cloud architecture delivering 99.99% uptime for 50k users",
           status: "accepted",
         }),
       ])
@@ -456,12 +457,12 @@ B.S. Computer Science`;
     fireEvent.click(acceptBtn);
 
     expect(onSuggestionsChange).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ id: "sug-1", status: "accepted" })])
+      expect.arrayContaining([expect.objectContaining({ id: "sug-2", status: "accepted" })])
     );
 
     // Re-render with updated suggestions to simulate state update from parent
     const updatedSugs = mockSuggestions.map((s) =>
-      s.id === "sug-1" ? { ...s, status: "accepted" as const } : s
+      s.id === "sug-2" ? { ...s, status: "accepted" as const } : s
     );
     rerender(
       <ResumeSuggestionReviewer
@@ -484,7 +485,7 @@ B.S. Computer Science`;
     fireEvent.click(nextChangeBtn);
 
     expect(screen.getByText(/Change 2 of 3/i)).toBeInTheDocument();
-    expect(screen.getByText("Led service architecture")).toBeInTheDocument();
+    expect(screen.getByText("Built campus web apps")).toBeInTheDocument();
   });
 
   it("calls onActiveSectionChange with parent section ID when suggestion changes", () => {
@@ -495,7 +496,7 @@ B.S. Computer Science`;
         sectionType: "experience" as const,
         title: "Chapman University – Software Engineer",
         jobIndex: 1,
-        orderIndex: 0,
+        orderIndex: 1,
         status: "ready" as const,
         auditRationale: "Early career foundation",
         suggestions: [mockSuggestions[0]],
@@ -507,7 +508,7 @@ B.S. Computer Science`;
         sectionType: "experience" as const,
         title: "Google – Senior Software Engineer",
         jobIndex: 0,
-        orderIndex: 1,
+        orderIndex: 0,
         status: "ready" as const,
         auditRationale: "Elevated distributed systems",
         suggestions: [mockSuggestions[1]],
@@ -527,28 +528,28 @@ B.S. Computer Science`;
       />
     );
 
-    // Initial mount on Change 1 (jobIndex 1) should notify parent section-exp-1
-    expect(onActiveSectionChange).toHaveBeenCalledWith("section-exp-1");
+    // Initial mount on Change 1 (most recent role, jobIndex 0) notifies section-exp-0
+    expect(onActiveSectionChange).toHaveBeenCalledWith("section-exp-0");
 
-    // Advance to Change 2 (jobIndex 0)
+    // Advance to Change 2 (older role, jobIndex 1)
     const nextChangeBtn = screen.getByRole("button", { name: /Next Change/i });
     fireEvent.click(nextChangeBtn);
 
-    expect(onActiveSectionChange).toHaveBeenCalledWith("section-exp-0");
+    expect(onActiveSectionChange).toHaveBeenCalledWith("section-exp-1");
   });
 
   it("renders the Agent Audit Rationale banner when sectionGroups provides audit rationale", () => {
     const mockSectionGroups = [
       {
-        id: "section-exp-1",
+        id: "section-exp-0",
         sectionType: "experience" as const,
-        title: "Chapman University – Software Engineer",
-        jobIndex: 1,
+        title: "Google – Senior Software Engineer",
+        jobIndex: 0,
         orderIndex: 0,
         status: "ready" as const,
         auditRationale: "Targeted scaling metrics (+40% throughput) and authentic student tenure",
-        suggestions: [mockSuggestions[0]],
-        originalContent: "Built campus web apps",
+        suggestions: [mockSuggestions[1]],
+        originalContent: "Led service architecture",
         hasChanges: true,
       },
     ];

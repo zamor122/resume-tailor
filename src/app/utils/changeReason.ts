@@ -80,7 +80,7 @@ function deriveFromDiff(s: ResumeSuggestion): string | null {
       !original.toLowerCase().includes(k)
     );
   });
-  if (addedKeyword) return "used the words this job posting uses";
+  if (addedKeyword) return `shows the job's “${addedKeyword}” requirement in this bullet`;
 
   // 3. "Helped / worked on" style involvement turned into a direct action.
   if (
@@ -106,6 +106,14 @@ function deriveFromDiff(s: ResumeSuggestion): string | null {
  */
 export function plainEnglishReason(s: ResumeSuggestion): string | null {
   const existing = s.reason?.trim();
+  // Specific evidence/job-term rationales (Dec 30) must not be replaced by a
+  // generic line just because they run long or quote the job's own term.
+  if (existing && existing.length <= 240 && /you told us|shows the job|concrete number|your own evidence/i.test(existing)) {
+    return existing;
+  }
+  if (s.evidenceFacts?.length) {
+    return `Added what you told us: “${s.evidenceFacts.map((f) => f.answer).join("”; “")}”`;
+  }
   if (existing && isPlainEnglishReason(existing)) return existing;
   return deriveFromDiff(s);
 }

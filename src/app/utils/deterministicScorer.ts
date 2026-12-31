@@ -5,8 +5,9 @@ import {
   type SourceFactSet,
 } from "@/app/utils/honestyGrounding";
 
-export const RUBRIC_VERSION = "2026-12-26.v5";
+export const RUBRIC_VERSION = "2026-12-30.v6";
 export const RUBRIC_CHANGELOG = [
+  "2026-12-30.v6: Concrete-evidence credit counts quantified scope in substantive bullets (12 stores, 300 tickets weekly, 3 days to 1 day), not only %, $, and N+; distinct quantified facts capped, dates/years excluded, so evidence-interview answers move the score honestly instead of 56->56.",
   "2026-12-26.v5: Bare keyword lists (comma list, split short lines, verb-prefixed dense list) earn only partial list credit (0.35) instead of full credit when unrelated action bullets exist; unheaded dense lists flag stuffing (ART-129). Skills-header lists keep partial credit without a stuffing flag.",
   "2026-12-17.v4: Contextual keyword-evidence weighting + keyword-stuffing detection (ART-129), English -e/-ed/-ing verb stem normalization, and expanded Spanish possessive stoplist (ART-088).",
   "2026-12-17.v3: Unicode-preserving tokenization for Spanish accents, expanded English/Spanish filler stoplists, clinical priority tokens, and removal of bare 'lead'->'leadership' overmatch.",
@@ -432,13 +433,26 @@ export function scoreResumeDeterministically(params: {
   const keywordScore = Math.max(0, Math.round(kwRatio * 45) - stuffingPenalty);
 
   // 2. Concrete evidence & action verbs (0-20 points)
-  const metricsCount = (substantiveText.match(/\b\d+(?:\.\d+)?%|\$\d[\d,.]*|\b\d+\+/g) || []).length;
+  // v6: quantified scope counts, not only %/$/N+. Distinct number+unit facts
+  // in substantive lines, capped; bare years/dates earn nothing.
+  const quantifiedFacts = new Set<string>();
+  for (const line of substantiveText.split(/\n+/)) {
+    for (const m of line.matchAll(/\b(\d[\d,.]*)\s*(%|\+)?\s*(people|customers|clients|users|students|patients|tickets|cases|orders|records|stores|locations|employees|managers|team members|hours|days|weeks|months|years|requests|transactions|units|items|projects|accounts|vendors|reports|systems|applications|services)?\b/gi)) {
+      const value = m[1].replace(/,/g, "");
+      const unit = (m[3] || m[2] || "").toLowerCase();
+      if (!unit) continue;
+      if (/^(19|20)\d{2}$/.test(value) && unit === "years") continue;
+      quantifiedFacts.add(`${value} ${unit}`);
+    }
+    for (const m of line.matchAll(/\$\d[\d,.]*/g)) quantifiedFacts.add(m[0]);
+  }
+  const metricsCount = quantifiedFacts.size;
   const actionVerbCount = (
     substantiveText.match(
       /\b(led|built|developed|architected|managed|coordinated|reduced|increased|improved|taught|delivered|administered|resolved|trained|automated|streamlined|saved|operated|designed|picked|packed|audited|supervised|scheduled|implemented|launched|maintained|analyzed|prepared|conducted|created|established|processed|verified|reconciled|optimized)\b/gi
     ) || []
   ).length;
-  const evidenceScore = Math.min(20, Math.min(10, metricsCount * 2) + Math.min(10, actionVerbCount));
+  const evidenceScore = Math.min(20, Math.min(12, metricsCount * 2) + Math.min(8, actionVerbCount));
 
   // 3. Domain & structural alignment (0-20 points)
   const resumeDomain = detectPrimaryDomain(substantiveText);

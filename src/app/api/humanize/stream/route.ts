@@ -68,6 +68,13 @@ import {
   selectBestHonestCandidate,
 } from "@/app/utils/deterministicScorer";
 import {
+  allocateScoreDeltas,
+  isTrivialRewrite,
+  sortSuggestionsRecentFirst,
+  specificChangeReason,
+} from "@/app/utils/changeQuality";
+import { groupSuggestionsBySection } from "@/app/utils/resumeReassemble";
+import {
   groundKeywordsWithEvidence,
   stripUnresolvedPlaceholders,
 } from "@/app/utils/honestyGrounding";
@@ -891,7 +898,20 @@ export async function POST(req: NextRequest) {
         const ungroundedSet = new Set(
           keywordGrounding.optionalIfTrueKeywords.map((k) => k.keyword.toLowerCase())
         );
-        const vettedSuggestions = selectedCandidate.winner.suggestions.map((sug: any) => {
+        const reconciledSuggestions = allocateScoreDeltas(
+          sortSuggestionsRecentFirst(
+            (selectedCandidate.winner.suggestions || [])
+              .filter((sug: any) => !isTrivialRewrite(sug))
+              .map((sug: any) => ({ ...sug, reason: specificChangeReason(sug, agentResult.sortedMissingKeywords || []) }))
+          ),
+          finalAfterScore - finalBeforeScore
+        );
+        const reconciledSectionGroups = groupSuggestionsBySection(
+          reconciledSuggestions,
+          agentResult.resumeAST,
+          resume
+        );
+        const vettedSuggestions = reconciledSuggestions.map((sug: any) => {
           if (sug?.honestyReverted || !Array.isArray(sug?.addedMissingKeywords)) {
             return sug?.honestyReverted
               ? { ...sug, addedMissingKeywords: [] }
@@ -917,7 +937,7 @@ export async function POST(req: NextRequest) {
         await saveCachedTailorWinner(inputHash, {
           tailoredResume,
           suggestions: vettedSuggestions,
-          sectionGroups: agentResult.sectionGroups,
+          sectionGroups: reconciledSectionGroups,
           resumeAST: agentResult.resumeAST,
           improvementMetrics: {
             ...(agentResult.improvementMetrics || {}),
@@ -974,7 +994,7 @@ export async function POST(req: NextRequest) {
               ...agentResult.improvementMetrics,
               scoreImprovement: finalAfterScore - finalBeforeScore,
               suggestions: vettedSuggestions,
-              sectionGroups: agentResult.sectionGroups,
+              sectionGroups: reconciledSectionGroups,
               resumeAST: agentResult.resumeAST,
               rubricVersion: RUBRIC_VERSION,
               modelVersion: resolvedModelVersion,
@@ -1048,7 +1068,7 @@ export async function POST(req: NextRequest) {
             obfuscatedResume: obfuscationResult.obfuscatedResume,
             contentMap: obfuscationResult.contentMap,
             suggestions: vettedSuggestions,
-            sectionGroups: agentResult.sectionGroups,
+            sectionGroups: reconciledSectionGroups,
             resumeAST: agentResult.resumeAST as Record<string, unknown> | null,
             freeReveal: obfuscationResult.freeReveal,
           },

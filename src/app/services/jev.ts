@@ -231,7 +231,9 @@ export async function judgeSuggestionWithJev(
       const overallImpactScore = Number.isFinite(rawImpact) ? Math.min(5, Math.max(1, Math.round(rawImpact + 1))) : 4;
 
       const tone = (response.answers.toneOfVoiceRating?.choice as any) || 'strong_authentic';
-      const scoreDeltaPercent = Math.round((betterNoul || 0.8) * 30);
+      // Dec 30: a judge impression is not a score delta. Per-change points are
+      // allocated deterministically from the overall rubric delta (changeQuality).
+      const scoreDeltaPercent = 0;
       const latencyMs = Math.round(performance.now() - startTime);
 
       let verdict: "accepted" | "rejected" = "accepted";
@@ -285,7 +287,7 @@ export async function judgeSuggestionWithJev(
               isBetterThanOriginal,
               overallImpactScore,
               toneOfVoiceRating: tone,
-              scoreDeltaPercent: Math.max(10, scoreDeltaPercent),
+              scoreDeltaPercent,
             },
             verdict,
             rejectionReason,
@@ -299,7 +301,7 @@ export async function judgeSuggestionWithJev(
         toneOfVoiceRating: tone,
         isBetterThanOriginal,
         overallImpactScore,
-        scoreDeltaPercent: Math.max(10, scoreDeltaPercent),
+        scoreDeltaPercent,
       };
     } catch (err) {
       console.warn(`[Trace:${traceId || "untraced"}:jev:judgeSuggestion] call failed, using graceful fallback:`, err);
@@ -333,7 +335,7 @@ export async function judgeSuggestionWithJev(
           isBetterThanOriginal: isBetter,
           overallImpactScore: 4,
           toneOfVoiceRating: 'strong_authentic',
-          scoreDeltaPercent: 20,
+          scoreDeltaPercent: 0,
         },
         verdict,
         rejectionReason,
@@ -347,7 +349,7 @@ export async function judgeSuggestionWithJev(
     toneOfVoiceRating: 'strong_authentic',
     isBetterThanOriginal: isBetter,
     overallImpactScore: 4,
-    scoreDeltaPercent: 20,
+    scoreDeltaPercent: 0,
   };
 }
 

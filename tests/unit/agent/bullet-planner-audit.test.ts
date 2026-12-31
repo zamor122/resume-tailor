@@ -60,7 +60,7 @@ describe("bulletPlannerNode - Job Audits", () => {
     expect(job0Audit?.auditRationale).toBeTruthy();
   });
 
-  it("assigns appropriate preservation rationale for untouched intermediate jobs vs earliest tenure", () => {
+  it("assigns specific preservation rationale naming the untouched role", () => {
     const result = bulletPlannerNode(threeJobState);
     const audits = result.bulletPlan?.jobAudits;
 
@@ -70,16 +70,14 @@ describe("bulletPlannerNode - Job Audits", () => {
     expect(job1Audit).toBeDefined();
     expect(job1Audit?.hasChanges).toBe(false);
     expect(job1Audit?.bulletIndices).toEqual([]);
-    expect(job1Audit?.auditRationale).toBe(
-      "Role already satisfies target profile baseline; preserved as-is"
-    );
+    expect(job1Audit?.auditRationale).toContain("Company B");
+    expect(job1Audit?.auditRationale).toContain("unchanged");
 
     expect(job2Audit).toBeDefined();
     expect(job2Audit?.hasChanges).toBe(false);
     expect(job2Audit?.bulletIndices).toEqual([]);
-    expect(job2Audit?.auditRationale).toBe(
-      "Foundational early tenure preserved to maintain genuine career history"
-    );
+    expect(job2Audit?.auditRationale).toContain("Company C");
+    expect(job2Audit?.auditRationale).toContain("unchanged");
   });
 
   it("marks all jobs as changed in overhaul mode", () => {
@@ -96,7 +94,8 @@ describe("bulletPlannerNode - Job Audits", () => {
       expect(audit.jobIndex).toBe(idx);
       expect(audit.hasChanges).toBe(true);
       expect(audit.bulletIndices).toBe("all");
-      expect(audit.auditRationale).toBe("complete overhaul mode");
+      expect(audit.auditRationale).toContain("role");
+      expect(audit.auditRationale).not.toBe("complete overhaul mode");
     });
   });
 

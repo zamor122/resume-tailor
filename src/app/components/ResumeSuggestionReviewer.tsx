@@ -10,6 +10,7 @@ import {
   type SuggestionReaction,
 } from "@/app/utils/addedKeywordTracker";
 import AddedKeywordReactionBanner from "./AddedKeywordReactionBanner";
+import { allocateScoreDeltas, isTrivialRewrite, sortSuggestionsRecentFirst } from "@/app/utils/changeQuality";
 
 export interface ResumeSuggestionReviewerProps {
   originalResume?: string;
@@ -91,8 +92,16 @@ export default function ResumeSuggestionReviewer({
 
   // Topmost Layer Filtering: discard trivial newline, whitespace, bullet, and empty changes
   const substantiveSuggestions = useMemo(
-    () => suggestions.filter((s) => isSubstantiveChange(s.originalText, s.suggestedText)),
-    [suggestions]
+    () =>
+      allocateScoreDeltas(
+        sortSuggestionsRecentFirst(
+          suggestions.filter(
+            (s) => isSubstantiveChange(s.originalText, s.suggestedText) && !isTrivialRewrite(s)
+          )
+        ),
+        Math.max(0, matchScore - beforeScore)
+      ),
+    [suggestions, matchScore, beforeScore]
   );
 
   const totalCount = substantiveSuggestions.length;
@@ -334,6 +343,10 @@ export default function ResumeSuggestionReviewer({
 
   // Synchronize active section ID to parent/live document preview
   useEffect(() => {
+    // While an external activeSuggestionId sync is pending, the current
+    // suggestion is stale; reporting its section would ping-pong with the
+    // parent (recent-first order vs parent's initial id). Wait for sync.
+    if (activeSuggestionId && currentSuggestion && currentSuggestion.id !== activeSuggestionId) return;
     if (
       activeSectionComputedId &&
       activeSectionComputedId !== lastReportedSectionRef.current &&
@@ -342,7 +355,7 @@ export default function ResumeSuggestionReviewer({
       lastReportedSectionRef.current = activeSectionComputedId;
       onActiveSectionChange?.(activeSectionComputedId);
     }
-  }, [activeSectionComputedId, activeSectionId, onActiveSectionChange]);
+  }, [activeSectionComputedId, activeSectionId, onActiveSectionChange, activeSuggestionId, currentSuggestion]);
 
   const currentOriginalText = useMemo(() => {
     if (!currentSuggestion) return "";
@@ -600,7 +613,7 @@ export default function ResumeSuggestionReviewer({
                     Jev Verified
                   </span>
                   <span className="text-xs text-[#065F46] font-bold">
-                    +{currentSuggestion.jevJudge.scoreDeltaPercent}% Match
+                    +{currentSuggestion.scoreDeltaPoints ?? 0} pts of the overall score change
                   </span>
                   <span className="text-xs text-gray-600">
                     • {currentSuggestion.jevJudge.toneOfVoiceRating === 'strong_authentic' ? 'Authentic Tone' : 'Professional Tone'}

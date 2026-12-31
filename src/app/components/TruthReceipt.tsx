@@ -23,9 +23,10 @@ export default function TruthReceipt({
   missingKeywords = [],
   className = "",
 }: TruthReceiptProps) {
-  if (!rubricVersion && !modelVersion && !inputHash) return null;
   const unchanged =
     beforeScore != null && matchScore != null && beforeScore === matchScore;
+  // An unchanged score must always be explained, even if receipt metadata is absent.
+  if (!rubricVersion && !modelVersion && !inputHash && !(unchanged && missingKeywords.length > 0)) return null;
   return (
     <section
       data-testid="truth-receipt"

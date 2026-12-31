@@ -16,7 +16,6 @@ import {
   replaceContactBlock,
 } from "@/app/utils/contactBlockSanitizer";
 import { computeKeywordGap } from "../utils/keywordGap";
-import { evaluateResumeAlignmentWithJev } from "@/app/services/jev";
 import {
   enforceCandidateHonestyGate,
   enforceFullResumeHonestyGuard,
@@ -28,6 +27,13 @@ import {
   scoreResumeDeterministically,
 } from "@/app/utils/deterministicScorer";
 import { emitAgentProgress } from "@/app/utils/agentProgressEmitter";
+import {
+  allocateScoreDeltas,
+  isTrivialRewrite,
+  sortSuggestionsRecentFirst,
+  specificChangeReason,
+  weaveEvidenceFacts,
+} from "@/app/utils/changeQuality";
 
 export async function reassembleAndScoreNode(
   state: AgentState
@@ -60,7 +66,7 @@ export async function reassembleAndScoreNode(
         section: "Summary",
         originalText: resumeAST.summary.trim(),
         suggestedText: tailoredSummary.trim(),
-        reason: "Keyword alignment and leadership scope",
+        reason: "Summary rewritten from your tailored bullets",
         keywords: [],
         status: "accepted",
       });
@@ -84,7 +90,7 @@ export async function reassembleAndScoreNode(
               section: origExp.company ? `${origExp.company} – ${origExp.title || "Role"}` : "Experience",
               originalText: cleanO,
               suggestedText: cleanN,
-              reason: "Targeted keyword and achievement enhancement",
+              reason: "Bullet rewritten with your own evidence",
               keywords: [],
               status: "accepted",
               jobIndex: jobIdx,
@@ -95,6 +101,15 @@ export async function reassembleAndScoreNode(
       });
     }
   }
+
+  // 1a. Interview answers visible + trivial shuffles suppressed (Dec 30)
+  const wovenSuggestions = weaveEvidenceFacts(
+    activeSuggestions,
+    state.userSuppliedFacts || [],
+    resumeAST?.experience || []
+  ).filter((sug) => !isTrivialRewrite(sug));
+  activeSuggestions.length = 0;
+  activeSuggestions.push(...wovenSuggestions);
 
   // 1b. Honesty & Grounding Gate (ART-040 / ART-067): strip unverified claims & placeholders
   const gated = enforceCandidateHonestyGate({
@@ -135,52 +150,23 @@ export async function reassembleAndScoreNode(
           }
         : computeKeywordGap(keywordResult, rawResume);
 
-  // 4. Deterministic rubric scoring + floor guarantee (ART-007 / ART-041 — no synthetic +5 inflation)
+  // 4. Deterministic rubric scoring only (Dec 30): the coarse Jev 0-4
+  // alignment rating used to override this and bucket real improvements
+  // into 56->56, and it is not reproducible. Same input, same score.
   let beforeScore = baselineScore;
   let afterScore = baselineScore;
 
   if (jd && rawResume) {
     const detBefore = scoreResumeDeterministically({ resumeText: rawResume, jobDescription: jd });
     const detAfter = scoreResumeDeterministically({ resumeText: finalResume, jobDescription: jd });
-    beforeScore = state.baselineScore ? baselineScore : detBefore.score;
+    beforeScore = detBefore.score;
     afterScore = Math.max(beforeScore, detAfter.score);
-
     emitAgentProgress({
       step: "finalizing",
-      tool: "Jev Alignment Scorer",
-      message: "Scoring your before-and-after ATS job match alignment...",
+      tool: "Deterministic Scorer",
+      message: "Scoring your before-and-after job match with the published rubric...",
       progress: 94,
     });
-    try {
-      const apiKey = state.sessionApiKeys?.['TYPESAFE_API_KEY'];
-      // ART-086: Bound final alignment calls at 4.5s and cleanly fall back to deterministic rubric scores
-      let jevTimer: NodeJS.Timeout | null = null;
-      const evalPair = await Promise.race([
-        Promise.all([
-          evaluateResumeAlignmentWithJev(rawResume, jd, apiKey),
-          evaluateResumeAlignmentWithJev(finalResume, jd, apiKey),
-        ]).finally(() => {
-          if (jevTimer) clearTimeout(jevTimer);
-        }),
-        new Promise<null>((resolve) => {
-          jevTimer = setTimeout(() => resolve(null), 4_500);
-        }),
-      ]);
-      const beforeEval = evalPair?.[0];
-      const afterEval = evalPair?.[1];
-      if (
-        beforeEval &&
-        Number.isFinite(beforeEval.matchScore) &&
-        afterEval &&
-        Number.isFinite(afterEval.matchScore)
-      ) {
-        beforeScore = beforeEval.matchScore;
-        afterScore = Math.min(98, Math.max(beforeScore, afterEval.matchScore));
-      }
-    } catch (err) {
-      console.warn("[reassembleAndScore] Jev alignment evaluation failed, using deterministic rubric:", err);
-      afterScore = Math.max(beforeScore, detAfter.score);
-    }
   } else if (detKeywordPanel) {
     beforeScore = baselineScore;
     afterScore = Math.max(beforeScore, detKeywordPanel.matchPercent);
@@ -204,12 +190,22 @@ export async function reassembleAndScoreNode(
     rubricVersion: RUBRIC_VERSION,
   } as ImprovementMetrics;
 
+  const reconciledSuggestions = allocateScoreDeltas(
+    sortSuggestionsRecentFirst(
+      vettedSuggestions.map((sug) => ({
+        ...sug,
+        reason: specificChangeReason(sug, state.sortedMissingKeywords || []),
+      }))
+    ),
+    afterScore - beforeScore
+  );
+
   return {
     finalResumeText: finalResume,
     beforeScore,
     afterScore,
     keywordGap,
-    suggestions: vettedSuggestions,
+    suggestions: reconciledSuggestions,
     improvementMetrics,
     logs: [
       `[reassembleAndScore] Reassembled resume | Match score: ${beforeScore}% -> ${afterScore}% (+${afterScore - beforeScore}%) | Suggestions: ${vettedSuggestions.length} | Rubric: ${RUBRIC_VERSION}`,

@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import CopyButton from "./CopyButton";
 import ResumeDownloadButton from "./ResumeDownloadButton";
 import ResumeSuggestionReviewer from "./ResumeSuggestionReviewer";
+import { isTrivialRewrite, sortSuggestionsRecentFirst } from "@/app/utils/changeQuality";
 
 const InsideListContext = React.createContext<boolean>(false);
 import { getProseFontSizeClass } from "@/app/utils/fontSize";
@@ -349,7 +350,12 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
   const effectiveActiveSectionId =
     activeSectionId !== undefined ? activeSectionId : internalActiveSectionId;
 
-  const effectiveSuggestions = internalSuggestions;
+  // Trivial wording shuffles never reach the document preview or counts,
+  // even if a stale/cached payload still carries them (Dec 30).
+  const effectiveSuggestions = useMemo(
+    () => internalSuggestions.filter((s) => !isTrivialRewrite(s)),
+    [internalSuggestions]
+  );
   const hasSuggestions = effectiveSuggestions && effectiveSuggestions.length > 0;
   const acceptedCount = useMemo(() => {
     return (effectiveSuggestions || []).filter((s) => s.status === "accepted").length;
@@ -357,7 +363,7 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
   const [viewLayout, setViewLayout] = useState<"cockpit" | "document">("cockpit");
   const [userToggledLayout, setUserToggledLayout] = useState(false);
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(
-    effectiveSuggestions?.[0]?.id ?? null
+    sortSuggestionsRecentFirst(effectiveSuggestions || [])[0]?.id ?? null
   );
 
   const handleActiveSectionChange = useCallback(
@@ -427,7 +433,7 @@ const TailoredResumeOutput: React.FC<TailoredResumeOutputProps> = ({
 
   React.useEffect(() => {
     if (hasSuggestions && !activeSuggestionId) {
-      setActiveSuggestionId(effectiveSuggestions[0].id);
+      setActiveSuggestionId(sortSuggestionsRecentFirst(effectiveSuggestions)[0].id);
     }
   }, [hasSuggestions, effectiveSuggestions, activeSuggestionId]);
 

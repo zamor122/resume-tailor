@@ -102,7 +102,8 @@ describe("surgicalTailorNode with isolated chunk context and 1:1 JSON parser", (
 
     expect(result.tailoredBulletsByJob?.[0]).toContain("Architected Go backend APIs processing 50k RPS");
     expect(result.sectionGroups).toBeDefined();
-    expect(result.sectionGroups![0].auditRationale).toBe("Align Acme Corp tenure with Go and cloud scalability");
+    expect(result.sectionGroups![0].auditRationale).toContain("Acme Corp");
+    expect(result.sectionGroups![0].auditRationale).toContain("Go");
   });
 
   it("handles fallback plain-text bullet output from LLM gracefully", async () => {

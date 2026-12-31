@@ -1,5 +1,6 @@
 import type { AgentState, BulletPlan, JobAudit, JobBulletChange, RecencyTier } from "../state";
 import { emitAgentProgress } from "@/app/utils/agentProgressEmitter";
+import { roleEndRank } from "@/app/utils/changeQuality";
 
 export function getRecencyTier(jobIndex: number): RecencyTier {
   if (jobIndex === 0 || jobIndex === 1) {
@@ -11,17 +12,34 @@ export function getRecencyTier(jobIndex: number): RecencyTier {
   return "foundational";
 }
 
-export function getRecencyRationale(tier: RecencyTier, jobIndex: number): string {
-  switch (tier) {
-    case "recent_deep":
-      return jobIndex === 0
-        ? "Target role leadership, strategic scope, and detailed outcomes"
-        : "Recent tenure strategic ownership and high-impact delivery";
-    case "mid_career":
-      return "Mid-career transferable competencies and proven milestones";
-    case "foundational":
-      return "Foundational career authenticity and core execution baseline";
-  }
+export function getRecencyRationale(
+  tier: RecencyTier,
+  jobIndex: number,
+  job?: { company?: string | null; title?: string | null; dates?: string | null },
+  keywords: string[] = []
+): string {
+  const role = job?.company ? `your ${job.company} role${job.dates ? ` (${job.dates})` : ""}` : `role ${jobIndex + 1}`;
+  const terms = keywords.slice(0, 3).map((k) => `“${k}”`).join(", ");
+  const focus = terms ? `only where a bullet can truthfully show ${terms}` : "only where a bullet has concrete evidence to surface";
+  return tier === "recent_deep"
+    ? `Rewrite ${role} first, ${focus}`
+    : `Touch ${role} lightly, ${focus}; leave the rest as you wrote it`;
+}
+
+/** Older roles: at most the 2 most relevant bullets (job-term overlap / quantified evidence first). Trivial rewrites are suppressed later, so an older role is never padded with no-op diffs. */
+function pickOlderRoleBullets(description: string, keywords: string[]): number[] {
+  return getBulletsList(description || "")
+    .map((bullet, bulletIndex) => {
+      const lower = bullet.toLowerCase();
+      const overlap = keywords.filter((k) => lower.includes(k.toLowerCase())).length;
+      const quantified = /\b\d[\d,.]*\s*(%|people|customers|tickets|cases|orders|stores|hours|days|weeks|months|users|records)\b|\$\d/i.test(bullet) ? 1 : 0;
+      const action = /\b(led|managed|built|delivered|improved|reduced|increased|trained|supported|resolved|coordinated|maintained|provided|assisted)\b/i.test(bullet) ? 0.5 : 0;
+      return { bulletIndex, score: overlap * 2 + quantified + action + Math.min(bullet.length, 160) / 1000 };
+    })
+    .sort((a, b) => b.score - a.score || a.bulletIndex - b.bulletIndex)
+    .slice(0, 2)
+    .map((c) => c.bulletIndex)
+    .sort((a, b) => a - b);
 }
 
 export function bulletPlannerNode(state: AgentState): Partial<AgentState> {
@@ -63,15 +81,21 @@ export function bulletPlannerNode(state: AgentState): Partial<AgentState> {
     };
   } else if (intensity === "targeted") {
     // Universal Recency-Graduated Pipeline: process every job chunk with recency-graduated depth
+    const recencyOrder = experience
+      .map((job, i) => ({ i, rank: roleEndRank(job.dates) }))
+      .sort((a, b) => b.rank - a.rank || a.i - b.i)
+      .map((x) => x.i);
     const jobChanges: JobBulletChange[] = sectionsToModify?.experience !== false
-      ? experience.map((_, i) => {
+      ? experience.flatMap((job, i): JobBulletChange[] => {
           const tier = getRecencyTier(i);
-          return {
-            jobIndex: i,
-            bulletIndices: "all" as const,
-            reason: getRecencyRationale(tier, i),
-            recencyTier: tier,
-          };
+          const isRecent = recencyOrder.indexOf(i) < 2;
+          if (isRecent) {
+            return [{ jobIndex: i, bulletIndices: "all" as const, reason: getRecencyRationale(tier, i, job, sortedMissingKeywords), recencyTier: tier }];
+          }
+          const bulletIndices = pickOlderRoleBullets(job.description || "", sortedMissingKeywords);
+          return bulletIndices.length
+            ? [{ jobIndex: i, bulletIndices, reason: getRecencyRationale(tier, i, job, sortedMissingKeywords), recencyTier: tier }]
+            : [];
         })
       : [];
     bulletPlan = {
@@ -87,7 +111,7 @@ export function bulletPlannerNode(state: AgentState): Partial<AgentState> {
           return {
             jobIndex: i,
             bulletIndices: "all" as const,
-            reason: "complete overhaul mode",
+            reason: getRecencyRationale(tier, i, experience[i], sortedMissingKeywords),
             recencyTier: tier,
           };
         })
@@ -107,7 +131,7 @@ export function bulletPlannerNode(state: AgentState): Partial<AgentState> {
         jobIndex: idx,
         hasChanges: true,
         bulletIndices: planChange.bulletIndices,
-        auditRationale: planChange.reason || getRecencyRationale(tier, idx),
+        auditRationale: planChange.reason || getRecencyRationale(tier, idx, job, sortedMissingKeywords),
         recencyTier: tier,
       };
     }
@@ -115,9 +139,7 @@ export function bulletPlannerNode(state: AgentState): Partial<AgentState> {
       jobIndex: idx,
       hasChanges: false,
       bulletIndices: [],
-      auditRationale: idx === experience.length - 1
-        ? "Foundational early tenure preserved to maintain genuine career history"
-        : "Role already satisfies target profile baseline; preserved as-is",
+      auditRationale: `Left your ${job.company || `role ${idx + 1}`} role${job.dates ? ` (${job.dates})` : ""} unchanged — no bullet there truthfully shows ${sortedMissingKeywords.slice(0, 2).map((k) => `“${k}”`).join(" or ") || "new evidence"}`,
       recencyTier: tier,
     };
   });

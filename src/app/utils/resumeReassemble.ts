@@ -2,6 +2,7 @@ import { type ParsedOriginal, findContactEndIndex } from "./contactBlockSanitize
 import type { ResumeSuggestion, ResumeSectionGroup, SectionGroupType, SectionTailorStatus } from "@/app/agent/state";
 import { parseResume, normalizeResumeText } from "./resumeParser";
 import { containsLockedPlaceholder } from "./gatingSanitizer";
+import { roleEndRank } from "./changeQuality";
 
 /**
  * Verbatim surgical application:
@@ -920,10 +921,12 @@ export function groupSuggestionsBySection(
   const groups: ResumeSectionGroup[] = [];
   const experiences = effectiveAST?.experience || [];
 
-  // 1. Experiences in reverse chronological order (earliest at index 0 of sequence)
-  // Experiences in AST are typically top-to-bottom (0 = most recent, N-1 = earliest)
-  for (let i = experiences.length - 1; i >= 0; i--) {
-    const exp = experiences[i];
+  // 1. Experiences most-recent-first by end date (ART-178). AST order is
+  // only a tie-break: a resume listing the older job first must not put it first.
+  const experienceOrder = experiences
+    .map((exp, i) => ({ exp, i }))
+    .sort((a, b) => roleEndRank(b.exp.dates) - roleEndRank(a.exp.dates) || a.i - b.i);
+  for (const { exp, i } of experienceOrder) {
     const matchingSugs = suggestions.filter(
       (s) =>
         s.jobIndex === i ||
@@ -950,8 +953,8 @@ export function groupSuggestionsBySection(
       orderIndex: groups.length,
       status: matchingSugs.length > 0 ? "ready" : "unchanged",
       auditRationale: matchingSugs.length > 0
-        ? `Targeted keyword and metric enhancements for ${auditTarget}`
-        : "Preserved authentic original tenure without edits",
+        ? `${matchingSugs.length} evidence-based ${matchingSugs.length === 1 ? "change" : "changes"} in your ${auditTarget} role${exp.dates ? ` (${exp.dates})` : ""}: ${matchingSugs[0].reason || "see each change for its evidence"}`
+        : `Left your ${auditTarget} role${exp.dates ? ` (${exp.dates})` : ""} unchanged — no truthful improvement found`,
       suggestions: matchingSugs,
       originalContent: exp.description || "",
       tailoredContent: matchingSugs.length > 0 ? undefined : exp.description,
@@ -979,8 +982,8 @@ export function groupSuggestionsBySection(
       orderIndex: groups.length,
       status: skillsSugs.length > 0 ? "ready" : "unchanged",
       auditRationale: skillsSugs.length > 0
-        ? "Woven missing target role keywords into competency categories"
-        : "Preserved existing skills matrix",
+        ? `${skillsSugs.length} skills ${skillsSugs.length === 1 ? "change" : "changes"} backed by evidence in your bullets`
+        : "Left your skills list unchanged — nothing added without evidence",
       suggestions: skillsSugs,
       originalContent: skillsContent,
       tailoredContent: skillsSugs.length > 0 ? undefined : skillsContent,
@@ -1000,7 +1003,7 @@ export function groupSuggestionsBySection(
       subtitle: "Holistic Career Overview",
       orderIndex: groups.length,
       status: summarySugs.length > 0 ? "ready" : "pending",
-      auditRationale: "Holistic executive synthesis aligning entire career arc with target role",
+      auditRationale: summarySugs.length > 0 ? summarySugs[0].reason || "Summary rewritten from your tailored bullets" : "Left your summary unchanged",
       suggestions: summarySugs,
       originalContent: effectiveAST?.summary || "",
       tailoredContent: summarySugs.length > 0 ? summarySugs[0].suggestedText : undefined,

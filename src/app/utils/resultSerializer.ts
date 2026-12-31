@@ -4,6 +4,7 @@ import {
   LOCKED_SUGGESTION_PLACEHOLDER,
   selectSafePrefillResume,
 } from "@/app/utils/gatingSanitizer";
+import { isTrivialRewrite, sortSuggestionsRecentFirst } from "@/app/utils/changeQuality";
 
 export type ResultSegment =
   | { type: "text"; text: string; section?: string }
@@ -198,8 +199,14 @@ function scoreBulletDelta(s: ResumeSuggestion, index: number): number {
   if ((s as { honestyReverted?: boolean }).honestyReverted || sug === orig) {
     return 0 - index * 0.001;
   }
+  if (isTrivialRewrite(s)) return -1;
   let score = 20;
-  if (/\d+%|\$\d+|\d+\+/.test(sug)) score += 30;
+  // Evidence-interview bullets and the most recent role lead the free samples,
+  // so guests see their own answers instead of a trivial older-role rewrite.
+  if (s.evidenceFacts?.length) score += 50;
+  if (s.jobIndex === 0) score += 25;
+  else if (s.jobIndex !== undefined) score -= s.jobIndex * 5;
+  if (/\d+%|\$\d+|\d+\+|\b\d+\s+(stores|tickets|customers|people|users|days|hours|cases|orders)\b/i.test(sug)) score += 30;
   if (sug.length > orig.length + 15) score += 15;
   if (/led|built|reduced|increased|launched|automated|saved|improved|streamlined/i.test(sug)) {
     score += 10;
@@ -419,7 +426,7 @@ export function serializeResumeResult(
   const contentMap = Array.isArray(input.contentMap) ? input.contentMap : null;
 
   if (isUnlocked) {
-    const sampleBullets = suggestions.slice(0, 3).map((s) => ({
+    const sampleBullets = sortSuggestionsRecentFirst(suggestions.filter((s) => !isTrivialRewrite(s))).slice(0, 3).map((s) => ({
       id: s.id,
       section: s.section || "Experience",
       originalText: s.originalText || "",
@@ -545,6 +552,9 @@ export function serializeResumeResult(
       status: rec.status,
       jobIndex: rec.jobIndex,
       bulletIndex: rec.bulletIndex,
+      ...(typeof rec.scoreDeltaPoints === "number" && Number.isFinite(rec.scoreDeltaPoints)
+        ? { scoreDeltaPoints: rec.scoreDeltaPoints }
+        : {}),
       isLocked: true,
       isFreeReveal: false,
       isFreeSample: false,
@@ -602,7 +612,7 @@ export function serializeResumeResult(
   // Section groups are also allowlist-rebuilt: tailoredContent/fullText and
   // unknown group fields are dropped; rationale is scrubbed, originalContent
   // (the user's own text) gets document-strength scrubbing.
-  const safeSectionGroups: SerializableSectionGroup[] = sectionGroups.map((group) => {
+  const safeSectionGroups: SerializableSectionGroup[] = [...sectionGroups].sort((a, b) => (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0)).map((group) => {
     const groupSug = Array.isArray(group.suggestions)
       ? group.suggestions.map((s, idx) => {
           const globalMatch = s.id

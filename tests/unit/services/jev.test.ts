@@ -151,7 +151,8 @@ describe("Jev Service Layer (REQ-UBI-01, REQ-ERR-01)", () => {
     expect(result.toneOfVoiceRating).toBe("strong_authentic");
     expect(result.isBetterThanOriginal).toBe(true);
     expect(result.overallImpactScore).toBe(5);
-    expect(result.scoreDeltaPercent).toBe(30);
+    // Dec 30: judge impression is not a score delta; points reconcile to overall rubric delta.
+    expect(result.scoreDeltaPercent).toBe(0);
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.typesafe.ai/v1/systemone",
       expect.objectContaining({

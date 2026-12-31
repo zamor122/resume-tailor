@@ -3,6 +3,7 @@
 import React from "react";
 import type { JevJudgeResult } from "@/app/services/jev";
 import type { ResumeSuggestion } from "@/app/agent/state";
+import { allocateScoreDeltas } from "@/app/utils/changeQuality";
 
 export interface Change {
   changeDescription: string;
@@ -46,6 +47,7 @@ const TailoredResumeChanges: React.FC<TailoredResumeChangesProps> = ({
     );
   }
 
+  const reconciledSuggestions = allocateScoreDeltas(suggestions, scoreImprovement ?? 0);
   const showJevVerifiedSummary = Boolean(isJevVerified || jevJudge);
   const showJevVerifiedScore = Boolean(isJevVerified || jevJudge);
 
@@ -113,7 +115,7 @@ const TailoredResumeChanges: React.FC<TailoredResumeChangesProps> = ({
               {change.jevJudge && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pl-1">
                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    +{change.jevJudge.scoreDeltaPercent}% Match
+                    Verified change
                   </span>
                   <span>
                     • {change.jevJudge.toneOfVoiceRating === "strong_authentic" ? "Authentic Tone" : "Professional Tone"}
@@ -131,9 +133,9 @@ const TailoredResumeChanges: React.FC<TailoredResumeChangesProps> = ({
       </ul>
 
       {/* Suggestions List (if provided) */}
-      {suggestions.length > 0 && (
+      {reconciledSuggestions.length > 0 && (
         <div className="space-y-2 pt-2">
-          {suggestions.map((sug) => (
+          {reconciledSuggestions.map((sug) => (
             <div
               key={sug.id}
               className="p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 space-y-1.5"
@@ -155,7 +157,7 @@ const TailoredResumeChanges: React.FC<TailoredResumeChangesProps> = ({
               {sug.jevJudge && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    +{sug.jevJudge.scoreDeltaPercent}% Match
+                    +{sug.scoreDeltaPoints ?? 0} pts of the overall score change
                   </span>
                   <span>
                     • {sug.jevJudge.toneOfVoiceRating === "strong_authentic" ? "Authentic Tone" : "Professional Tone"}
