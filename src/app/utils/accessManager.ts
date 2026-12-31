@@ -13,7 +13,6 @@ export interface AccessInfo {
  * Check if user has active time-based access (client-side via HttpOnly-cookie BFF endpoint)
  */
 export async function hasActiveAccess(userId: string): Promise<boolean> {
-  if (!userId) return false;
   const info = await getAccessInfo(userId);
   return Boolean(info?.hasAccess && !info.isExpired);
 }
@@ -22,7 +21,9 @@ export async function hasActiveAccess(userId: string): Promise<boolean> {
  * Get access information for a user (client-side via /api/access/status)
  */
 export async function getAccessInfo(userId: string): Promise<AccessInfo | null> {
-  if (!userId) return null;
+  // Empty userId still checks: a guest-checkout pass cookie may entitle
+  // this browser even with no signed-in account.
+  void userId;
 
   try {
     const res = await fetch("/api/access/status", {

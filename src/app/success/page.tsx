@@ -67,7 +67,13 @@ function SuccessPageInner() {
 
           if (uid && typeof uid === "string" && uid.trim()) {
             setUserId(uid.trim());
+          } else if (data.guestCheckout) {
+            // Guest pass cookie set by verify-payment; poll access status
+            // with a sentinel so the spinner resolves instead of spinning
+            // forever (guest metadata has no userId).
+            setUserId("guest-pass");
           }
+          if (data.accessActivated) setAccessActivated(true);
           if (tierCode) {
             setTier(tierCode);
             const tierConfig = getTierConfig(tierCode);
@@ -108,7 +114,7 @@ function SuccessPageInner() {
     if (!paid || !userId) return;
 
     const checkAccess = async () => {
-      const info = await getAccessInfo(userId);
+      const info = await getAccessInfo(userId === "guest-pass" ? "" : userId);
       if (info?.hasAccess && !info.isExpired) {
         setAccessActivated(true);
         if (pollRef.current) {
@@ -246,7 +252,9 @@ function SuccessPageInner() {
           <p className="mt-1 text-[11px] font-mono text-gray-600">
             {accessActivated === true
               ? "Full PDF downloads, keyword breakdown, and authenticity audits are ready."
-              : "Granting database access rights. If this takes more than 10 seconds, refresh."}
+              : accessActivated === false
+                ? "Payment confirmed but access is still syncing. Refresh in a moment; your pass is saved to your checkout email."
+                : "Granting database access rights. If this takes more than 10 seconds, refresh."}
           </p>
         </div>
 

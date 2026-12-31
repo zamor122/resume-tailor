@@ -179,11 +179,17 @@ async function handleCheckoutCompleted(
       if (created?.user?.id) {
         userId = created.user.id;
       } else {
-        const { data: list } = await supabaseAdmin.auth.admin.listUsers();
-        const existing = list?.users?.find(
-          (u) => u.email?.toLowerCase() === guestEmail.trim().toLowerCase()
-        );
-        if (existing?.id) userId = existing.id;
+        // Paginate: listUsers defaults to 50/page and silently missed
+        // existing buyers past page 1.
+        for (let page = 1; page <= 20 && !userId; page++) {
+          const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
+          const users = list?.users ?? [];
+          const existing = users.find(
+            (u) => u.email?.toLowerCase() === guestEmail.trim().toLowerCase()
+          );
+          if (existing?.id) userId = existing.id;
+          if (users.length < 200) break;
+        }
       }
     } catch (guestErr) {
       console.warn("[Webhook] Guest checkout user resolution error:", guestErr);

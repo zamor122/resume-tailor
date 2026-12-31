@@ -57,7 +57,8 @@ import {
   generateGuestToken,
   hashGuestToken,
   isValidGuestToken,
-} from "@/app/utils/guestToken";
+} from "@/app/utils/guestToken";import { getGuestPassFromRequest } from "@/app/lib/guestPass";
+
 import {
   serializeResumeResult,
   redactImprovementMetrics,
@@ -317,6 +318,18 @@ export async function POST(req: NextRequest) {
     const userObj = await getAuthenticatedUserDetailed(passiveToken);
     if (userObj) {
       authenticatedUserId = userObj.id;
+    }
+  }
+
+  // Paid guest checkout: signed pass cookie -> act as the pass account so
+  // new runs are unlimited/unlocked and stored under that account.
+  if (!authenticatedUserId) {
+    const guestPass = getGuestPassFromRequest(req);
+    if (guestPass) {
+      const passInfo = await getAccessInfoServer(guestPass.userId);
+      if (passInfo?.hasAccess && !passInfo.isExpired) {
+        authenticatedUserId = guestPass.userId;
+      }
     }
   }
 
