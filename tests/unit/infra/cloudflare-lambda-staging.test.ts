@@ -8,8 +8,8 @@ const root = path.resolve(__dirname, "../../..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 
 describe("ART-151 Cloudflare staging config", () => {
-  it("wrangler.toml enables nodejs_compat and commits no secrets", () => {
-    const toml = read("wrangler.toml");
+  it("wrangler.jsonc enables nodejs_compat and commits no secrets", () => {
+    const toml = read("wrangler.jsonc");
     expect(toml).toContain("nodejs_compat");
     expect(toml).toContain("airesumetailor-staging");
     expect(toml).not.toMatch(/sk_(live|test)_|STRIPE_SECRET_KEY\s*=|SUPABASE_SECRET_KEY\s*=/);

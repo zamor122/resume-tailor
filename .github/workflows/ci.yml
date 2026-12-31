@@ -118,3 +118,24 @@ jobs:
             playwright-report/
           retention-days: 7
           if-no-files-found: ignore
+
+  cloudflare-staging-build:
+    name: Cloudflare staging build (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: OpenNext Cloudflare build
+        run: npm run cf:build
+        env:
+          NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS: "1"
+      - name: Worker bundle present + size
+        run: |
+          test -f .open-next/worker.js
+          du -sh .open-next/worker.js .open-next/assets
+          gzip -c .open-next/worker.js | wc -c

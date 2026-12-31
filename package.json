@@ -16,7 +16,11 @@
     "test:e2e": "playwright test",
     "eval:futureproof": "npx tsx evals/run-futureproof-eval.ts",
     "eval:linkedin-sync": "npx tsx evals/run-linkedin-sync-eval.ts",
-    "eval:token-pass": "npx tsx evals/run-token-pass-eval.ts"
+    "eval:token-pass": "npx tsx evals/run-token-pass-eval.ts",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy:staging": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:upload:staging": "opennextjs-cloudflare build && opennextjs-cloudflare upload"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.74.0",
@@ -54,6 +58,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.3",
+    "@opennextjs/cloudflare": "^1.15.0",
     "@playwright/test": "^1.64.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
@@ -75,6 +80,7 @@
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.18"
+    "vitest": "^4.0.18",
+    "wrangler": "^4.177.0"
   }
 }
