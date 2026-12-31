@@ -248,7 +248,7 @@ export function parseElicitationQuestions(
 
   const padded = [...unique];
   if (padded.length < ELICITATION_MIN_QUESTIONS) {
-    for (const fallback of fallbackElicitationQuestions()) {
+    for (const fallback of fallbackElicitationQuestions(context)) {
       if (padded.length >= ELICITATION_MIN_QUESTIONS) break;
       if (padded.some((existing) => existing.toLowerCase() === fallback.question.toLowerCase())) continue;
       padded.push(fallback.question);
@@ -261,15 +261,58 @@ export function parseElicitationQuestions(
 }
 
 /**
- * Generic, always-safe questions used when the model is unavailable or returns
- * nothing usable. Still concrete, still optional, still number-free.
+ * Fallback questions when the model is unavailable. Grounded in THIS resume
+ * and job when context is supplied: they name the candidate's actual recent
+ * role/company and a real bullet, and the job's own requirement language —
+ * never generic filler. Without context they stay generic and safe.
  */
-export function fallbackElicitationQuestions(): ElicitationQuestion[] {
-  return [
-    { id: "q1", question: "Think of the work you're most proud of in this area — roughly how many people or customers did it affect?" },
-    { id: "q2", question: "What changed for the business because of that work? (for example: fewer support calls, faster turnaround, more sales)" },
-    { id: "q3", question: "How big was that project — how long did it take, or how many people were involved?" },
-  ];
+export function fallbackElicitationQuestions(context?: {
+  resume?: string;
+  jobDescription?: string;
+  jobTitle?: string;
+}): ElicitationQuestion[] {
+  const resume = context?.resume || "";
+  const jd = context?.jobDescription || "";
+  if (resume.trim().length < 50) {
+    return [
+      { id: "q1", question: "Think of the work you're most proud of in this area — roughly how many people or customers did it affect?" },
+      { id: "q2", question: "What changed for the business because of that work? (for example: fewer support calls, faster turnaround, more sales)" },
+      { id: "q3", question: "How big was that project — how long did it take, or how many people were involved?" },
+    ];
+  }
+  const lines = resume.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const bullets = lines.filter((l) => /^[-*•]/.test(l)).map((l) => l.replace(/^[-*•]\s*/, ""));
+  const firstBullet = bullets.find((b) => b.length >= 25) || bullets[0] || "";
+  const bulletSnippet = firstBullet ? firstBullet.replace(/\.$/, "").slice(0, 90) : "";
+  // Most recent role header: first non-bullet line containing a date range or |
+  const roleLine = lines.find((l) => !/^[-*•#]/.test(l) && (/\b(19|20)\d{2}\b/.test(l) || l.includes("|")) && l.length < 120) || "";
+  const roleName = roleLine.split(/[|–—-]/).map((s) => s.trim()).filter(Boolean)[0] || "";
+  const hasNumbers = /\d/.test(bullets.join(" "));
+  // A requirement phrase from the JD that the resume does not already claim.
+  const jdPhrases = jd.split(/[\n.;]/).map((s) => s.replace(/^[-*•]\s*/, "").trim())
+    .filter((s) => s.length >= 25 && s.length <= 110 && !/^(about|we are|join|the company)/i.test(s));
+  const missingPhrase = jdPhrases.find((s) => {
+    const words = s.toLowerCase().match(/[a-z]{5,}/g) || [];
+    return words.length >= 3 && words.filter((w) => resume.toLowerCase().includes(w)).length / words.length < 0.5;
+  }) || jdPhrases[0] || "";
+  const jobName = (context?.jobTitle || "").trim();
+
+  const questions: string[] = [];
+  if (bulletSnippet) {
+    questions.push(`You mention "${bulletSnippet}" — roughly how many people, customers, or requests did that cover, and over what period?`);
+  }
+  if (missingPhrase) {
+    questions.push(`This job asks for: "${missingPhrase.replace(/\.$/, "")}". What is the closest real example from your work${roleName ? ` at ${roleName}` : ""}, even if it was smaller in scale?`);
+  }
+  questions.push(hasNumbers
+    ? `What changed because of that work${roleName ? ` at ${roleName}` : ""} — for example faster turnaround, fewer errors, or happier customers? Any before-and-after numbers you remember?`
+    : `Your resume does not give many numbers yet. For your strongest result${roleName ? ` at ${roleName}` : ""}, what was the scale — team size, volume, time saved, or money involved?`);
+  if (questions.length < 3) {
+    questions.push(jobName
+      ? `For a ${jobName} role, what is one result you are most proud of that is not already on your resume?`
+      : "What is one result you are most proud of that is not already on your resume?");
+  }
+  return questions.slice(0, 3).map((question, index) => ({ id: `q${index + 1}`, question: sanitizeElicitationValue(question, MAX_QUESTION_LENGTH) }));
 }
 
 /**

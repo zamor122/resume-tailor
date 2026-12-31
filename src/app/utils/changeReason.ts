@@ -109,10 +109,17 @@ export function plainEnglishReason(s: ResumeSuggestion): string | null {
   // Specific evidence/job-term rationales (Dec 30) must not be replaced by a
   // generic line just because they run long or quote the job's own term.
   if (existing && existing.length <= 240 && /you told us|shows the job|concrete number|your own evidence/i.test(existing)) {
-    return existing;
+    const seen = new Set<string>();
+    return existing.split(/;\s*/).filter((part) => {
+      const key = part.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).join("; ");
   }
   if (s.evidenceFacts?.length) {
-    return `Added what you told us: “${s.evidenceFacts.map((f) => f.answer).join("”; “")}”`;
+    const unique = [...new Map(s.evidenceFacts.map((f) => [f.answer.trim().toLowerCase(), f.answer])).values()];
+    return `Added what you told us: “${unique.join("”; “")}”`;
   }
   if (existing && isPlainEnglishReason(existing)) return existing;
   return deriveFromDiff(s);

@@ -58,17 +58,27 @@ export function isTrivialRewrite(s: ResumeSuggestion): boolean {
   return jaccard >= 0.62 && newContent.length <= 1;
 }
 
+export function dedupeFacts(facts: ElicitationFact[] = []): ElicitationFact[] {
+  const seen = new Set<string>();
+  return facts.filter((f) => {
+    const key = (f.answer || "").trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function specificChangeReason(
   s: ResumeSuggestion,
   jobKeywords: string[] = []
 ): string {
   const parts: string[] = [];
-  for (const fact of s.evidenceFacts || []) {
+  for (const fact of dedupeFacts(s.evidenceFacts)) {
     parts.push(`added what you told us: “${fact.answer}”`);
   }
   const origNumbers = numbers(s.originalText || "");
   const newNumbers = numbers(s.suggestedText || "").filter((n) => !origNumbers.includes(n));
-  if (!s.evidenceFacts?.length && newNumbers.length) {
+  if (!dedupeFacts(s.evidenceFacts).length && newNumbers.length) {
     parts.push(`added the concrete number ${newNumbers.slice(0, 2).join(" and ")} from your own evidence`);
   }
   const kw = addedKeywords(s).filter(
@@ -98,72 +108,142 @@ function factAlreadyVisible(fact: ElicitationFact, suggestions: ResumeSuggestion
   });
 }
 
-function weaveClause(answer: string): string {
-  const clean = answer.trim().replace(/\.$/, "");
-  // Short scope answers read as a scope clause; full answers stand as evidence.
-  return clean.length <= 60 ? ` (${clean})` : ` — ${clean}.`;
+const CONCEPTS: Record<string, string[]> = {
+  people: ["manager","managers","team","teams","people","staff","employee","employees","report","reports","lead","led","supervis","direct","hire","train","mentor","stakeholder"],
+  volume: ["record","records","request","requests","ticket","tickets","case","cases","order","orders","customer","customers","client","clients","user","users","queue","volume","weekly","daily","month"],
+  speed: ["minute","minutes","hour","hours","day","days","week","weeks","time","turnaround","faster","cut","reduced","reduce","saved","saving","wait","cycle","process","workflow"],
+  data: ["data","record","records","database","spreadsheet","report","reports","dashboard","cleanup","clean","audit","accuracy","error","errors","system","systems","tool","tools","automation","automated"],
+  money: ["cost","costs","budget","revenue","sales","dollar","dollars","saved","saving","expense","price","contract"],
+  quality: ["quality","accuracy","error","errors","compliance","audit","standard","standards","satisfaction","complaint","complaints","defect"],
+};
+function conceptSet(text: string): Set<string> {
+  const lower = text.toLowerCase();
+  const out = new Set<string>();
+  for (const [concept, words] of Object.entries(CONCEPTS)) {
+    if (words.some((w) => new RegExp(`\\b${w}`).test(lower))) out.add(concept);
+  }
+  return out;
+}
+/** Semantic relevance: answer concepts/tokens >> question; recency is only a tiebreak. */
+export function factRelevance(fact: ElicitationFact, candidateText: string): number {
+  const candTokens = new Set(contentTokens(candidateText));
+  const answerTokens = [...new Set(contentTokens(fact.answer))].filter((tok) => !/^\d/.test(tok));
+  const questionTokens = [...new Set(contentTokens(fact.question || ""))].filter((tok) => !/^\d/.test(tok));
+  let score = 0;
+  for (const tok of answerTokens) if (candTokens.has(tok)) score += 4;
+  for (const tok of questionTokens) if (candTokens.has(tok)) score += 1;
+  const factConcepts = conceptSet(`${fact.answer} ${fact.question || ""}`);
+  const candConcepts = conceptSet(candidateText);
+  for (const c of factConcepts) if (candConcepts.has(c)) score += 6;
+  return score;
+}
+
+const GERUNDS: Record<string,string> = { reduced:"reducing", cut:"cutting", improved:"improving", increased:"increasing", built:"building", led:"leading", managed:"managing", handled:"handling", supported:"supporting", trained:"training", cleaned:"cleaning", automated:"automating", saved:"saving", delivered:"delivering", created:"creating", designed:"designing", coordinated:"coordinating", processed:"processing", resolved:"resolving", served:"serving", worked:"working", helped:"helping", ran:"running", oversaw:"overseeing", supervised:"supervising", maintained:"maintaining", developed:"developing", implemented:"implementing", launched:"launching", grew:"growing", dropped:"dropping", shortened:"shortening", sped:"speeding" };
+
+/**
+ * Integrate the answer into the bullet as a natural clause, keeping every
+ * number/fact in the user's own words — no parenthetical append, no
+ * strengthening. "6 managers, cut from 60 to 35 minutes" becomes
+ * ", covering 6 managers, cut from 60 to 35 minutes".
+ */
+export function integrateFactClause(bullet: string, answer: string): string {
+  const base = bullet.trim().replace(/\.$/, "");
+  let a = answer.trim().replace(/\.$/, "");
+  a = a.replace(/^(about|around|roughly|approximately|maybe)\s+/i, (m) => m.toLowerCase());
+  // "I reduced X" -> "reducing X"
+  const pronounVerb = a.match(/^(?:i|we)\s+(\w+)\s+(.*)$/i);
+  if (pronounVerb && GERUNDS[pronounVerb[1].toLowerCase()]) {
+    return `${base}, ${GERUNDS[pronounVerb[1].toLowerCase()]} ${pronounVerb[2]}.`;
+  }
+  // Leading quantity fragment: choose a governing verb from the noun.
+  if (/^\d/.test(a)) {
+    const lower = a.toLowerCase();
+    const verb = /manager|people|staff|employee|team|report/.test(lower) ? "covering"
+      : /request|ticket|case|order|call/.test(lower) ? "handling"
+      : /record|account|file|document/.test(lower) ? "covering"
+      : "covering";
+    return `${base}, ${verb} ${a}.`;
+  }
+  // Full sentence: semicolon clause, lowercased opener (facts unchanged).
+  if (/^(the|this|that|it|they|he|she)\b/i.test(a) || a.split(/\s+/).length >= 9) {
+    return `${base}; ${a.charAt(0).toLowerCase()}${a.slice(1)}.`;
+  }
+  // Short fragment: comma clause.
+  return `${base}, ${a.charAt(0).toLowerCase()}${a.slice(1)}.`;
 }
 
 /**
- * Guarantee interview answers are visible. The model is asked to use facts,
- * but "asked" is not a contract: any answer not already in a bullet is woven
- * verbatim (user's own words, never strengthened) into the best-matching
- * recent-role bullet and tagged for traceability in the rationale.
+ * Guarantee interview answers are visible AND placed on the semantically
+ * relevant bullet/role. If no existing suggestion is relevant but an
+ * experience bullet is, anchor a new suggestion on that bullet instead of
+ * forcing the fact into a mismatched change. Facts are integrated as a
+ * natural clause in the user's own words, never strengthened.
  */
 export function weaveEvidenceFacts(
   suggestions: ResumeSuggestion[],
   facts: ElicitationFact[] = [],
   experience: Array<{ company?: string | null; title?: string | null; dates?: string | null; description?: string | null }> = []
 ): ResumeSuggestion[] {
-  const cleanFacts = facts
+  const cleanFacts = dedupeFacts(facts
     .map((f) => ({
       question: sanitizeElicitationValue(f?.question, 180),
       answer: sanitizeElicitationValue(f?.answer, 400),
     }))
-    .filter((f) => f.answer && !isNegatedCalibrationAnswer(f.answer));
+    .filter((f) => f.answer && !isNegatedCalibrationAnswer(f.answer)));
   if (!cleanFacts.length) return suggestions;
 
-  const out: ResumeSuggestion[] = suggestions.map((s) => ({ ...s, evidenceFacts: s.evidenceFacts ? [...s.evidenceFacts] : undefined }));
+  const out: ResumeSuggestion[] = suggestions.map((s) => ({ ...s, evidenceFacts: s.evidenceFacts ? dedupeFacts([...s.evidenceFacts]) : undefined }));
 
-  // No rewrites at all: anchor facts on the most recent role's first bullet.
-  if (out.length === 0 && experience.length) {
-    const exp = experience[0];
-    const firstBullet = (exp.description || "").split(/\r?\n/).map((l) => l.replace(/^[-*•]\s*/, "").trim()).filter(Boolean)[0];
-    if (firstBullet) {
-      out.push({
-        id: "sug-evidence-0",
-        section: exp.company ? `${exp.company} – ${exp.title || "Role"}` : "Experience",
-        originalText: firstBullet,
-        suggestedText: firstBullet.replace(/\.$/, ""),
-        reason: "",
-        keywords: [],
-        status: "accepted",
-        jobIndex: 0,
-        bulletIndex: 0,
-      });
-    }
-  }
+  const experienceBullets = experience.flatMap((exp, jobIndex) =>
+    (exp.description || "").split(/\r?\n/).map((l) => l.replace(/^[-*•]\s*/, "").trim()).filter(Boolean)
+      .map((bullet, bulletIndex) => ({ exp, jobIndex, bullet, bulletIndex }))
+  );
 
   const usedTargets = new Set<string>();
   for (const fact of cleanFacts) {
     const visible = factAlreadyVisible(fact, out);
     if (visible) {
-      visible.evidenceFacts = [...(visible.evidenceFacts || []), fact];
+      visible.evidenceFacts = dedupeFacts([...(visible.evidenceFacts || []), fact]);
       continue;
     }
-    if (!out.length) break;
-    const factTokens = new Set(contentTokens(`${fact.question} ${fact.answer}`));
     const ranked = out
-      .map((s, idx) => {
-        const overlap = contentTokens(`${s.section} ${s.originalText}`).filter((t) => factTokens.has(t)).length;
-        const recency = s.jobIndex === undefined ? 2 : Math.max(0, 6 - s.jobIndex * 3);
-        const reusePenalty = usedTargets.has(s.id) ? 4 : 0;
-        return { s, idx, score: overlap * 3 + recency - reusePenalty };
-      })
-      .sort((a, b) => b.score - a.score || a.idx - b.idx);
-    const target = ranked[0].s;
-    target.suggestedText = `${target.suggestedText.trim().replace(/\.$/, "")}${weaveClause(fact.answer)}`;
-    target.evidenceFacts = [...(target.evidenceFacts || []), fact];
+      .map((s, idx) => ({
+        s, idx,
+        score: factRelevance(fact, `${s.section} ${s.originalText} ${s.suggestedText}`) - (usedTargets.has(s.id) ? 5 : 0),
+        recency: s.jobIndex ?? 9,
+      }))
+      .sort((a, b) => b.score - a.score || a.recency - b.recency || a.idx - b.idx);
+    const bestSuggestion = ranked[0];
+    const rankedBullets = experienceBullets
+      .map((b) => ({ ...b, score: factRelevance(fact, `${b.exp.company || ""} ${b.exp.title || ""} ${b.bullet}`) }))
+      .sort((a, b) => b.score - a.score || a.jobIndex - b.jobIndex || a.bulletIndex - b.bulletIndex);
+    const bestBullet = rankedBullets[0];
+
+    // Prefer anchoring on the truly relevant experience bullet when existing
+    // suggestions are weak matches for this fact.
+    if (bestBullet && bestBullet.score > 0 && (!bestSuggestion || bestSuggestion.score < bestBullet.score)) {
+      const already = out.find((s) => s.originalText.trim() === bestBullet.bullet.trim());
+      const target = already ?? {
+        id: `sug-evidence-${bestBullet.jobIndex}-${bestBullet.bulletIndex}`,
+        section: bestBullet.exp.company ? `${bestBullet.exp.company} – ${bestBullet.exp.title || "Role"}` : "Experience",
+        originalText: bestBullet.bullet,
+        suggestedText: bestBullet.bullet.replace(/\.$/, ""),
+        reason: "",
+        keywords: [],
+        status: "accepted" as const,
+        jobIndex: bestBullet.jobIndex,
+        bulletIndex: bestBullet.bulletIndex,
+      };
+      if (!already) out.push(target);
+      target.suggestedText = integrateFactClause(target.suggestedText, fact.answer);
+      target.evidenceFacts = dedupeFacts([...(target.evidenceFacts || []), fact]);
+      usedTargets.add(target.id);
+      continue;
+    }
+    if (!bestSuggestion) continue;
+    const target = bestSuggestion.s;
+    target.suggestedText = integrateFactClause(target.suggestedText, fact.answer);
+    target.evidenceFacts = dedupeFacts([...(target.evidenceFacts || []), fact]);
     usedTargets.add(target.id);
   }
 
