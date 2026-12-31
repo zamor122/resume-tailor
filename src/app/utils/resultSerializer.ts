@@ -399,8 +399,23 @@ export function serializeResumeResult(
 ): SerializedResultPayload {
   const originalResume = input.originalResume || "";
   const fullTailored = input.tailoredResume || "";
-  const suggestions = Array.isArray(input.suggestions) ? input.suggestions : [];
   const sectionGroups = Array.isArray(input.sectionGroups) ? input.sectionGroups : [];
+  // ART-173: live guest runs can carry suggestions only inside sectionGroups
+  // (top-level empty), which starved free-sample selection. Derive + dedupe.
+  const derivedSuggestions: ResumeSuggestion[] = [];
+  const seenSuggestionIds = new Set<string>();
+  for (const group of sectionGroups) {
+    for (const s of group.suggestions || []) {
+      const key = s.id || `${s.originalText}::${s.suggestedText}`;
+      if (seenSuggestionIds.has(key)) continue;
+      seenSuggestionIds.add(key);
+      derivedSuggestions.push(s);
+    }
+  }
+  const suggestions =
+    Array.isArray(input.suggestions) && input.suggestions.length > 0
+      ? input.suggestions
+      : derivedSuggestions;
   const contentMap = Array.isArray(input.contentMap) ? input.contentMap : null;
 
   if (isUnlocked) {
