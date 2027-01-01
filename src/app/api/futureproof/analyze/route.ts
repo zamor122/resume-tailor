@@ -94,7 +94,10 @@ export async function POST(req: NextRequest) {
       industryOverride: industryOverride as IndustryCategory | undefined,
     });
 
-    return NextResponse.json(payload);
+    // ART-067: accented names/text must never mojibake — declare UTF-8
+    return NextResponse.json(payload, {
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
   } catch (error) {
     console.error("[futureproof/analyze] Error:", error);
     return apiErrorResponse({
