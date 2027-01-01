@@ -707,6 +707,9 @@ export const AI_TOOL_REGISTRY: AiToolEntry[] = [
     subRoles: ["supply chain", "logistics", "freight", "transportation", "inventory", "distribution"],
     isIndustryStandard: true,
     comfortTier: "everyday",
+    // ART-015: Project44 / SAP Joule are enterprise-procured suites — never
+    // present them as consumer/Everyday-tier tools.
+    toolTier: "enterprise",
     complianceBadges: ["Predictive ETA", "ERP-Integrated"],
     introducedYear: 2023,
     shortDescription:
@@ -1086,11 +1089,32 @@ export function extractNegatedToolIdsFromResume(resumeText: string): Set<string>
   return negated;
 }
 
+/**
+ * Single source of truth for a tool's effective tier (ART-015): an explicit
+ * toolTier wins; otherwise enterprise-named suites (Copilot/Enterprise/Harvey/
+ * DAX/Abridge/Gong/Salesforce) and automator-tier tools are enterprise.
+ */
+export function getEffectiveToolTier(tool: AiToolEntry): ToolTier {
+  if (tool.toolTier) return tool.toolTier;
+  return tool.comfortTier === "automator" ||
+    /enterprise|copilot|harvey|dax|abridge|gong|salesforce/i.test(tool.name)
+    ? "enterprise"
+    : "consumer";
+}
+
 export interface ToolMentionAnalysis {
   mentionedTools: Array<{
     id: string;
     name: string;
     tier: ToolTier;
+    matchedText: string;
+  }>;
+  /** ART-014: tool-like names the user actually wrote that are NOT in the
+   * registry (e.g. "DraftSmith9000") — surfaced verbatim so the user can
+   * attest them as custom tools instead of being handed a library substitute. */
+  customToolMentions: Array<{
+    id: string;
+    name: string;
     matchedText: string;
   }>;
   aspirationalTools: Array<{
@@ -1118,6 +1142,7 @@ export function analyzeToolMentionsWithContext(resumeText: string): ToolMentionA
   const text = resumeText || "";
   const lower = text.toLowerCase();
   const mentionedTools: ToolMentionAnalysis["mentionedTools"] = [];
+  const customToolMentions: ToolMentionAnalysis["customToolMentions"] = [];
   const aspirationalTools: ToolMentionAnalysis["aspirationalTools"] = [];
   const timelineWarnings: ToolMentionAnalysis["timelineWarnings"] = [];
   const seenMentioned = new Set<string>();
@@ -1191,7 +1216,54 @@ export function analyzeToolMentionsWithContext(resumeText: string): ToolMentionA
     }
   }
 
-  return { mentionedTools, aspirationalTools, timelineWarnings };
+  // ART-014: surface tool-like names the user wrote that are NOT in the
+  // registry (niche/custom tools like "DraftSmith9000") verbatim, so they can
+  // be attested as custom tools instead of being silently replaced by a
+  // library tool. Narrow by construction: the name must follow a use-verb and
+  // contain a digit or an internal capital (brand-style), must not match any
+  // registry name/alias, and negated/aspirational mentions are excluded.
+  {
+    const registryNames = new Set<string>();
+    for (const t of AI_TOOL_REGISTRY) {
+      registryNames.add(t.name.toLowerCase());
+      for (const a of t.aliases || []) registryNames.add(a.toLowerCase());
+    }
+    const useVerbRe =
+      /\b(?:[Uu]se|[Uu]sing|[Uu]sed|[Uu]tilize|[Uu]tilized|[Uu]tilise|[Uu]tilised|[Ll]everage|[Ll]everaged|[Ll]everaging)\s+([A-Z][A-Za-z0-9.+_-]*(?:\s(?:[A-Z][A-Za-z0-9.+_-]*|\d[\w.+_-]*)){0,2})/g;
+    const seenCustom = new Set<string>();
+    let cm: RegExpExecArray | null;
+    while ((cm = useVerbRe.exec(text)) !== null && customToolMentions.length < 3) {
+      const rawName = cm[1].replace(/[.,;:]+$/, "").trim();
+      const brandLike = /\d/.test(rawName) || /[a-z][A-Z]/.test(rawName);
+      if (!brandLike) continue;
+      if (registryNames.has(rawName.toLowerCase())) continue;
+      if (
+        [...registryNames].some(
+          (n) => n.startsWith(rawName.toLowerCase()) || rawName.toLowerCase().startsWith(n)
+        )
+      ) {
+        continue;
+      }
+      const { clauseBefore, sentence } = getSentenceBounds(lower, cm.index);
+      if (
+        CLAUSE_NEGATION_RE.test(clauseBefore) ||
+        /\b(?:have\s+not|haven't|do\s+not|don't|never)\s+used\b/i.test(sentence) ||
+        ASPIRATIONAL_CLAUSE_RE.test(sentence)
+      ) {
+        continue;
+      }
+      const key = rawName.toLowerCase();
+      if (seenCustom.has(key)) continue;
+      seenCustom.add(key);
+      customToolMentions.push({
+        id: `custom-${key.replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
+        name: rawName,
+        matchedText: rawName,
+      });
+    }
+  }
+
+  return { mentionedTools, aspirationalTools, timelineWarnings, customToolMentions };
 }
 
 /**
@@ -1218,6 +1290,7 @@ export function getRecommendedToolsForResume(params: {
   hasExplicitIndustry?: boolean;
   comfortLevel?: ComfortLevel;
   lowConfidence?: boolean;
+  hasRecentRoles?: boolean;
   limit?: number;
 }): {
   industry: IndustryCategory;
@@ -1340,9 +1413,32 @@ export function getRecommendedToolsForResume(params: {
     .map(({ tool, p }) => ({ tool, score: scoreTool(tool, p) }))
     .sort((a, b) => b.score - a.score);
 
+  // ART-015: at Everyday level, enterprise suites the user never mentioned are
+  // not the default suggested set for (a) warehouse/logistics resumes with no
+  // enterprise signals (Project44/SAP Joule, Power Automate & Copilot), or
+  // (b) pre-2023 resumes (hasRecentRoles === false), where any present-tense
+  // proficiency claim additionally needs the since-2023 attestation.
+  const everydayFiltered =
+    comfortLevel === "everyday"
+      ? scoredAll.filter(({ tool }) => {
+          if (mentionedIds.has(tool.id)) return true;
+          if (
+            isWarehouseLogistics &&
+            !hasEnterpriseLogisticsSignals &&
+            (tool.id === "supply-chain-visibility-ai" || tool.id === "power-automate-copilot")
+          ) {
+            return false;
+          }
+          if (params.hasRecentRoles === false && getEffectiveToolTier(tool) === "enterprise") {
+            return false;
+          }
+          return true;
+        })
+      : scoredAll;
+
   // Drop weak-fit tools rather than padding irrelevant suggestions (ART-119)
-  const relevantFiltered = scoredAll.filter((item) => item.score >= 55);
-  const topPool = relevantFiltered.length >= 2 ? relevantFiltered : scoredAll;
+  const relevantFiltered = everydayFiltered.filter((item) => item.score >= 55);
+  const topPool = relevantFiltered.length >= 2 ? relevantFiltered : everydayFiltered;
   const topTools = topPool.slice(0, limit).map((item) => item.tool);
 
   // ART-013: ZERO preselected tools at every comfort level
@@ -1350,12 +1446,7 @@ export function getRecommendedToolsForResume(params: {
     ...tool,
     preselected: false,
     mentionedInResume: mentionedIds.has(tool.id),
-    tier:
-      tool.toolTier ||
-      ((tool.comfortTier === "automator" ||
-      /enterprise|copilot|harvey|dax|abridge|gong|salesforce/i.test(tool.name)
-        ? "enterprise"
-        : "consumer") as ToolTier),
+    tier: getEffectiveToolTier(tool),
   }));
 
   return {

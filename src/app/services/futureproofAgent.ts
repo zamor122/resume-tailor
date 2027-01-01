@@ -34,14 +34,18 @@ import {
 
 export const FUTUREPROOF_RUBRIC_VERSION = "2026-12-18.v2";
 
+import { detectResumeLanguage as detectSharedResumeLanguage } from "@/app/utils/languageSupport";
+
+/**
+ * ART-067: Futureproof uses the SAME language detection as the tailor
+ * (src/app/utils/languageSupport.ts) — Spanish generates in Spanish and
+ * unsupported languages surface the shared warning instead of silently
+ * producing an English/mixed hybrid.
+ */
 function detectResumeLanguage(text: string): "en" | "es" | "other" {
-  const lower = (text || "").toLowerCase();
-  const spanishHits = (
-    lower.match(
-      /\b(experiencia|educaci[oó]n|habilidades|gerente|almac[eé]n|inventario|env[ií]os|responsable|empresa|trabajo|log[ií]stica|actualidad|año|años|coordinaci[oó]n)\b/g
-    ) || []
-  ).length;
-  return spanishHits >= 3 ? "es" : "en";
+  const result = detectSharedResumeLanguage(text);
+  if (!result.supported) return "other";
+  return result.detectedLanguage === "es" ? "es" : "en";
 }
 
 function extractFallbackDetectedRoles(resumeText: string): DetectedRole[] {
@@ -357,6 +361,7 @@ export async function analyzeResumeForFutureproof(
   const boundedResume = resumeText.slice(0, 24000);
   const mentionAnalysis = analyzeToolMentionsWithContext(boundedResume);
   const mentionedTools = mentionAnalysis.mentionedTools;
+  const customToolMentions = mentionAnalysis.customToolMentions || [];
   const aspirationalTools = mentionAnalysis.aspirationalTools;
   const resumeTimelineWarnings = mentionAnalysis.timelineWarnings;
   const detectedLanguage = detectResumeLanguage(boundedResume);
@@ -523,6 +528,8 @@ Rules:
     hasExplicitIndustry: Boolean(input.industryOverride),
     comfortLevel,
     lowConfidence: classificationConfidence === "low",
+    // ART-015: pre-2023 resumes get no enterprise tools in the Everyday set
+    hasRecentRoles,
     limit: 6,
   });
 
@@ -555,15 +562,22 @@ Rules:
     detectedRoles,
     hasRecentRoles,
     mentionedTools,
+    ...(customToolMentions.length > 0 ? { customToolMentions } : {}),
     ...(aspirationalTools.length > 0 ? { aspirationalTools } : {}),
     ...(resumeTimelineWarnings.length > 0 ? { timelineWarnings: resumeTimelineWarnings } : {}),
     detectedLanguage,
     ...(detectedLanguage === "es"
       ? {
           languageNotice:
-            "Spanish-language resume detected: industry classification matches Spanish role terms and recommended bullets are generated in English unless translated.",
+            "Spanish-language resume detected (Español): Futureproof bullets, skills, and the merged resume are generated in Spanish, with tool names kept verbatim.",
         }
-      : {}),
+      : detectedLanguage === "other"
+        ? {
+            languageNotice:
+              detectSharedResumeLanguage(boundedResume).warning ||
+              "This resume's language is not supported yet: AI Resume Tailor supports English and Spanish resumes reliably.",
+          }
+        : {}),
     classificationConfidence,
     recommendedTools,
   };
@@ -619,6 +633,9 @@ export async function generateFutureproofUpgrades(
     }
   }
 
+  // ART-067: output language is part of the deterministic cache key
+  const genLanguage = detectResumeLanguage(boundedResume);
+
   // Deterministic input cache lookup (ART-013 / ART-017 / ART-071)
   const genCacheKey = computeFutureproofHash({
     resume: boundedResume.replace(/\s+/g, " "),
@@ -630,6 +647,7 @@ export async function generateFutureproofUpgrades(
     attestations: rawAttestations,
     useIndustryStandards,
     calibrationNote: input.calibrationNote || "",
+    outputLanguage: genLanguage,
     version: FUTUREPROOF_RUBRIC_VERSION,
   });
   const cachedFull = generateResultCache.get(genCacheKey);
@@ -785,6 +803,14 @@ export async function generateFutureproofUpgrades(
     ? `\nCALIBRATION CEILING (MANDATORY STRICT LIMIT — DO NOT EXCEED): The candidate explicitly specified their actual usage as "${input.calibrationNote.trim()}". Frame EVERY bullet modestly within that exact scope and frequency (e.g. if they only draft emails occasionally, describe internal email/template drafting — NEVER invent unverified client outreach, case-note synthesis, meeting agendas, or workflow automation they did not claim).`
     : "";
 
+  // ART-067: a Spanish resume generates in Spanish end to end (bullets,
+  // skills, merged resume) — never a mixed English hybrid. Tool names and
+  // job titles stay verbatim in either language.
+  const languageDirective =
+    genLanguage === "es"
+      ? `\nOUTPUT LANGUAGE (MANDATORY): The candidate's resume is in Spanish (Español). Write EVERY upgradedBullet, rationale, skillsBlock entry, and the mergedResume in Spanish. Keep tool names (e.g. ChatGPT) and the candidate's exact job titles verbatim. NEVER leave unresolved bracket placeholders such as [X%] in any field.`
+      : "";
+
   const toneDirective =
     (comfortLevel === "automator"
       ? "Highlight workflow automation, SOP standardization, cross-tool orchestration, and team-level efficiency gains."
@@ -818,7 +844,7 @@ VERIFIED AI TOOLS TO INTEGRATE (use ONLY these tools — do NOT invent other too
 ${toolSpecs}
 
 TONE & DEPTH:
-${toneDirective}
+${toneDirective}${languageDirective}
 
 STRICT AUTHENTICITY & COHERENCE RULES:
 1. Anchor EVERY upgraded bullet to a real responsibility already present in the candidate's resume. Preserve their real job titles, employers, dates, and authentic metrics. Never fabricate fake revenue numbers or fake titles.
@@ -953,6 +979,38 @@ Return ONLY valid JSON with this exact shape:
       (v) => v.code === "UNGROUNDED_METRIC" || v.code === "UNRESOLVED_PLACEHOLDER"
     );
 
+  // ART-014: when the candidate calibrated their actual usage ("occasionally,
+  // for drafting emails only"), a bullet that escalates to duties/phrasing
+  // absent from BOTH the resume and the calibration note is an intensity
+  // fabrication — drop it deterministically, prompt ceiling alone was not
+  // enough (Dec 17 verification: case notes / client outreach / meeting
+  // agendas invented for an occasional email drafter).
+  const INFLATED_DUTY_PHRASES = [
+    "enterprise-grade",
+    "executive communication",
+    "executive briefing",
+    "executive briefings",
+    "client outreach",
+    "case notes",
+    "case-note",
+    "meeting agendas",
+    "meeting agenda",
+    "budget variance",
+    "budget variances",
+    "workflow automation",
+    "auditing",
+    "audit",
+  ];
+  const calibrationScopeText = `${boundedResume}\n${input.calibrationNote || ""}`.toLowerCase();
+  const hasCalibrationScopeViolation = (text: string): boolean => {
+    if (!input.calibrationNote?.trim()) return false;
+    const lower = text.toLowerCase();
+    return INFLATED_DUTY_PHRASES.some((phrase) => {
+      if (calibrationScopeText.includes(phrase)) return false;
+      return new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(lower);
+    });
+  };
+
   const rawBullets: BulletUpgrade[] = (parsed.bulletUpgrades || [])
     .filter(
       (b) =>
@@ -960,7 +1018,8 @@ Return ONLY valid JSON with this exact shape:
         typeof b.upgradedBullet === "string" &&
         b.upgradedBullet.trim().length > 10 &&
         !containsUnattestedToolMention(b.upgradedBullet) &&
-        !hasInventedMetric(b.upgradedBullet)
+        !hasInventedMetric(b.upgradedBullet) &&
+        !hasCalibrationScopeViolation(b.upgradedBullet)
     )
     .slice(0, 6)
     .map((b, idx) => {
@@ -968,9 +1027,27 @@ Return ONLY valid JSON with this exact shape:
         (b.toolId && validToolById.get(b.toolId)) || defaultTool;
       const upgradedBullet = b.upgradedBullet!.trim();
       const companyClean = (b.company || "").trim();
+      // ART-014: the title is ALWAYS a verbatim source title when source
+      // roles are known — a model-invented title (e.g. "Executive Admin
+      // Assistant" for an Office Administrator) never survives, even when
+      // the model's company string doesn't byte-match the source company.
+      const sourceTitles = new Set(
+        (detectedRoles || []).map((r) => r.title.trim().toLowerCase()).filter(Boolean)
+      );
+      const modelTitle = (b.roleTitle || "").trim();
       const verbatimTitle =
         (companyClean && sourceTitleLookup.get(companyClean.toLowerCase())) ||
-        (b.roleTitle || "Current Role").trim();
+        (modelTitle && sourceTitles.has(modelTitle.toLowerCase())
+          ? modelTitle
+          : undefined) ||
+        (detectedRoles || []).find(
+          (r) => r.dateRange && b.dateRange && r.dateRange.trim() === b.dateRange.trim()
+        )?.title ||
+        (detectedRoles && detectedRoles.length > 0 && b.placementType !== "modern_workflows_section"
+          ? detectedRoles[0].title
+          : undefined) ||
+        modelTitle ||
+        "Current Role";
 
       return {
         id: `upgrade-${idx}`,
@@ -1020,7 +1097,10 @@ Return ONLY valid JSON with this exact shape:
           (s): s is string =>
             typeof s === "string" &&
             s.trim().length > 0 &&
-            !containsUnattestedToolMention(s)
+            !containsUnattestedToolMention(s) &&
+            // ART-067: a skill phrase carrying an unresolved placeholder
+            // (e.g. "Mejora de procesos [X%]") never ships
+            !stripUnresolvedPlaceholders(s).hadPlaceholders
         )
         .slice(0, 10)
     : resolved.tools.map((t) => t.name);

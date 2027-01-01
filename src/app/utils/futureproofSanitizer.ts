@@ -62,6 +62,8 @@ export interface FutureproofAnalyzeResponse {
   detectedRoles: DetectedRole[];
   hasRecentRoles: boolean;
   mentionedTools?: MentionedToolContext[];
+  /** ART-014: niche tools named verbatim in the resume but absent from the registry */
+  customToolMentions?: Array<{ id: string; name: string; matchedText: string }>;
   aspirationalTools?: Array<{ id: string; name: string; matchedText: string }>;
   timelineWarnings?: TimelineWarningItem[];
   detectedLanguage?: "en" | "es" | "other";

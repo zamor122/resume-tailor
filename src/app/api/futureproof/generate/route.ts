@@ -478,7 +478,10 @@ export async function POST(req: NextRequest) {
   try {
     const safeResponse = await getOrGenerateFutureproof();
 
-    const res = NextResponse.json(safeResponse);
+    // ART-067: accented names/text must never mojibake — declare UTF-8
+    const res = NextResponse.json(safeResponse, {
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
     if (issuedGuestToken) setGuestTokenCookie(res, issuedGuestToken);
     return res;
   } catch (error) {

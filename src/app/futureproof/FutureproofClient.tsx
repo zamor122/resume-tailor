@@ -266,6 +266,20 @@ export default function FutureproofClient({
 
       const typed = data as FutureproofAnalyzeResponse;
       setAnalysis(typed);
+      // ART-014: niche tools the user actually named in their resume (not in
+      // the registry) become attestable custom tools under their exact name —
+      // never silently swapped for a library tool. Still NOT pre-attested.
+      if (typed.customToolMentions && typed.customToolMentions.length > 0) {
+        setCustomTools((prev) => {
+          const merged = [...prev];
+          for (const cm of typed.customToolMentions!) {
+            if (!merged.some((c) => c.id === cm.id)) {
+              merged.push({ id: cm.id, name: cm.name });
+            }
+          }
+          return merged;
+        });
+      }
       // ART-013: Start with ZERO pre-selected / attested tools at every comfort level
       setAttestations({});
       setIsEditingIndustry(false);
