@@ -12,7 +12,7 @@
   },
   "observability": { "enabled": true },
   "vars": {
-    "NEXT_PUBLIC_SITE_URL": "https://airesumetailor-staging.workers.dev"
+    "NEXT_PUBLIC_SITE_URL": "https://airesumetailor-staging.10and10solutions.workers.dev"
   }
   // Secrets: wrangler secret put <NAME> (never commit). See
   // docs/cloudflare-lambda-staging.md §4. Staging must use Stripe TEST
