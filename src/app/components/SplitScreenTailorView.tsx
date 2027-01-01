@@ -165,10 +165,12 @@ async function runHumanizeStream(params: {
         statusCode?: number;
         anonymousLimitExceeded?: boolean;
         requireUpgrade?: boolean;
+        canRetry?: boolean;
       };
       tailoredError.statusCode = response.status;
       if (body.anonymousLimitExceeded) tailoredError.anonymousLimitExceeded = true;
       if (body.requireUpgrade) tailoredError.requireUpgrade = true;
+      if (typeof body.canRetry === "boolean") tailoredError.canRetry = body.canRetry;
       throw tailoredError;
     }
 
@@ -219,7 +221,12 @@ async function runHumanizeStream(params: {
           if (parsed.error) {
             console.error(`[Tailor Stream] ❌ Server returned error:`, parsed.error);
             if (!completeData) {
-              throw new Error(parsed.error);
+              // Preserve the server's retry contract (ART-086): the stream
+              // route sends canRetry on error events; dropping it left the UI
+              // unable to distinguish a retryable timeout from a hard limit.
+              const streamError = new Error(parsed.error) as Error & { canRetry?: boolean };
+              if (typeof parsed.canRetry === "boolean") streamError.canRetry = parsed.canRetry;
+              throw streamError;
             }
           }
         }
@@ -243,7 +250,9 @@ async function runHumanizeStream(params: {
             completeData = parsed;
           }
           if (parsed.error && !completeData) {
-            throw new Error(parsed.error);
+            const tailError = new Error(parsed.error) as Error & { canRetry?: boolean };
+            if (typeof parsed.canRetry === "boolean") tailError.canRetry = parsed.canRetry;
+            throw tailError;
           }
         }
       }
@@ -251,7 +260,10 @@ async function runHumanizeStream(params: {
 
     if (!completeData) {
       if (controller.signal.aborted) {
-        throw new Error("Request timed out. Please try again with a shorter resume or job description.");
+        // Client-side timeout/watchdog abort is transient by definition (ART-086).
+        const timeoutError = new Error("Request timed out. Please try again with a shorter resume or job description.") as Error & { canRetry?: boolean };
+        timeoutError.canRetry = true;
+        throw timeoutError;
       }
       throw new Error("The tailoring connection was interrupted before completion. Please try tailoring again.");
     }

@@ -27,6 +27,7 @@ export async function DELETE() {
   return methodNotAllowed(["POST"]);
 }
 import { extractAuthToken, getAuthenticatedUser } from "@/app/utils/auth";
+import { trackEventServer } from "@/app/utils/umamiServer";
 import { getAccessInfoServer } from "@/app/utils/accessManagerServer";
 import { FREE_AUDIT_LIMIT } from "@/app/config/pricing";
 import { supabaseAdmin } from "@/app/lib/supabase/server";
@@ -200,6 +201,13 @@ export async function POST(req: NextRequest) {
       requestId: parsed.requestId,
       message: msg,
     });
+    // ART-086: emit a countable analytics event so the model_error fallback
+    // rate is alertable/trackable, not just a log line lost in server output.
+    await trackEventServer("elicitation_fallback", {
+      endpoint: "elicitation-questions",
+      reason: isTimeout ? "timeout" : "model_error",
+      requestId: parsed.requestId,
+    });
     return NextResponse.json({
       questions: fallbackElicitationQuestions({ resume: trimmedResume, jobDescription: trimmedJd, jobTitle }),
       source: "fallback",
@@ -212,6 +220,11 @@ export async function POST(req: NextRequest) {
     reason: "model_error",
     requestId: parsed.requestId,
     message: "Empty parsed questions",
+  });
+  await trackEventServer("elicitation_fallback", {
+    endpoint: "elicitation-questions",
+    reason: "model_error",
+    requestId: parsed.requestId,
   });
   return NextResponse.json({
     questions: fallbackElicitationQuestions({ resume: trimmedResume, jobDescription: trimmedJd, jobTitle }),

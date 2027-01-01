@@ -86,6 +86,7 @@ import {
   saveCachedTailorWinner,
 } from "@/app/services/reproducibilityCache";
 import { detectResumeLanguage } from "@/app/utils/languageSupport";
+import { remainingAuditsAfterCachedRun } from "@/app/utils/remainingAudits";
 
 const HumanizeStreamSchema = z.object({
   resume: z.string().min(1, "Missing resume content (minimum 50 characters)"),
@@ -408,7 +409,9 @@ export async function POST(req: NextRequest) {
     // ART-003 + ART-131: Pre-flight entitlement check & quota count resolution (even on cache hits)
     try {
       const accessInfo = await getAccessInfoServer(authenticatedUserId);
-      if (!accessInfo?.hasAccess) {
+      // Match the session endpoint's semantics exactly (ART-131): an expired
+      // grant is NOT access, so the numeric count must still be resolved.
+      if (!accessInfo?.hasAccess || accessInfo.isExpired) {
         const { count } = await supabaseAdmin
           .from("resumes")
           .select("id", { count: "exact", head: true })
@@ -543,6 +546,8 @@ export async function POST(req: NextRequest) {
     );
 
     let cachedResumeId = existingOwnerResumeId;
+    // ART-131: only report an audit as consumed if a new counted row actually persisted.
+    let cachedRowPersisted = false;
     if (!cachedResumeId) {
       try {
         const guestExpiresAtCache = !authenticatedUserId
@@ -588,6 +593,7 @@ export async function POST(req: NextRequest) {
           .single();
         if (insertedCacheRow?.id) {
           cachedResumeId = insertedCacheRow.id;
+          cachedRowPersisted = true;
         }
       } catch (cacheInsertErr) {
         console.warn("[Stream API] Failed to persist cache-hit resume row:", cacheInsertErr);
@@ -636,12 +642,15 @@ export async function POST(req: NextRequest) {
                 inputHash,
                 reproducibilityReceipt: { inputHash, rubricVersion: cachedWinner.rubricVersion, modelVersion: cachedWinner.modelVersion, cached: true },
                 cached: true,
-                remainingAudits:
-                  remainingAuditsBeforeRun === null
-                    ? null
-                    : existingOwnerResumeId
-                      ? remainingAuditsBeforeRun
-                      : Math.max(0, remainingAuditsBeforeRun - 1),
+                // ART-131 contract: numeric for signed-in free users, and only
+                // decremented when a new counted row actually persisted.
+                remainingAudits: remainingAuditsAfterCachedRun(
+                  remainingAuditsBeforeRun,
+                  {
+                    isExistingOwnerRerun: Boolean(existingOwnerResumeId),
+                    newCountedRowPersisted: cachedRowPersisted && Boolean(authenticatedUserId),
+                  }
+                ),
                 progress: 100,
               })}\n\n`
             )

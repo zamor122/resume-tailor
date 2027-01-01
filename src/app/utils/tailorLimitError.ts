@@ -8,6 +8,13 @@ export interface ClassifiedTailorError {
   limitAction: LimitAction;
   openUpgradeModal: boolean;
   openAuthModal: boolean;
+  /**
+   * Retry contract (ART-086): true when re-running the SAME inputs can
+   * plausibly succeed (timeout, transient network, rate limit, or the
+   * server explicitly sent canRetry:true). False for limit/auth/upgrade
+   * states, where a blind retry would just fail again (or burn allowance).
+   */
+  canRetry: boolean;
 }
 
 export function classifyTailorError(err: unknown): ClassifiedTailorError {
@@ -22,7 +29,9 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
     statusCode?: number;
     anonymousLimitExceeded?: boolean;
     requireUpgrade?: boolean;
+    canRetry?: boolean;
   };
+  const serverCanRetry = typedErr?.canRetry;
   const statusCode = typedErr?.statusCode;
   const anonymousLimitExceeded = typedErr?.anonymousLimitExceeded;
   const requireUpgrade = typedErr?.requireUpgrade;
@@ -36,6 +45,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
       limitAction: "upgrade",
       openUpgradeModal: true,
       openAuthModal: false,
+      canRetry: false,
     };
   }
 
@@ -48,6 +58,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
       limitAction: "auth",
       openUpgradeModal: false,
       openAuthModal: true,
+      canRetry: false,
     };
   }
 
@@ -58,6 +69,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
       limitAction: null,
       openUpgradeModal: false,
       openAuthModal: false,
+      canRetry: true,
     };
   }
 
@@ -68,6 +80,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
       limitAction: null,
       openUpgradeModal: false,
       openAuthModal: false,
+      canRetry: true,
     };
   }
 
@@ -78,6 +91,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
       limitAction: null,
       openUpgradeModal: false,
       openAuthModal: false,
+      canRetry: true,
     };
   }
 
@@ -88,6 +102,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
       limitAction: null,
       openUpgradeModal: false,
       openAuthModal: false,
+      canRetry: true,
     };
   }
 
@@ -97,5 +112,7 @@ export function classifyTailorError(err: unknown): ClassifiedTailorError {
     limitAction: null,
     openUpgradeModal: false,
     openAuthModal: false,
+    // Honor the server's explicit contract when present (ART-086).
+    canRetry: serverCanRetry ?? false,
   };
 }

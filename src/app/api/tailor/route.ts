@@ -122,6 +122,37 @@ function improvementMetricsToChanges(metrics?: Record<string, number>): Array<{ 
   return changes;
 }
 
+/**
+ * Headers this route may forward to the internal humanize/stream call (ART-062).
+ *
+ * ONLY identity/auth headers and platform-trusted IP headers are forwarded.
+ * Client-supplied `x-forwarded-for` / `x-real-ip` must NEVER be forwarded:
+ * the downstream route derives rate-limit / anonymous-allowance identity via
+ * extractIPAddress(), which trusts `x-real-ip` as edge-set — forwarding the
+ * client's raw value would let any caller spoof their IP and reset the
+ * anonymous limit (the original ART-062 bypass, via this proxy route).
+ * `cf-connecting-ip` is forwarded only together with the origin-secret proof
+ * header, mirroring the trust rule in clientIp.ts.
+ */
+export const TAILOR_FORWARDED_HEADERS = [
+  "cookie",
+  "authorization",
+  "x-vercel-forwarded-for",
+  "cf-connecting-ip",
+  "x-cf-origin-secret",
+] as const;
+
+export function buildTailorForwardHeaders(
+  req: Pick<NextRequest, "headers">
+): Record<string, string> {
+  const fwd: Record<string, string> = {};
+  for (const h of TAILOR_FORWARDED_HEADERS) {
+    const v = req.headers.get(h);
+    if (v) fwd[h] = v;
+  }
+  return fwd;
+}
+
 export async function POST(req: NextRequest) {
   let resume = "";
   let jobDescription = "";
@@ -152,8 +183,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const baseUrl = req.nextUrl.origin;
-    const fwd: Record<string,string> = {};
-    for (const h of ["cookie","authorization","x-forwarded-for","x-real-ip"]) { const v = req.headers.get(h); if (v) fwd[h]=v; }
+    const fwd = buildTailorForwardHeaders(req);
     const result = await runHumanizeStream(baseUrl, fwd, {
       resume: resume.trim(),
       jobDescription: jobDescription.trim(),
