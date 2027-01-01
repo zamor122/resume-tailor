@@ -99,7 +99,7 @@ export default async function BlogPaginatedPage({
           {pageNum > 1 ? (
             <Link
               href={pageNum === 2 ? "/blog" : `/blog/page/${pageNum - 1}`}
-              className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-white border-2 border-[#1C2028]"
+              className="neo-btn inline-flex items-center min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase bg-white border-2 border-[#1C2028]"
             >
               ← Previous Page
             </Link>
@@ -112,7 +112,7 @@ export default async function BlogPaginatedPage({
           {pageNum < totalPages ? (
             <Link
               href={`/blog/page/${pageNum + 1}`}
-              className="neo-btn px-4 py-2 text-xs font-mono font-bold uppercase bg-white border-2 border-[#1C2028]"
+              className="neo-btn inline-flex items-center min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase bg-white border-2 border-[#1C2028]"
             >
               Next Page →
             </Link>

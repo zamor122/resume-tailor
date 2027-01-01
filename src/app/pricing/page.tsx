@@ -18,6 +18,7 @@ import {
 } from "@/app/config/pricing";
 import { getAccessInfo, formatRemainingTime } from "@/app/utils/accessManager";
 import { getStoredUtmParams } from "@/app/utils/utm";
+import SampleProof from "@/app/components/SampleProof";
 import { fetchCheckoutWithRefreshRetry } from "@/app/utils/checkoutFetch";
 
 function readAffiliateCookie(): string | undefined {
@@ -247,6 +248,7 @@ export default function PricingPage() {
           )}
         </div>
       </section>
+      <SampleProof />
 
       {/* Pricing Cards Hardware Rack */}
       <section className="py-6 pb-20">

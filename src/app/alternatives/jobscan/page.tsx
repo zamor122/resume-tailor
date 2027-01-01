@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Jobscan (No Subscription)",
+  title: "Free Alternative to Jobscan",
   description:
     "Looking for a free Jobscan alternative? AI Resume Tailor offers free ATS resume audits, missing-keyword analysis, and sample bullet previews—with one-time passes from $9 and zero subscriptions.",
   keywords: [
@@ -15,6 +15,12 @@ export const metadata = {
   ],
   alternates: {
     canonical: "https://airesumetailor.com/alternatives/jobscan",
+  },
+  openGraph: {
+    title: "Free Alternative to Jobscan",
+    description: "Looking for a free Jobscan alternative? AI Resume Tailor offers free ATS resume audits, missing-keyword analysis, and sample bullet previews—with one-time passes from $9 and zero subscriptions.",
+    url: "https://airesumetailor.com/alternatives/jobscan",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

@@ -6,6 +6,7 @@ import { extractFaqItemsFromMarkdown } from "@/app/utils/blogPostParser";
 import { BlogArticleStructuredData } from "@/app/components/StructuredData";
 import { safeJsonLd } from "@/app/utils/safeJsonLd";
 import BlogCtaBanner from "@/app/components/BlogCtaBanner";
+import { ROLE_PAGES } from "@/app/keywords/data/roles";
 import ArticleReadTracker from "@/app/components/ArticleReadTracker";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -38,9 +39,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   const url = `${SITE_URL}/blog/${slug}`;
   // Root layout template appends " | AI Resume Tailor"; clamp slug title cleanly to avoid bloated >75ch SERP titles (ART-140)
+  // ART-091: effective title (this + the root template's brand suffix) must
+  // stay <= 60 chars, so the post title itself is clamped to 37 chars.
   const conciseTitle =
-    post.title.length > 52
-      ? `${post.title.slice(0, 49).replace(/\s+\S*$/, "")}...`
+    post.title.length > 37
+      ? `${post.title.slice(0, 34).replace(/\s+\S*$/, "")}...`
       : post.title;
   const ogImage = `${SITE_URL}/opengraph-image`;
 
@@ -124,7 +127,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         <nav aria-label="Breadcrumb" className="flex items-center justify-between">
           <Link
             href="/blog"
-            className="neo-tag bg-white hover:bg-[#F4F1EA] text-[#1C2028] text-xs font-mono font-bold px-3 py-1.5 border border-[#1C2028] inline-flex items-center gap-1.5 transition-colors"
+            className="neo-tag bg-white hover:bg-[#F4F1EA] text-[#1C2028] text-xs font-mono font-bold px-3 py-1.5 border border-[#1C2028] inline-flex items-center min-h-[44px] gap-1.5 transition-colors"
           >
             <span aria-hidden>←</span>
             <span>FIELD MANUAL</span>
@@ -179,6 +182,49 @@ export default async function BlogPostPage({ params }: PageProps) {
               {post.body.replace(/^\s*#\s+[^\n]+\n+/, "")}
             </ReactMarkdown>
           </div>
+
+          {/* ART-055: contextual in-body links to money pages, matched to
+              this post's own text (role keyword pages, cover letter,
+              LinkedIn, templates) — not a generic footer cluster. */}
+          {(() => {
+            const haystack = `${post.title} ${post.description} ${post.body}`.toLowerCase();
+            const matchedRoles = ROLE_PAGES.filter((r) =>
+              haystack.includes(r.title.toLowerCase().replace(/\s*\(.*?\)\s*/g, "").trim())
+            ).slice(0, 2);
+            const topicLinks: { href: string; label: string }[] = [
+              ...matchedRoles.map((r) => ({
+                href: `/keywords/${r.slug}`,
+                label: `${r.title} resume keywords`,
+              })),
+              ...(haystack.includes("cover letter")
+                ? [{ href: "/cover-letter", label: "Honest cover letter builder" }]
+                : []),
+              ...(haystack.includes("linkedin")
+                ? [{ href: "/linkedin", label: "LinkedIn profile optimizer" }]
+                : []),
+              ...(haystack.includes("template") || haystack.includes("format")
+                ? [{ href: "/templates", label: "ATS resume templates" }]
+                : []),
+              { href: "/resume-checker", label: "Free ATS resume checker" },
+              { href: "/sample-result", label: "Anonymized sample result" },
+            ];
+            return (
+              <nav aria-label="Related tools for this guide" className="mt-8 rounded-lg border border-[#1C2028]/20 bg-[#FAF7F0] p-4 space-y-2">
+                <p className="text-xs font-mono font-bold uppercase tracking-wider text-gray-600">
+                  Put this guide to work
+                </p>
+                <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm font-sans">
+                  {topicLinks.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="font-bold underline text-[#9A3412]">
+                        {l.label} →
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            );
+          })()}
 
           {/* High-Converting Embedded TailorBot CTA Banner */}
           <BlogCtaBanner

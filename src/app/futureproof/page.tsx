@@ -8,14 +8,14 @@ import {
 } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Futureproof — Frame Real AI Work Honestly",
+  title: "Futureproof — Honest AI Experience",
   description:
     "Turn the real AI tools and workflows you have actually used into clear, honest resume language grounded in what you confirm—plus 30-second interview scripts.",
   alternates: {
     canonical: "https://airesumetailor.com/futureproof",
   },
   openGraph: {
-    title: "Futureproof — Frame Real AI Work Honestly",
+    title: "Futureproof — Honest AI Experience",
     description:
       "Turn confirmed AI experience into clear resume language without fabrication. Learning goals stay cleanly separate from prior work history.",
     url: "https://airesumetailor.com/futureproof",

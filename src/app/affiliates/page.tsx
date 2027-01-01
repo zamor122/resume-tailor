@@ -7,13 +7,13 @@ import { affiliatePayoutsActive, AFFILIATE_PAYOUTS_INACTIVE_MESSAGE } from "@/ap
 export function generateMetadata(): Metadata {
   const active = affiliatePayoutsActive();
   return {
-    title: active ? "50% Affiliate Partner Program & Creator Terms" : "Affiliate Partner Program (Payouts Not Yet Active)",
+    title: active ? "Affiliate Program & Creator Terms" : "Affiliate Program (Payouts Inactive)",
     description: active
       ? "Earn 50% one-time commission on every AI Resume Tailor pass purchase you refer—90-day cookie window, $25 monthly payouts, zero subscription traps."
       : "Affiliate applications are open for review. Payouts are not yet active; no commission is payable until the program is formally activated.",
     alternates: { canonical: "https://airesumetailor.com/affiliates" },
     openGraph: {
-      title: active ? "50% Affiliate Partner Program & Creator Terms" : "Affiliate Partner Program (Payouts Not Yet Active)",
+      title: active ? "Affiliate Program & Creator Terms" : "Affiliate Program (Payouts Inactive)",
       description: active
         ? "50% commission on one-time passes ($9–$79), 90-day cookie window, and transparent payout & brand-bidding rules."
         : "Applications recorded for review; payouts not yet active.",

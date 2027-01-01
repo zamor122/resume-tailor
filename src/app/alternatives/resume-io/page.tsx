@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Resume.io (No Subscription)",
+  title: "Free Alternative to Resume.io",
   description:
     "Looking for a free Resume.io alternative? AI Resume Tailor offers free ATS audits and sample bullet previews—plus one-time passes from $9 with zero auto-renewing subscriptions.",
   keywords: [
@@ -15,6 +15,12 @@ export const metadata = {
   ],
   alternates: {
     canonical: "https://airesumetailor.com/alternatives/resume-io",
+  },
+  openGraph: {
+    title: "Free Alternative to Resume.io",
+    description: "Looking for a free Resume.io alternative? AI Resume Tailor offers free ATS audits and sample bullet previews—plus one-time passes from $9 with zero auto-renewing subscriptions.",
+    url: "https://airesumetailor.com/alternatives/resume-io",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

@@ -22,6 +22,17 @@ const ROLE_TO_INDUSTRY: Record<string, IndustryCategory> = {
   trades: "trades_facilities",
 };
 
+const ROLE_SHORT_NAMES: Record<string, string> = {
+  doctor: "Doctors",
+  nurse: "Nurses",
+  admin: "Admin Professionals",
+  finance: "Finance Professionals",
+  legal: "Legal Professionals",
+  teacher: "Teachers",
+  sales: "Sales Professionals",
+  trades: "Trades Professionals",
+};
+
 const ROLE_DISPLAY_NAMES: Record<string, string> = {
   doctor: "Physicians & Clinicians",
   nurse: "Nurses & Care Teams",
@@ -50,7 +61,7 @@ export async function generateMetadata({
   const url = `https://airesumetailor.com/futureproof/${role}`;
 
   return {
-    title: `${variant.headline} | Futureproof`,
+    title: `Futureproof for ${ROLE_SHORT_NAMES[role] || roleName}`,
     description: variant.subheadline,
     alternates: { canonical: url },
     openGraph: {

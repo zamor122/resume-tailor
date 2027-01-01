@@ -261,12 +261,12 @@ export default function Navigation() {
               onClick={() => playSfx("click")}
               className={
                 isPom
-                  ? `relative px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-colors ${
+                  ? `relative inline-flex items-center min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-colors ${
                       active
-                        ? "bg-[#EA375D] text-white"
+                        ? "bg-[#C8224A] text-white"
                         : "text-[#3A0C22] hover:bg-[#F6F1E4]"
                     }`
-                  : `relative px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  : `relative inline-flex items-center min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
                       active
                         ? "bg-[#2B6B5A] text-[#FFFDF8]"
                         : "text-[#241F1A] hover:bg-[#EFE8DA]"
@@ -303,12 +303,12 @@ export default function Navigation() {
                   onClick={() => playSfx("click")}
                   className={
                     isPom
-                      ? `relative px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                      ? `relative inline-flex items-center min-h-[44px] px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                           isActive
                             ? "bg-[#F6F1E4] text-[#3A0C22]"
                             : "text-[#6B3F52] hover:text-[#3A0C22] hover:bg-[#FFFDF5]"
                         }`
-                      : `relative px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                      : `relative inline-flex items-center min-h-[44px] px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                           isActive
                             ? "bg-[#FFFDF8] text-[#241F1A] border border-[#241F1A]/12"
                             : "text-[#5A5248] hover:text-[#241F1A]"
@@ -349,7 +349,7 @@ export default function Navigation() {
                 href="/profile"
                 aria-current={pathname?.startsWith("/profile") ? "page" : undefined}
                 onClick={() => playSfx("click")}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                className={`inline-flex items-center min-h-[44px] gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
                   isPom
                     ? "bg-white text-[#3A0C22] border-[1.75px] border-[#3A0C22] shadow-[0_2px_0_#3A0C22] hover:bg-[#F6F1E4]"
                     : "bg-[#FFFDF8] text-[#241F1A] border border-[#241F1A]/15 hover:bg-[#E5EFEA]"
@@ -374,7 +374,7 @@ export default function Navigation() {
               <Link
                 href="/profile"
                 onClick={() => playSfx("click")}
-                className={`hidden md:inline-flex px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                className={`hidden md:inline-flex items-center min-h-[44px] px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                   isPom
                     ? "text-white hover:bg-white/15"
                     : "text-[#6C6358] hover:text-[#241F1A]"
@@ -385,7 +385,7 @@ export default function Navigation() {
               <Link
                 href="/#tailorResume"
                 onClick={() => playSfx("click")}
-                className={`hidden md:inline-flex px-4 py-1.5 rounded-full text-xs font-extrabold transition-transform active:translate-y-0.5 ${
+                className={`hidden md:inline-flex items-center min-h-[44px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-transform active:translate-y-0.5 ${
                   isPom
                     ? "bg-[#F7B93E] text-[#3A0C22] border-[1.75px] border-[#3A0C22] shadow-[0_3px_0_#3A0C22] hover:bg-[#f9c65b]"
                     : "bg-[#2B6B5A] text-[#FFFDF8] shadow-[3px_3px_0_rgba(214,90,56,0.24)] hover:bg-[#225648]"
@@ -567,7 +567,7 @@ export default function Navigation() {
                       playSfx("click");
                       setMenuOpen(false);
                     }}
-                    className={`px-3.5 py-2 rounded-full text-sm font-semibold ${
+                    className={`inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-full text-sm font-semibold ${
                       isActive
                         ? "bg-[var(--design-surface-tint)] text-[var(--design-ink)] font-bold"
                         : "text-[var(--design-ink-muted)] hover:text-[var(--design-ink)] hover:bg-[var(--design-surface-tint)]/60"
@@ -584,7 +584,7 @@ export default function Navigation() {
                 playSfx("click");
                 setMenuOpen(false);
               }}
-              className={`px-3.5 py-2 rounded-full text-sm font-semibold ${
+              className={`inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-full text-sm font-semibold ${
                 pathname?.startsWith("/profile")
                   ? "bg-[var(--design-surface-tint)] text-[var(--design-ink)] font-bold"
                   : "text-[var(--design-ink-muted)] hover:text-[var(--design-ink)] hover:bg-[var(--design-surface-tint)]/60"
@@ -624,7 +624,7 @@ export default function Navigation() {
               <button
                 type="button"
                 onClick={() => toggleSfx()}
-                className="text-xs font-bold text-[var(--design-ink)] px-3 py-1 rounded-full border border-[var(--design-border-soft)] bg-[var(--design-surface)] hover:bg-[var(--design-surface-tint)]"
+                className="text-xs font-bold text-[var(--design-ink)] inline-flex items-center min-h-[44px] px-3 py-1 rounded-full border border-[var(--design-border-soft)] bg-[var(--design-surface)] hover:bg-[var(--design-surface-tint)]"
               >
                 {sfxEnabled ? "On" : "Muted"}
               </button>

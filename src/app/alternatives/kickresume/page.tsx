@@ -3,7 +3,7 @@ import Link from "next/link";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata = {
-  title: "Free Alternative to Kickresume (No Subscription)",
+  title: "Free Alternative to Kickresume",
   description:
     "Looking for a free Kickresume alternative? AI Resume Tailor offers free ATS audits and sample bullet previews tailored to any job posting—plus one-time passes from $9 and zero templates required.",
   keywords: [
@@ -15,6 +15,12 @@ export const metadata = {
   ],
   alternates: {
     canonical: "https://airesumetailor.com/alternatives/kickresume",
+  },
+  openGraph: {
+    title: "Free Alternative to Kickresume",
+    description: "Looking for a free Kickresume alternative? AI Resume Tailor offers free ATS audits and sample bullet previews tailored to any job posting—plus one-time passes from $9 and zero templates required.",
+    url: "https://airesumetailor.com/alternatives/kickresume",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

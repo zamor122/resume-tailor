@@ -5,12 +5,12 @@ import { FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/config/pricing";
 import FreeAuditEmailCapture from "./FreeAuditEmailCapture";
 
 export const metadata: Metadata = {
-  title: "Free ATS Resume Audit — January Hiring Sprint",
+  title: "Free ATS Resume Audit",
   description:
     `Run ${FREE_AUDIT_LIMIT} free deterministic ATS resume audits, inspect missing keywords and 2–3 unlocked sample bullet rewrites, and upgrade only if needed ($9–$79 one-time).`,
   alternates: { canonical: "https://airesumetailor.com/free-audit" },
   openGraph: {
-    title: "Free ATS Resume Audit — January Hiring Sprint",
+    title: "Free ATS Resume Audit",
     description:
       "See your exact ATS keyword gaps, score breakdown, and zero-fabrication sample rewrites before paying a dime.",
     url: "https://airesumetailor.com/free-audit",

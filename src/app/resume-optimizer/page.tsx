@@ -15,6 +15,13 @@ export const metadata = {
   alternates: {
     canonical: "https://airesumetailor.com/resume-optimizer",
   },
+  openGraph: {
+    title: "Free Resume Optimizer & ATS Checker",
+    description:
+      "Free resume optimizer and ATS resume checker. Tailor your resume for any job posting with AI. Get a free ATS score, missing-keyword audit, and sample bullet preview—no subscription.",
+    url: "https://airesumetailor.com/resume-optimizer",
+    images: ["https://airesumetailor.com/opengraph-image"],
+  },
 };
 
 export default function ResumeOptimizerPage() {
