@@ -41,8 +41,18 @@ import { getSharedJsonCache, setSharedJsonCache } from "@/app/services/reproduci
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export const GUEST_FREE_FUTUREPROOF_LIMIT = 1;
-export const ACCOUNT_FREE_FUTUREPROOF_LIMIT = 2; // 1 guest + 1 additional free account run (ART-017 / ART-097)
+// ART-097: limits live in one shared module (config/futureproofLimits) so
+// server enforcement, error copy, and client copy cannot drift apart.
+// Re-exported here for existing imports/tests.
+export {
+  GUEST_FREE_FUTUREPROOF_LIMIT,
+  ACCOUNT_FREE_FUTUREPROOF_LIMIT,
+  TOTAL_FREE_FUTUREPROOF_LIMIT,
+} from "@/app/config/futureproofLimits";
+import {
+  GUEST_FREE_FUTUREPROOF_LIMIT,
+  ACCOUNT_FREE_FUTUREPROOF_LIMIT,
+} from "@/app/config/futureproofLimits";
 
 // In-memory ledger backstop for tests & offline mode; authoritative store is Supabase `futureproof_usage`
 const memoryUsageHashes = new Map<string, Set<string>>();
@@ -292,7 +302,9 @@ export async function POST(req: NextRequest) {
   });
   if (!rate.allowed) return rate.response;
 
-  // Enforce ART-017: 1 free guest run (identical reruns cached/free), +1 for verified account, unlimited for active pass
+  // Enforce ART-017/ART-097: GUEST_FREE_FUTUREPROOF_LIMIT free guest runs, plus
+  // ACCOUNT_FREE_FUTUREPROOF_LIMIT additional runs for a free account (identical
+  // reruns cached/free), unlimited for active pass. Constants: config/futureproofLimits.
   let issuedGuestToken: string | null = null;
   let remainingGenerations: number | null = null;
 
@@ -346,7 +358,7 @@ export async function POST(req: NextRequest) {
         return apiErrorResponse({
           code: "GUEST_FUTUREPROOF_LIMIT",
           message:
-            "You've used your 1 free guest Futureproof generation. Sign up or sign in (free!) to get 1 more generation and save your work.",
+            `You've used your ${GUEST_FREE_FUTUREPROOF_LIMIT} free guest Futureproof generation. Sign up or sign in (free!) to get ${ACCOUNT_FREE_FUTUREPROOF_LIMIT} more generations and save your work.`,
           status: 401,
           extra: { requireAuth: true, remaining: 0 },
           requestId: parsedBody.requestId,

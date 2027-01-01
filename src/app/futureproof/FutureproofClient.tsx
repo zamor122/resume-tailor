@@ -15,6 +15,7 @@ import {
   type FutureproofHeroVariant,
 } from "@/app/config/futureproofVariants";
 import type { ComfortLevel } from "@/app/config/aiToolRegistry";
+import { FUTUREPROOF_GUEST_COPY } from "@/app/config/futureproofLimits";
 import { DOMAIN_TAXONOMIES, type IndustryCategory } from "@/app/config/domainTaxonomy";
 import type {
   AttestedToolInput,
@@ -666,7 +667,7 @@ export default function FutureproofClient({
               <span className="text-sm font-sans text-[#4B5563]">
                 {remainingGenerations !== null
                   ? `${remainingGenerations} free preview generation${remainingGenerations === 1 ? "" : "s"} remaining`
-                  : "1 free guest preview · 2 total free previews with a free email account"}
+                  : FUTUREPROOF_GUEST_COPY}
               </span>
               <button
                 type="button"
