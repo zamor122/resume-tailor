@@ -22,6 +22,7 @@ import UmamiVerifier from './components/UmamiVerifier';
 import UtmTracker from './components/UtmTracker';
 import AffiliateTracker from './components/AffiliateTracker';
 import { RootStructuredData } from './components/StructuredData';
+import PwaSetup from './components/PwaSetup';
 import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT } from './config/pricing';
 
 const META_FREE_DESCRIPTION =
@@ -178,6 +179,13 @@ export const metadata: Metadata = {
     other: { "google-site-verification": process.env.GOOGLE_SITE_VERIFICATION },
   }),
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -234,6 +242,7 @@ export default function RootLayout({
                   <SiteLinks />
                   <Footer />
                   <MobileBottomNav />
+                  <PwaSetup />
                   <Analytics />
                   <SpeedInsights />
                 </ExitSurveyProvider>
