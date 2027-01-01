@@ -1,11 +1,17 @@
 export interface RoleSEOData {
   slug: string;
   title: string;
+  /** Shorter display title used where the full title would overflow a 60-char SERP title. */
+  shortTitle?: string;
   category: string;
   description: string;
   keywords: string[];
   actionVerbs: string[];
   sampleBullet: string;
+  /** ART-055: unique, per-role hiring context (not shared boilerplate). */
+  hiringContext: string;
+  /** ART-055: a second, distinct example bullet per role. */
+  secondBullet: string;
 }
 
 export const ROLE_PAGES: RoleSEOData[] = [
@@ -17,6 +23,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["TypeScript", "React", "Node.js", "PostgreSQL", "System Architecture", "CI/CD", "AWS", "Docker", "RESTful APIs", "Microservices", "Unit Testing", "Git"],
     actionVerbs: ["Architected", "Shipped", "Engineered", "Optimized", "Refactored", "Deployed", "Scaled"],
     sampleBullet: "Architected event-driven microservices using TypeScript and Node.js on AWS ECS, reducing end-to-end API latency by 42% for 2M+ monthly active users.",
+    hiringContext: "Hiring teams screen software engineer resumes for evidence of shipped systems, not language lists: reviewers look for the services you owned, the scale they ran at, and how you proved changes were safe to deploy.",
+    secondBullet: "Refactored a legacy REST API into typed TypeScript services with contract tests, cutting integration defects in staging by a third across two release trains.",
   },
   {
     slug: "product-manager",
@@ -26,6 +34,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Product Roadmap", "User Research", "A/B Testing", "Agile / Scrum", "KPI Tracking", "Feature Prioritization", "Stakeholder Management", "GTM Strategy", "SQL", "User Stories"],
     actionVerbs: ["Spearheaded", "Prioritized", "Launched", "Validated", "Orchestrated", "Defined", "Scaled"],
     sampleBullet: "Spearheaded GTM strategy for self-serve analytics tier, driving 28% increase in trial-to-paid conversion and generating $1.4M in ARR within two quarters.",
+    hiringContext: "Product manager screening weighs outcome ownership: roadmap decisions, the metrics you moved, and how you resolved competing stakeholder priorities matter more than feature lists.",
+    secondBullet: "Prioritized a 14-item backlog using RICE scoring and customer interview evidence, shipping the top three features one sprint ahead of the committed roadmap date.",
   },
   {
     slug: "data-analyst",
@@ -35,6 +45,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["SQL", "Tableau", "Power BI", "Python", "ETL Pipelines", "Data Modeling", "Statistical Analysis", "Cohort Analysis", "Excel", "Data Governance"],
     actionVerbs: ["Analyzed", "Synthesized", "Automated", "Forecasted", "Modeled", "Discovered", "Visualized"],
     sampleBullet: "Built automated executive Tableau dashboards tracking real-time cohort retention and CAC across 5 marketing channels, saving 12 hours/week in reporting overhead.",
+    hiringContext: "Data analyst reviewers check whether analysis changed a decision: they scan for the business question, the dataset size, and the action the finding triggered.",
+    secondBullet: "Automated weekly funnel reporting in SQL and Tableau for 2M rows of product events, surfacing a checkout drop-off that led to a redesigned payment step.",
   },
   {
     slug: "registered-nurse",
@@ -44,6 +56,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Patient Assessment", "Care Planning", "Electronic Health Records (Epic/Cerner)", "Medication Administration", "Triage", "Critical Care", "BLS / ACLS", "Infection Control"],
     actionVerbs: ["Administered", "Monitored", "Coordinated", "Assessed", "Advocated", "Educated", "Stabilized"],
     sampleBullet: "Delivered comprehensive acute care for 5-7 cardiac step-down patients per shift, maintaining zero medication administration errors across 18 consecutive months.",
+    hiringContext: "Nurse hiring managers verify licensure, unit type, and patient ratios first; clinical keywords only count when they sit next to the setting and acuity you actually worked.",
+    secondBullet: "Assessed and triaged up to 22 emergency-department patients per shift using ESI levels, escalating two deteriorating patients who were stabilized in ICU.",
   },
   {
     slug: "data-scientist",
@@ -53,6 +67,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Machine Learning", "Python", "PyTorch", "TensorFlow", "Feature Engineering", "A/B Testing", "NLP", "Pandas", "Scikit-Learn", "BigQuery"],
     actionVerbs: ["Trained", "Engineered", "Optimized", "Formulated", "Deployed", "Evaluated", "Productionized"],
     sampleBullet: "Trained and productionized a multi-task gradient boosted model for customer churn prediction, improving recall by 19% and mitigating $850K in customer attrition.",
+    hiringContext: "Data scientist screening separates modelling theatre from production work: reviewers look for validation method, dataset scale, and whether a model survived contact with real traffic.",
+    secondBullet: "Validated a demand-forecasting model with rolling backtests over 36 months of sales data, reducing forecast error versus the seasonal baseline.",
   },
   {
     slug: "full-stack-developer",
@@ -62,6 +78,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Next.js", "React", "TypeScript", "Node.js", "PostgreSQL", "MongoDB", "GraphQL", "Tailwind CSS", "AWS", "Docker"],
     actionVerbs: ["Built", "Integrated", "Implemented", "Designed", "Consolidated", "Maintained", "Automated"],
     sampleBullet: "Built responsive full-stack SaaS application with Next.js and Supabase, implementing real-time WebSocket notifications and Stripe subscription billing.",
+    hiringContext: "Full-stack reviewers want the seam between front and back end made explicit: state what you built in the UI, what you designed in the API, and how data moved between them.",
+    secondBullet: "Implemented optimistic UI updates and idempotent Node.js endpoints for a checkout flow, eliminating duplicate-order reports from double submissions.",
   },
   {
     slug: "devops-engineer",
@@ -71,6 +89,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Kubernetes", "Docker", "Terraform", "CI/CD", "AWS / GCP", "Prometheus", "Grafana", "Linux", "Bash", "Helm", "Incident Response"],
     actionVerbs: ["Automated", "Orchestrated", "Hardened", "Provisioned", "Standardized", "Monitored", "Containerized"],
     sampleBullet: "Provisioned multi-region Kubernetes clusters with Terraform and automated GitHub Actions CI/CD pipelines, cutting deployment cycle times from 45 min to under 6 min.",
+    hiringContext: "DevOps screening is incident-driven: hiring managers scan for reliability outcomes, on-call scope, and the blast radius of the infrastructure you controlled.",
+    secondBullet: "Led incident response for a multi-service outage, restoring service in 38 minutes and adding alert runbooks that cut repeat pages for the same failure.",
   },
   {
     slug: "marketing-manager",
@@ -80,6 +100,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Demand Generation", "SEO / SEM", "Content Strategy", "Email Automation (HubSpot)", "PPC Campaigns", "Google Analytics 4", "CAC / LTV Optimization", "Brand Management"],
     actionVerbs: ["Executed", "Boosted", "Managed", "Captured", "Amplified", "Targeted", "Optimized"],
     sampleBullet: "Managed $450K annual paid search and LinkedIn ad budget, driving 34% reduction in CAC while scaling qualified pipeline leads by 55% YoY.",
+    hiringContext: "Marketing manager resumes are judged on budget ownership and attribution honesty: name the spend you controlled, the channel mix, and the metric definition you reported against.",
+    secondBullet: "Reallocated 20% of paid budget from broad display to intent-matched search campaigns, improving cost per qualified lead while holding total spend flat.",
   },
   {
     slug: "executive-assistant",
@@ -89,6 +111,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Executive Calendar Management", "Travel Logistics", "Confidential Communications", "Expense Reporting (Concur)", "Meeting Coordination", "Event Planning", "Board Packets"],
     actionVerbs: ["Coordinated", "Streamlined", "Facilitated", "Organized", "Prepared", "Negotiated", "Managed"],
     sampleBullet: "Coordinated complex international travel, board presentations, and multi-timezone schedules for 3 C-suite executives, reducing scheduling conflicts by 90%.",
+    hiringContext: "Executive assistant screening prioritises trust signals: number of executives supported, confidentiality scope, and the systems you kept running without escalation.",
+    secondBullet: "Prepared board packets and pre-reads for quarterly meetings of 12 directors, coordinating inputs from six departments to a fixed 48-hour deadline.",
   },
   {
     slug: "financial-analyst",
@@ -98,6 +122,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Financial Modeling (DCF)", "Variance Analysis", "Budgeting & Forecasting", "Excel (VBA/Macros)", "P&L Analysis", "SAP / NetSuite", "Cash Flow Forecasting", "GAAP Compliance"],
     actionVerbs: ["Modeled", "Forecasted", "Audited", "Identified", "Constructed", "Reported", "Consolidated"],
     sampleBullet: "Constructed dynamic rolling 3-year revenue models and monthly variance reports for $40M business unit, identifying $600K in annualized operational cost efficiencies.",
+    hiringContext: "Financial analyst reviewers test whether your models drove decisions: they look for the forecast you owned, its audience, and the variance you explained.",
+    secondBullet: "Built the monthly variance pack for a $40M cost centre, explaining a 6% labour overrun and the corrective hiring freeze it triggered.",
   },
   {
     slug: "customer-success-manager",
@@ -107,6 +133,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Net Revenue Retention (NRR)", "Client Onboarding", "Churn Reduction", "Account Health Scoring", "QBR Delivery", "Salesforce / Gainsight", "Upselling / Cross-selling"],
     actionVerbs: ["Retained", "Expanded", "Onboarded", "Advocated", "Drove", "Facilitated", "Renewed"],
     sampleBullet: "Managed portfolio of 45 enterprise accounts totaling $3.8M ARR, achieving 114% Net Revenue Retention through proactive QBR engagement and feature adoption workflows.",
+    hiringContext: "Customer success screening centres on book-of-business facts: portfolio size, segment, renewal rate, and the expansion motion you personally ran.",
+    secondBullet: "Ran quarterly business reviews for 45 mid-market accounts, identifying expansion paths that converted to signed upsells in nine accounts.",
   },
   {
     slug: "project-manager",
@@ -116,15 +144,20 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Agile / Scrum", "Risk Mitigation", "PMP / Prince2", "Resource Allocation", "Jira / Asana", "Scope Management", "Budget Tracking", "Stakeholder Communication"],
     actionVerbs: ["Delivered", "Directed", "Mitigated", "Aligned", "Tracked", "Facilitated", "Executed"],
     sampleBullet: "Delivered 14 enterprise software implementation projects on time and 8% under budget, managing cross-functional teams of 20+ engineers, designers, and business analysts.",
+    hiringContext: "Project manager resumes score on delivery evidence: scope, budget, team size, and what you did when the plan broke — not methodology name-drops.",
+    secondBullet: "Recovered a slipping vendor integration by re-sequencing two workstreams and adding weekly risk reviews, landing go-live on the original date.",
   },
   {
     slug: "sales-representative",
     title: "Sales Representative / Account Executive",
+    shortTitle: "Sales Representative",
     category: "Sales & Support",
     description: "Quota attainment, B2B consultative prospecting, CRM pipeline hygiene, and closing keywords for sales resumes.",
     keywords: ["Quota Attainment", "Outbound Prospecting", "Salesforce CRM", "MEDDPICC", "Pipeline Generation", "Discovery Calls", "Contract Negotiation", "Forecast Accuracy", "Territory Growth"],
     actionVerbs: ["Closed", "Exceeded", "Prospected", "Negotiated", "Accelerated", "Converted", "Generated"],
     sampleBullet: "Achieved 118% of annual $1.2M net-new ARR quota across mid-market accounts through structured MEDDPICC discovery and multi-threaded executive alignment.",
+    hiringContext: "Sales screening is arithmetic: quota, attainment, deal size, and cycle length are checked before any adjective, so every claim needs its denominator.",
+    secondBullet: "Built a 3x pipeline coverage plan for a greenfield territory, running 25 discovery calls a week and converting four first meetings into paid pilots.",
   },
   {
     slug: "retail-manager",
@@ -134,15 +167,20 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Inventory Management", "Visual Merchandising", "Shrink Reduction", "POS Operations", "Staff Scheduling", "Customer Escalation Resolution", "Sales Per Square Foot", "Labor Budgeting", "Associate Onboarding"],
     actionVerbs: ["Directed", "Trained", "Scheduled", "Reduced", "Elevated", "Audited", "Resolved"],
     sampleBullet: "Led team of 18 sales and stockroom associates across $4.6M flagship store, cutting seasonal inventory shrink by 22% while lifting conversion 6% YoY.",
+    hiringContext: "Retail manager reviewers look for P&L and people facts together: store volume, team size, shrink and conversion results, and the routines you ran to get them.",
+    secondBullet: "Introduced daily conversion huddles and a revised fitting-room rota across an 18-person team, lifting weekend conversion without added labour hours.",
   },
   {
     slug: "warehouse-associate",
     title: "Warehouse & Logistics Associate",
+    shortTitle: "Warehouse Associate",
     category: "Logistics & Supply Chain",
     description: "OSHA safety compliance, forklift certification, RF scanner picking, cycle counts, and shipping/receiving ATS keywords.",
     keywords: ["Forklift Operation", "RF Scanner", "OSHA Compliance", "Inventory Control", "Shipping & Receiving", "Cycle Counting", "Order Fulfillment", "Pallet Jack", "WMS (Warehouse Management System)"],
     actionVerbs: ["Operated", "Fulfilled", "Verified", "Loaded", "Inspected", "Staged", "Recorded"],
     sampleBullet: "Picked, packed, and verified 320+ outbound orders daily via RF scanner and WMS with 99.4% inventory accuracy across zero lost-time OSHA incidents.",
+    hiringContext: "Warehouse screening is safety- and accuracy-led: certifications, equipment you are licensed on, pick rates, and error rates outweigh generic reliability claims.",
+    secondBullet: "Completed OSHA forklift recertification and cross-trained on cycle counting, covering two zones during peak with a 99.4% pick accuracy rate.",
   },
   {
     slug: "teacher",
@@ -152,6 +190,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Curriculum Design", "Differentiated Instruction", "Classroom Management", "Formative Assessment", "IEP / 504 Accommodations", "Parent-Teacher Communication", "Student Engagement", "Google Classroom / LMS"],
     actionVerbs: ["Instructed", "Designed", "Differentiated", "Assessed", "Mentored", "Facilitated", "Adapted"],
     sampleBullet: "Designed standards-aligned unit assessments for 125 eighth-grade students, raising benchmark reading proficiency by 16 percentage points over two semesters.",
+    hiringContext: "Teacher resumes are screened for grade, subject, class size, and measured student progress; pedagogy keywords count only beside the cohort they describe.",
+    secondBullet: "Used formative assessment data to regroup 28 students for targeted reading intervention, with 80% of the lowest group advancing a reading level in one term.",
   },
   {
     slug: "accountant",
@@ -161,6 +201,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Month-End Close", "General Ledger Reconciliation", "GAAP Compliance", "Accounts Payable / Receivable", "Journal Entries", "NetSuite / QuickBooks", "Audit Support", "Fixed Assets", "Variance Analysis"],
     actionVerbs: ["Reconciled", "Closed", "Audited", "Prepared", "Automated", "Reviewed", "Verified"],
     sampleBullet: "Executed monthly general ledger close and 40+ balance sheet reconciliations in NetSuite, shortening close cycle from 8 business days to 5 days with zero audit adjustments.",
+    hiringContext: "Accounting screening checks close-cycle ownership: which reconciliations you owned, the systems used, and whether audits passed without adjustments.",
+    secondBullet: "Prepared audit schedules for year-end fieldwork across cash, receivables, and fixed assets, clearing all requests with no proposed adjustments.",
   },
   {
     slug: "operations-manager",
@@ -170,6 +212,8 @@ export const ROLE_PAGES: RoleSEOData[] = [
     keywords: ["Process Improvement", "SOP Documentation", "Vendor Management", "SLA Adherence", "KPI Reporting", "Root Cause Analysis", "Lean / Six Sigma", "Capacity Planning", "Cross-Functional Leadership"],
     actionVerbs: ["Streamlined", "Standardized", "Coordinated", "Reduced", "Audited", "Scaled", "Optimized"],
     sampleBullet: "Standardized regional fulfillment SOPs and vendor escalation runbooks across 4 sites, cutting average turnaround time by 24% without adding headcount.",
+    hiringContext: "Operations manager reviewers scan for throughput, cost, and quality moved together — improving one by breaking another reads as inexperience.",
+    secondBullet: "Redesigned shift handovers across four sites using a standard SOP checklist, cutting unresolved handover issues by half within one quarter.",
   },
 ];
 

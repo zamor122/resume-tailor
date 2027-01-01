@@ -4,7 +4,7 @@ import MicroToolClient from "../MicroToolClient";
 import { FAQStructuredData } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Free Job Post Decoder \u2014 Must-Haves & Red Flags",
+  title: "Free Job Post Decoder",
   description: "Paste a job description and get plain-English must-haves, nice-to-haves, and red flags like 'wear many hats' or entry-level roles demanding 5 years. Instant and free.",
   alternates: { canonical: "https://airesumetailor.com/tools/job-post-decoder" },
   openGraph: {

@@ -5,11 +5,17 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import BlogCtaBanner from "@/app/components/BlogCtaBanner";
 
 export const metadata: Metadata = {
-  title: "Free Alternatives to Jobscan, Teal & Rezi",
+  title: "Alternatives to Jobscan, Teal & Rezi",
   description:
     "Compare AI Resume Tailor with Jobscan, Teal, Rezi, Kickresume, Resume.io and Zety. Free ATS audit & diff preview, plus one-time passes from $9 with zero auto-renewals.",
   alternates: {
     canonical: "https://airesumetailor.com/alternatives",
+  },
+  openGraph: {
+    title: "Alternatives to Jobscan, Teal & Rezi",
+    description: "Compare AI Resume Tailor with Jobscan, Teal, Rezi, Kickresume, Resume.io and Zety. Free ATS audit & diff preview, plus one-time passes from $9 with zero auto-renewals.",
+    url: "https://airesumetailor.com/alternatives",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

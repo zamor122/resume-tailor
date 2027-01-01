@@ -4,7 +4,7 @@ import MicroToolClient from "../MicroToolClient";
 import { FAQStructuredData } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Free Keyword Gap Checker \u2014 Resume vs Job Post",
+  title: "Free Keyword Gap Checker",
   description: "Paste your resume and a job post to see matched vs missing keywords instantly. Deterministic matching with an honesty guardrail: only add keywords that are true.",
   alternates: { canonical: "https://airesumetailor.com/tools/keyword-gap" },
   openGraph: {

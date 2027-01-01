@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!role) return {};
 
   return {
-    title: `${role.title} Resume Keywords & ATS Guide (2026)`,
+    title: `${role.shortTitle || role.title} Resume Keywords`,
     description: `Discover the top ATS keywords, required technical skills, and high-impact action verbs to tailor your ${role.title} resume for top employers.`,
     keywords: [
       `${role.title.toLowerCase()} resume keywords`,
@@ -78,9 +78,9 @@ export default async function RoleKeywordPage({ params }: Props) {
 
       {/* Breadcrumb */}
       <nav className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
-        <Link href="/" className="hover:text-cyan-600 dark:hover:text-cyan-400">Home</Link>
+        <Link href="/" className="hover:text-cyan-600 dark:hover:text-cyan-400 inline-flex items-center min-h-[44px]">Home</Link>
         <span>/</span>
-        <Link href="/keywords" className="hover:text-cyan-600 dark:hover:text-cyan-400">Keywords</Link>
+        <Link href="/keywords" className="hover:text-cyan-600 dark:hover:text-cyan-400 inline-flex items-center min-h-[44px]">Keywords</Link>
         <span>/</span>
         <span className="text-gray-900 dark:text-gray-200 font-medium">{role.title}</span>
       </nav>
@@ -95,6 +95,9 @@ export default async function RoleKeywordPage({ params }: Props) {
         </h1>
         <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
           {role.description}
+        </p>
+        <p className="text-base text-gray-600 dark:text-gray-300 leading-relaxed">
+          {role.hiringContext}
         </p>
       </div>
 
@@ -168,6 +171,9 @@ export default async function RoleKeywordPage({ params }: Props) {
           </div>
           <p className="text-sm md:text-base text-gray-800 dark:text-gray-200 italic">
             &quot;{role.sampleBullet}&quot;
+          </p>
+          <p className="text-sm md:text-base text-gray-800 dark:text-gray-200 italic">
+            &quot;{role.secondBullet}&quot;
           </p>
         </div>
       </div>

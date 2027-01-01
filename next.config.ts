@@ -18,7 +18,48 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
+    // ART-058: anonymous-HTML edge caching for public marketing/content routes.
+    // These routes render the same HTML for signed-out visitors; personalised
+    // state is loaded client-side / via /api, never baked into this HTML.
+    // Auth/account/API routes are deliberately NOT listed, so they are never
+    // shared-cached. `Vary: Cookie` plus the CDN rule documented in
+    // docs/art-058-caching.md (bypass on auth cookies) keeps a signed-in
+    // response out of the shared cache. See that doc for the dashboard steps
+    // that cannot be expressed in code (Cloudflare Cache Rule / Vercel).
+    const anonymousHtmlCache = {
+      key: 'Cache-Control',
+      value: 'public, s-maxage=300, stale-while-revalidate=86400',
+    };
+    const anonymousRoutes = [
+      '/',
+      '/pricing',
+      '/blog',
+      '/blog/:path*',
+      '/keywords',
+      '/keywords/:path*',
+      '/futureproof',
+      '/futureproof/:path*',
+      '/alternatives',
+      '/alternatives/:path*',
+      '/vs/:path*',
+      '/templates',
+      '/ats-format-guide',
+      '/cover-letter',
+      '/linkedin',
+      '/sample-result',
+      '/faq',
+      '/agents',
+      '/tools',
+      '/tools/:path*',
+      '/resume-checker',
+      '/resume-optimizer',
+      '/free-audit',
+    ];
     return [
+      ...anonymousRoutes.map((source) => ({
+        source,
+        headers: [anonymousHtmlCache, { key: 'Vary', value: 'Cookie' }],
+      })),
       {
         source: '/:path*',
         headers: [

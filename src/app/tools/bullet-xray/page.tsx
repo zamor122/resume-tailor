@@ -4,7 +4,7 @@ import MicroToolClient from "../MicroToolClient";
 import { FAQStructuredData } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Free Resume Bullet X-Ray \u2014 Instant Bullet Score",
+  title: "Free Resume Bullet X-Ray",
   description: "Paste one resume bullet and get an instant deterministic score: strong verb, quantified result, outcome, specificity \u2014 plus one concrete fix per miss. Free, no signup, runs in your browser.",
   alternates: { canonical: "https://airesumetailor.com/tools/bullet-xray" },
   openGraph: {

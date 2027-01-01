@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ROLE_PAGES } from "@/app/keywords/data/roles";
 
 export const metadata: Metadata = {
-  title: "Resume Keywords by Role & Industry (2026)",
+  title: "Resume Keywords by Role (2026)",
   description:
     "Comprehensive directory of top ATS keywords, critical hard skills, and high-scoring bullet point examples across 100+ professions and industries.",
   keywords: [
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     canonical: "https://airesumetailor.com/keywords",
   },
   openGraph: {
-    title: "Resume Keywords by Role & Industry (2026)",
+    title: "Resume Keywords by Role (2026)",
     description:
       "Directory of ATS keywords, technical skills, and grounded bullet examples across 100+ roles.",
     url: "https://airesumetailor.com/keywords",

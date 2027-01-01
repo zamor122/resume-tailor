@@ -1023,7 +1023,8 @@
 }
 
 :where(html[data-design="risograph"]) :not([data-design-isolated="true"] *).text-\[\#FF5722\] {
-  color: #D65A38;
+  /* ART-095: #D65A38 was 3.44–3.84:1 as text; #A83E1F is >=5.48:1 on risograph canvas/surface. */
+  color: #A83E1F;
 }
 
 :where(html[data-design="pomegranate"], html[data-design="risograph"]) :not([data-design-isolated="true"] *).text-\[\#1C2028\] {

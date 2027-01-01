@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HomeClient from "./HomeClient";
 import HomepageSEOSection from "./components/HomepageSEOSection";
+import SampleProof from "./components/SampleProof";
 
 export const metadata: Metadata = {
   title: {
@@ -15,6 +16,7 @@ export default function Home() {
   return (
     <>
       <HomeClient />
+      <SampleProof />
       <HomepageSEOSection />
     </>
   );

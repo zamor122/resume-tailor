@@ -4,7 +4,7 @@ import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTa
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Free Alternative to Rezi AI Resume Builder (2026)",
+  title: "Free Alternative to Rezi",
   description:
     "Looking for a free alternative to Rezi? AI Resume Tailor offers fast ATS audits, missing-keyword analysis, and sample bullet previews—plus one-time passes from $9 with zero monthly subscription.",
   keywords: [
@@ -16,6 +16,12 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: "https://airesumetailor.com/alternatives/rezi",
+  },
+  openGraph: {
+    title: "Free Alternative to Rezi",
+    description: "Looking for a free alternative to Rezi? AI Resume Tailor offers fast ATS audits, missing-keyword analysis, and sample bullet previews—plus one-time passes from $9 with zero monthly subscription.",
+    url: "https://airesumetailor.com/alternatives/rezi",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

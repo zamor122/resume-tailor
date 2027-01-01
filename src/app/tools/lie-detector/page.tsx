@@ -4,7 +4,7 @@ import MicroToolClient from "../MicroToolClient";
 import { FAQStructuredData } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "Resume Lie Detector \u2014 Will It Inflate a Stuffed Resume?",
+  title: "Resume Lie Detector",
   description: "Paste a keyword-stuffed resume and watch the score refuse to inflate, with a receipt showing every stuffing signal. The honest-scoring wedge, as a free playable tool.",
   alternates: { canonical: "https://airesumetailor.com/tools/lie-detector" },
   openGraph: {

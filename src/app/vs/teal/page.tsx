@@ -4,10 +4,16 @@ import type { Metadata } from "next";
 import AlternativeComparisonTable from "@/app/components/AlternativeComparisonTable";
 
 export const metadata: Metadata = {
-  title: "Compared to Teal HQ (2026 One-Time Passes)",
+  title: "Compared to Teal HQ (2026)",
   description:
     "Compare AI Resume Tailor vs Teal: pay once from $9 instead of $29/mo, keep strict zero-fabrication grounding, and export native ATS PDF & DOCX resumes.",
   alternates: { canonical: "https://airesumetailor.com/vs/teal" },
+  openGraph: {
+    title: "Compared to Teal HQ (2026)",
+    description: "Compare AI Resume Tailor vs Teal: pay once from $9 instead of $29/mo, keep strict zero-fabrication grounding, and export native ATS PDF & DOCX resumes.",
+    url: "https://airesumetailor.com/vs/teal",
+    images: ["https://airesumetailor.com/opengraph-image"],
+  },
 };
 
 export default function VsTealPage() {

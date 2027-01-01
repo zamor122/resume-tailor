@@ -10,10 +10,16 @@ const PRICE_OPTIONS = TIME_BASED_TIERS.map(
 ).join(', ');
 
 export const metadata = {
-  title: "Frequently Asked Questions (ATS & Passes)",
+  title: "Frequently Asked Questions",
   description: "Answers about human-sounding resume tailoring, what's free, what's paid, and how we avoid robotic AI tone.",
   alternates: {
     canonical: "https://airesumetailor.com/faq",
+  },
+  openGraph: {
+    title: "Frequently Asked Questions",
+    description: "Answers about human-sounding resume tailoring, what's free, what's paid, and how we avoid robotic AI tone.",
+    url: "https://airesumetailor.com/faq",
+    images: ["https://airesumetailor.com/opengraph-image"],
   },
 };
 

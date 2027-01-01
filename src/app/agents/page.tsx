@@ -7,7 +7,7 @@ import {
 } from "@/app/components/StructuredData";
 
 export const metadata: Metadata = {
-  title: "For AI Agents & Developers — OpenAPI & A2A",
+  title: "For AI Agents — OpenAPI & A2A",
   description:
     "Machine-readable A2A Agent Card, OpenAPI 3.1 spec, and llms-full.txt for AI Resume Tailor & Futureproof — non-subscription ATS tailoring ($9–$79 passes).",
   alternates: {

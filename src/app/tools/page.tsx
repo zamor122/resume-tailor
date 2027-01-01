@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { MICRO_TOOL_IDS, MICRO_TOOLS } from "./microTools";
 
 export const metadata: Metadata = {
-  title: "Free Resume Micro-Tools — Instant, Honest, No Signup",
+  title: "Free Resume Micro-Tools",
   description:
     "Four free deterministic micro-tools: Bullet X-Ray, Keyword Gap, Job Post Decoder, and the Lie Detector. Instant results in your browser — no signup, no upload.",
   alternates: { canonical: "https://airesumetailor.com/tools" },

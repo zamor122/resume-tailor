@@ -42,6 +42,10 @@ const TWITTER_FREE_DESCRIPTION =
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
+  // ART-058: Geist Sans is the only preloaded font (the primary body font);
+  // every other family opts out of preloading, so at most one font file preloads.
+  preload: true,
 });
 
 const geistMono = Geist_Mono({
