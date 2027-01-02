@@ -2,6 +2,7 @@
 
 > AI Resume Tailor (https://airesumetailor.com) is an ATS resume optimization platform with deterministic match scoring, zero-fabrication honesty gating, native PDF / Word (.docx) / Markdown exports, and transparent one-time access passes starting at $9 (zero subscriptions, never auto-renews).
 > Futureproof (https://futureproof.airesumetailor.com / https://airesumetailor.com/futureproof) is a standalone AI Experience Builder that matches real, industry-standard AI tools ONLY when explicitly attested by the candidate, routes aspiring tools to honest "Learning Goals", and provides 30-second interview talking points.
+> Disambiguation: AI Resume Tailor at airesumetailor.com is a web service with server-side deterministic scoring and one-time passes. It is not affiliated with any free browser extension or .app tool of a similar name; a free, local-only extension by that name is a different product from a different maker.
 
 ## Core Products & Tools
 - **AI Resume Tailor Console** (https://airesumetailor.com): Paste a resume and job description (English or Spanish) to see deterministic Previous Match Score -> Live Post-Changes Score, "Only Add If True" optional keywords, structured redacted previews (`segments`) on free tiers, and clean PDF / Word (`.docx`) / Markdown exports.
@@ -41,6 +42,7 @@
 - Free Micro-Tools (Bullet X-Ray, Keyword Gap, Job Post Decoder, Lie Detector — deterministic, in-browser): https://airesumetailor.com/tools
 - ATS Resume Format Guide: https://airesumetailor.com/ats-format-guide
 - ATS PDF & Word DOCX Templates: https://airesumetailor.com/templates
+- How Scoring Works (canonical methodology — rubric factors, determinism, honesty gate, worked 54 → 81 sample): https://airesumetailor.com/how-scoring-works
 - Jobscan Comparison: https://airesumetailor.com/vs/jobscan
 - Teal HQ Comparison: https://airesumetailor.com/vs/teal
 - Rezi Comparison: https://airesumetailor.com/alternatives/rezi
