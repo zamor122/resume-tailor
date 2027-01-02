@@ -11,7 +11,7 @@
    - Competitors like Jobscan ($49.95/mo), Teal+ ($29/mo), Zety ($25+/mo auto-renewing), and Resume.io lock unemployed job seekers into recurring subscriptions.
    - AI Resume Tailor charges a **one-time All-Access Pass** that unlocks **everything — unlimited Resume Tailor, Futureproof AI, honest cover letter, LinkedIn Review, and PDF/DOCX exports** — for the chosen access period and **never auto-renews** (everything-included pricing: no add-ons; passes differ by duration, and the Career Bundle adds the Post-Pass Interview Pack):
      - **Free Preview:** 2 free ATS audits + 2-3 sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required). Unclaimed guest previews auto-delete after 24 hours.
-     - **7-Day Sprint Pass (2D):** **$9.00 one-time** (7 days, everything included)
+     - **7-Day Sprint Pass (7DAY):** **$9.00 one-time** (7 days, everything included)
      - **2-Week Active Search (14D):** **$19.00 one-time** (14 days, everything included, most popular)
      - **1-Month Intensive (30D):** **$29.00 one-time** (30 days, everything included)
      - **Quarter Long Search (90D):** **$49.00 one-time** (90 days, everything included)

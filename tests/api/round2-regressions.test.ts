@@ -180,13 +180,22 @@ describe("Round 2 Regressions — Security, Quota, Serialization & Protocol Cont
         ?.schema?.properties;
     expect(fpGenProps?.attestations?.items?.properties?.id).toBeTruthy();
     expect(fpGenProps?.stream?.default).toBe(true);
+    // Public tier ids state the duration (the 7-day pass must never read as
+    // "2D"/2-day to an agent skimming the card); checkoutTier carries the
+    // exact code the checkout API accepts so agent-driven checkout still works.
     expect(agentJson.pricing.tiers.map((t: { id: string }) => t.id)).toEqual([
-      "2D",
+      "7DAY",
       "14D",
       "30D",
       "90D",
       "BUNDLE",
     ]);
+    expect(
+      agentJson.pricing.tiers.map((t: { checkoutTier: string }) => t.checkoutTier)
+    ).toEqual(["2D", "14D", "30D", "90D", "BUNDLE"]);
+    expect(
+      agentJson.pricing.tiers.map((t: { priceUsd: number }) => t.priceUsd)
+    ).toEqual([9.0, 19.0, 29.0, 49.0, 79.0]);
     expect(llmsFull).toContain("14D");
     expect(llmsFull).toContain("90D");
     expect(llmsFull).toContain("$79.00");

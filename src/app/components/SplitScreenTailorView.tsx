@@ -984,7 +984,7 @@ export default function SplitScreenTailorView() {
                 {isPom ? (
                   <div className="w-full bg-white border-[2px] border-[#3A0C22] rounded-full p-1.5 flex items-center justify-between shadow-[0_4px_0_#3A0C22]">
                     <div className="flex-1 bg-[#F6F1E4] rounded-l-full py-2.5 pl-3 pr-1 text-center">
-                      <div className="text-xl font-extrabold leading-none text-[#3A0C22]">58%</div>
+                      <div className="text-xl font-extrabold leading-none text-[#3A0C22]">54%</div>
                       <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Sample Before</div>
                     </div>
                     <div className="w-[74px] h-[74px] -my-4 -mx-1 rounded-full bg-[#C8224A] border-[2px] border-[#3A0C22] shadow-[0_4px_0_#3A0C22] flex items-center justify-center shrink-0 z-10">
@@ -993,8 +993,8 @@ export default function SplitScreenTailorView() {
                       </div>
                     </div>
                     <div className="flex-1 bg-[#F6F1E4] rounded-r-full py-2.5 pr-3 pl-1 text-center">
-                      <div className="text-xl font-extrabold leading-none text-[#047857]">92%</div>
-                      <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Example After</div>
+                      <div className="text-xl font-extrabold leading-none text-[#047857]">81%</div>
+                      <div className="text-[11px] font-bold text-[#6B3F52] mt-0.5">Sample After</div>
                     </div>
                   </div>
                 ) : (
@@ -1005,14 +1005,14 @@ export default function SplitScreenTailorView() {
                       </div>
                     </div>
                     <p className="font-riso-serif text-xl font-bold text-[#241F1A] leading-snug">
-                      Illustrative example lift{" "}
-                      <span className="text-[#8C7B6B]">58%</span> →{" "}
-                      <span className="italic text-[#2B6B5A]">92%</span>
+                      Anonymized sample lift{" "}
+                      <span className="text-[#8C7B6B]">54%</span> →{" "}
+                      <span className="italic text-[#2B6B5A]">81%</span>
                     </p>
                   </div>
                 )}
                 <p className="text-[11px] font-medium text-[#6B3F52] text-center">
-                  Illustrative example before/after score
+                  Anonymized sample run — the same 54 → 81 shown on the public sample result
                 </p>
               </div>
             </div>
