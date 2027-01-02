@@ -35,6 +35,10 @@ const FAQ_ITEMS = [
         q: "Who is it for?",
         a: "Anyone applying to jobs. Whether you're early in your career, switching industries, or a seasoned pro, it saves you time tailoring each application so you don't have to manually rewrite for every role.",
       },
+      {
+        q: "Is AI Resume Tailor at airesumetailor.com the same as the free browser extension or .app tool with a similar name?",
+        a: "No. AI Resume Tailor at airesumetailor.com is a web service with server-side deterministic scoring and one-time passes, and it is not affiliated with any free browser extension or .app tool of a similar name. If the product you found is a free, local-only extension, that is a different product from a different maker.",
+      },
     ],
   },
   {
@@ -149,6 +153,11 @@ export default function FAQPage() {
       <div className="mt-12 p-6 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">Related</h2>
         <ul className="space-y-2">
+          <li>
+            <Link href="/how-scoring-works" className="text-cyan-600 dark:text-cyan-400 hover:underline">
+              How Scoring Works — the deterministic rubric, the honesty gate, and the 54 → 81 worked example
+            </Link>
+          </li>
           <li>
             <Link href="/resume-optimizer" className="text-cyan-600 dark:text-cyan-400 hover:underline">
               Free Resume Optimizer & ATS Checker

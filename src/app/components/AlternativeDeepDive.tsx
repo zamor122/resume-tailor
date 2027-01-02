@@ -463,7 +463,12 @@ export default function AlternativeDeepDive({
 }: {
   competitorName: string;
 }) {
-  const data = CONTENT[competitorName];
+  // Display names vary by page ("Teal" on /alternatives/teal, "Teal HQ" on
+  // /vs/teal). Resolve to the content key so a naming variant can never
+  // silently drop the whole deep dive — that mismatch is exactly why
+  // /vs/teal rendered thin while /vs/jobscan rendered in full.
+  const data =
+    CONTENT[competitorName] ?? CONTENT[competitorName.replace(/ HQ$/, "")];
   if (!data) return null;
 
   // Our entry price = the cheapest tier we sell (currently the one-time pass).

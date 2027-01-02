@@ -77,12 +77,20 @@ export default function SampleProof() {
           ))}
         </ol>
 
-        <Link
-          href="/sample-result"
-          className="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-full font-bold text-sm bg-[var(--design-accent)] text-[var(--design-accent-ink)] hover:underline"
-        >
-          Inspect the full anonymized sample result →
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/sample-result"
+            className="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-full font-bold text-sm bg-[var(--design-accent)] text-[var(--design-accent-ink)] hover:underline"
+          >
+            Inspect the full anonymized sample result →
+          </Link>
+          <Link
+            href="/how-scoring-works"
+            className="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-full font-bold text-sm border-2 border-[var(--design-border)] text-[var(--design-ink)] hover:underline"
+          >
+            How the score is calculated →
+          </Link>
+        </div>
       </div>
     </section>
   );
