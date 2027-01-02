@@ -22,12 +22,13 @@
     "everythingIncluded": true,
     "addOns": [],
     "freeTier": "2 free ATS audits with sample tailored bullets unlocked + 1 free Futureproof preview (no credit card required).",
+    "note": "Tier ids are public display identifiers that state the pass duration. checkoutTier is the exact code the checkout API accepts for that pass — use checkoutTier, not id, when creating a checkout.",
     "tiers": [
-      { "id": "2D", "name": "7-Day Sprint Pass", "priceUsd": 9.0, "durationDays": 7, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
-      { "id": "14D", "name": "2-Week Active Search", "priceUsd": 19.0, "durationDays": 14, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
-      { "id": "30D", "name": "1-Month Intensive", "priceUsd": 29.0, "durationDays": 30, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
-      { "id": "90D", "name": "Quarter Long Search", "priceUsd": 49.0, "durationDays": 90, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
-      { "id": "BUNDLE", "name": "Career Bundle", "priceUsd": 79.0, "durationDays": 90, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": true }
+      { "id": "7DAY", "checkoutTier": "2D", "name": "7-Day Sprint Pass", "priceUsd": 9.0, "durationDays": 7, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "14D", "checkoutTier": "14D", "name": "2-Week Active Search", "priceUsd": 19.0, "durationDays": 14, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "30D", "checkoutTier": "30D", "name": "1-Month Intensive", "priceUsd": 29.0, "durationDays": 30, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "90D", "checkoutTier": "90D", "name": "Quarter Long Search", "priceUsd": 49.0, "durationDays": 90, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": false },
+      { "id": "BUNDLE", "checkoutTier": "BUNDLE", "name": "Career Bundle", "priceUsd": 79.0, "durationDays": 90, "includesCoverLetter": true, "includesLinkedInReview": true, "includesInterviewPack": true }
     ]
   },
   "skills": [

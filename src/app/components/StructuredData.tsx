@@ -12,12 +12,38 @@ import { safeJsonLd } from "@/app/utils/safeJsonLd";
 
 const BASE_URL = "https://airesumetailor.com";
 
+/**
+ * Owned public profiles for the Organization `sameAs` entity lock.
+ * ONLY profiles the business controls belong here — answer engines use
+ * `sameAs` to decide which entity a brand name refers to, so a wrong or
+ * third-party URL would actively misattribute the brand.
+ */
+export const OWNED_PROFILE_URLS = [
+  "https://www.youtube.com/@airesumetailor1",
+  "https://www.tiktok.com/@airesumetailor",
+  "https://www.instagram.com/airesumetailor/",
+  "https://www.producthunt.com/@shayne_zamora1",
+] as const;
+
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: "AI Resume Tailor",
   url: BASE_URL,
   logo: `${BASE_URL}/icon-512.png`,
+  sameAs: [...OWNED_PROFILE_URLS],
+};
+
+const webSiteSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "AI Resume Tailor",
+  url: BASE_URL,
+  publisher: {
+    "@type": "Organization",
+    name: "AI Resume Tailor",
+    url: BASE_URL,
+  },
 };
 
 const softwareApplicationSchema = {
@@ -32,18 +58,30 @@ const softwareApplicationSchema = {
     FREE_RESUME_LIMIT > 0
       ? `Free AI-powered resume tailoring tool with LangGraph agent intelligence and real-time relevancy scoring. Tailor your resume for each job in under 4 seconds. Your first ${FREE_RESUME_LIMIT} tailored resume is free.`
       : `AI-powered resume tailoring tool with real-time ATS relevancy scoring. Run ${FREE_AUDIT_LIMIT} free ATS audits & previews, then unlock full downloads starting at $9 one-time.`,
+  // Every offer is fully described (duration, one-time, no auto-renew) so an
+  // extractor or answer engine cannot collapse the product to its first,
+  // free offer and report "Price: 0 USD" as the product's price. The paid
+  // ladder is derived from TIME_BASED_TIERS — the same source Stripe charges.
   offers: [
     {
       "@type": "Offer",
-      name: "Starter Free Audits",
+      name: "Starter — Free ATS Audits",
+      description: `${FREE_AUDIT_LIMIT} free ATS audits and a no-login guest preview with sample tailored bullets. No credit card required.`,
+      url: BASE_URL,
       price: "0",
       priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      category: "Free tier",
     },
     ...TIME_BASED_TIERS.map((tier) => ({
       "@type": "Offer",
       name: tier.label,
+      description: `${tier.description}. One-time payment for ${tier.durationLabel} of access; never auto-renews.`,
+      url: `${BASE_URL}/pricing`,
       price: tier.price.toFixed(2),
       priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      category: "One-time access pass",
     })),
   ],
   featureList: [
@@ -63,6 +101,12 @@ export function RootStructuredData() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: safeJsonLd(organizationSchema),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd(webSiteSchema),
         }}
       />
       <script
@@ -182,15 +226,28 @@ export function ProductOfferStructuredData() {
       name: "AI Resume Tailor",
       url: BASE_URL,
     },
-    offers: TIME_BASED_TIERS.map((tier) => ({
-      "@type": "Offer",
-      name: tier.label,
-      description: `${tier.description}. ${tier.durationLabel} of unlimited resume tailoring & Futureproof AI Experience Builder access. One-time payment, no subscription.`,
-      url: `${BASE_URL}/pricing`,
-      price: tier.price.toFixed(2),
-      priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
-    })),
+    offers: [
+      {
+        "@type": "Offer",
+        name: "Starter — Free ATS Audits",
+        description: `${FREE_AUDIT_LIMIT} free ATS audits & previews with sample tailored bullets. No credit card required.`,
+        url: BASE_URL,
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        category: "Free tier",
+      },
+      ...TIME_BASED_TIERS.map((tier) => ({
+        "@type": "Offer",
+        name: tier.label,
+        description: `${tier.description}. ${tier.durationLabel} of unlimited resume tailoring & Futureproof AI Experience Builder access. One-time payment, no subscription.`,
+        url: `${BASE_URL}/pricing`,
+        price: tier.price.toFixed(2),
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        category: "One-time access pass",
+      })),
+    ],
   };
 
   return (
