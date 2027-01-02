@@ -20,7 +20,9 @@
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy:staging": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf:upload:staging": "opennextjs-cloudflare build && opennextjs-cloudflare upload"
+    "cf:upload:staging": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "aws:build:staging": "open-next build --config-path ./open-next.aws.config.ts",
+    "aws:deploy:staging": "bash scripts/deploy-lambda-staging.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.74.0",
@@ -58,6 +60,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.3",
+    "@opennextjs/aws": "3.9.11",
     "@opennextjs/cloudflare": "^1.15.0",
     "@playwright/test": "^1.64.0",
     "@testing-library/jest-dom": "^6.9.1",
@@ -78,6 +81,7 @@
     "happy-dom": "^20.6.1",
     "jsdom": "^27.0.1",
     "postcss": "^8.5.6",
+    "sst": "4.17.2",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
     "vitest": "^4.0.18",

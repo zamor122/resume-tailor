@@ -39,6 +39,7 @@
     "node_modules",
     "tests",
     "scip-snapshot",
-    ".next/dev"
+    ".next/dev",
+    "sst.config.ts"
   ]
 }

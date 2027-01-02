@@ -1,0 +1,138 @@
+name: Deploy Lambda staging
+
+# AWS Lambda STAGING deploy for airesumetailor.com (ART-151 follow-on).
+# Production stays on Vercel; this workflow can only ever deploy the
+# SST "staging" stage (sst.config.ts throws for any other stage).
+#
+# Auth: GitHub OIDC -> arn:aws:iam::494168510482:role/muse-deployer.
+# There are no AWS access keys in this repo or in GitHub secrets.
+#
+# Triggers: pushes to the `staging` branch (promote main -> staging to
+# deploy) or manual dispatch. Merges to main do NOT deploy.
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # required for OIDC
+  contents: read
+
+# Never let two staging deploys race the same SST state.
+concurrency:
+  group: deploy-lambda-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build + deploy staging (Lambda/CloudFront)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Secrets/vars come from the GitHub Environment "aws-staging" so
+    # staging values are scoped apart from any production values.
+    environment: aws-staging
+    env:
+      SST_TELEMETRY_DISABLED: "1"
+      NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS: "1"
+      # Build-time public values (inlined by next build). STAGING only.
+      NEXT_PUBLIC_SITE_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SITE_URL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+      # Used by the evidence stack (PR #163); inert until that merges.
+      NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_POSTHOG_KEY }}
+      # Runtime values, read by sst.config.ts as STAGING_<NAME> only.
+      # Keep this list in sync with RUNTIME_ENV_NAMES in sst.config.ts.
+      STAGING_SUPABASE_SECRET_KEY: ${{ secrets.STAGING_SUPABASE_SECRET_KEY }}
+      STAGING_STRIPE_SECRET_KEY: ${{ secrets.STAGING_STRIPE_SECRET_KEY }}
+      STAGING_STRIPE_WEBHOOK_SECRET: ${{ secrets.STAGING_STRIPE_WEBHOOK_SECRET }}
+      STAGING_STRIPE_PRICE_ID_2D_TEST: ${{ secrets.STAGING_STRIPE_PRICE_ID_2D_TEST }}
+      STAGING_STRIPE_PRICE_ID_14D_TEST: ${{ secrets.STAGING_STRIPE_PRICE_ID_14D_TEST }}
+      STAGING_STRIPE_PRICE_ID_30D_TEST: ${{ secrets.STAGING_STRIPE_PRICE_ID_30D_TEST }}
+      STAGING_STRIPE_PRICE_ID_90D_TEST: ${{ secrets.STAGING_STRIPE_PRICE_ID_90D_TEST }}
+      STAGING_STRIPE_PRICE_ID_BUNDLE_TEST: ${{ secrets.STAGING_STRIPE_PRICE_ID_BUNDLE_TEST }}
+      STAGING_CRON_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
+      STAGING_BLOG_ADMIN_SECRET: ${{ secrets.STAGING_BLOG_ADMIN_SECRET }}
+      STAGING_IP_HASH_SALT: ${{ secrets.STAGING_IP_HASH_SALT }}
+      STAGING_GUEST_PASS_SECRET: ${{ secrets.STAGING_GUEST_PASS_SECRET }}
+      STAGING_OWNER_PASS_GRANT_SECRET: ${{ secrets.STAGING_OWNER_PASS_GRANT_SECRET }}
+      STAGING_TURNSTILE_SECRET_KEY: ${{ secrets.STAGING_TURNSTILE_SECRET_KEY }}
+      STAGING_AI_GATEWAY_API_KEY: ${{ secrets.STAGING_AI_GATEWAY_API_KEY }}
+      STAGING_AI_GATEWAY_BASE_URL: ${{ secrets.STAGING_AI_GATEWAY_BASE_URL }}
+      STAGING_TOKEN_PASS_ENABLED: ${{ secrets.STAGING_TOKEN_PASS_ENABLED }}
+      STAGING_TOKEN_PASS_MODEL_AUDIT: ${{ secrets.STAGING_TOKEN_PASS_MODEL_AUDIT }}
+      STAGING_TOKEN_PASS_MODEL_FAST: ${{ secrets.STAGING_TOKEN_PASS_MODEL_FAST }}
+      STAGING_TOKEN_PASS_MODEL_TAILOR: ${{ secrets.STAGING_TOKEN_PASS_MODEL_TAILOR }}
+      STAGING_ANTHROPIC_API_KEY: ${{ secrets.STAGING_ANTHROPIC_API_KEY }}
+      STAGING_CEREBRAS_API_KEY: ${{ secrets.STAGING_CEREBRAS_API_KEY }}
+      STAGING_DEEPSEEK_API_KEY: ${{ secrets.STAGING_DEEPSEEK_API_KEY }}
+      STAGING_GEMINI_API_KEY: ${{ secrets.STAGING_GEMINI_API_KEY }}
+      STAGING_GOOGLE_API_KEY: ${{ secrets.STAGING_GOOGLE_API_KEY }}
+      STAGING_GROQ_API_KEY: ${{ secrets.STAGING_GROQ_API_KEY }}
+      STAGING_HUGGINGFACE_API_KEY: ${{ secrets.STAGING_HUGGINGFACE_API_KEY }}
+      STAGING_MISTRAL_API_KEY: ${{ secrets.STAGING_MISTRAL_API_KEY }}
+      STAGING_OPENAI_API_KEY: ${{ secrets.STAGING_OPENAI_API_KEY }}
+      STAGING_OPENROUTER_API_KEY: ${{ secrets.STAGING_OPENROUTER_API_KEY }}
+      STAGING_RESEND_API_KEY: ${{ secrets.STAGING_RESEND_API_KEY }}
+      STAGING_MAILGUN_API_KEY: ${{ secrets.STAGING_MAILGUN_API_KEY }}
+      STAGING_MAILGUN_DOMAIN: ${{ secrets.STAGING_MAILGUN_DOMAIN }}
+      STAGING_UMAMI_API_KEY: ${{ secrets.STAGING_UMAMI_API_KEY }}
+      STAGING_UMAMI_API_URL: ${{ secrets.STAGING_UMAMI_API_URL }}
+      STAGING_UMAMI_WEBSITE_ID: ${{ secrets.STAGING_UMAMI_WEBSITE_ID }}
+      STAGING_ALLOWED_CORS_ORIGINS: ${{ secrets.STAGING_ALLOWED_CORS_ORIGINS }}
+      STAGING_DEFAULT_MODEL_KEY: ${{ secrets.STAGING_DEFAULT_MODEL_KEY }}
+      STAGING_GLOBAL_DAILY_INFERENCE_REQUEST_CAP: ${{ secrets.STAGING_GLOBAL_DAILY_INFERENCE_REQUEST_CAP }}
+      STAGING_GLOBAL_DAILY_INFERENCE_TOKEN_CAP: ${{ secrets.STAGING_GLOBAL_DAILY_INFERENCE_TOKEN_CAP }}
+      STAGING_RATE_LIMIT_REQUESTS_PER_MINUTE: ${{ secrets.STAGING_RATE_LIMIT_REQUESTS_PER_MINUTE }}
+      STAGING_RATE_LIMIT_REQUESTS_PER_HOUR: ${{ secrets.STAGING_RATE_LIMIT_REQUESTS_PER_HOUR }}
+      STAGING_RATE_LIMIT_REQUESTS_PER_DAY: ${{ secrets.STAGING_RATE_LIMIT_REQUESTS_PER_DAY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install (clean, from lockfile)
+        run: npm ci
+
+      # Names only — values are never printed. Missing values do not
+      # fail the deploy (staging is expected to run partially
+      # configured until the staging Supabase/Stripe-test setup exists;
+      # see docs/lambda-staging.md §3), but two mix-ups DO fail it:
+      # a live Stripe key, or the production site URL.
+      - name: Staging env audit + production-leak guards
+        run: |
+          names="SUPABASE_SECRET_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_PRICE_ID_2D_TEST STRIPE_PRICE_ID_14D_TEST STRIPE_PRICE_ID_30D_TEST STRIPE_PRICE_ID_90D_TEST STRIPE_PRICE_ID_BUNDLE_TEST CRON_SECRET BLOG_ADMIN_SECRET IP_HASH_SALT GUEST_PASS_SECRET OWNER_PASS_GRANT_SECRET TURNSTILE_SECRET_KEY AI_GATEWAY_API_KEY TOKEN_PASS_ENABLED ANTHROPIC_API_KEY CEREBRAS_API_KEY DEEPSEEK_API_KEY GEMINI_API_KEY GOOGLE_API_KEY GROQ_API_KEY HUGGINGFACE_API_KEY MISTRAL_API_KEY OPENAI_API_KEY OPENROUTER_API_KEY RESEND_API_KEY MAILGUN_API_KEY UMAMI_API_KEY"
+          for name in $names; do
+            var="STAGING_${name}"
+            if [ -n "${!var:-}" ]; then echo "present: $name"; else echo "MISSING: $name"; fi
+          done
+          for pub in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_TURNSTILE_SITE_KEY; do
+            if [ -n "${!pub:-}" ]; then echo "present: $pub"; else echo "MISSING: $pub"; fi
+          done
+          if [ -n "${STAGING_STRIPE_SECRET_KEY:-}" ] && [ "${STAGING_STRIPE_SECRET_KEY#sk_test_}" = "${STAGING_STRIPE_SECRET_KEY}" ]; then
+            echo "::error::STAGING_STRIPE_SECRET_KEY is set but is not a Stripe TEST key (sk_test_...). Refusing to deploy staging."
+            exit 1
+          fi
+          if [ "${NEXT_PUBLIC_SITE_URL:-}" = "https://airesumetailor.com" ] || [ "${NEXT_PUBLIC_SITE_URL:-}" = "https://www.airesumetailor.com" ]; then
+            echo "::error::NEXT_PUBLIC_SITE_URL points at production. Refusing to deploy staging."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC, keyless)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::494168510482:role/muse-deployer
+          aws-region: us-east-1
+
+      - name: Deploy staging via SST
+        run: bash scripts/deploy-lambda-staging.sh
+
+      - name: Record staging URL
+        if: success()
+        run: |
+          echo "Staging deploy finished. Find the CloudFront URL in the SST output above (url) and in the AWS console (stack airesumetailor-staging)."

@@ -67,3 +67,7 @@ stripe-production.env.example
 /.open-next/
 /.wrangler/
 .dev.vars*
+
+# sst (AWS staging)
+/.sst/
+/sst-env.d.ts
