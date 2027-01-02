@@ -39,6 +39,7 @@
 
 ## Resource & Comparison Guides
 - Free ATS Resume Checker: https://airesumetailor.com/resume-checker
+- Free Guide "Beat the ATS Honestly" (13-page PDF, email double opt-in): https://airesumetailor.com/free-guide — the published deterministic rubric, keyword credit without stuffing, the honesty gate, and the worked 54 → 81 example, in downloadable form.
 - Free Micro-Tools (Bullet X-Ray, Keyword Gap, Job Post Decoder, Lie Detector — deterministic, in-browser): https://airesumetailor.com/tools
 - ATS Resume Format Guide: https://airesumetailor.com/ats-format-guide
 - ATS PDF & Word DOCX Templates: https://airesumetailor.com/templates

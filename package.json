@@ -20,7 +20,8 @@
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy:staging": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf:upload:staging": "opennextjs-cloudflare build && opennextjs-cloudflare upload"
+    "cf:upload:staging": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "guide:pdf": "node scripts/generate-guide-pdf.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.74.0",
