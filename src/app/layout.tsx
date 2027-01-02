@@ -19,6 +19,7 @@ import { GamificationProvider } from './contexts/GamificationContext';
 import { FeedbackProvider } from './contexts/FeedbackContext';
 import ExitSurveyProvider from './components/ExitSurveyProvider';
 import UmamiVerifier from './components/UmamiVerifier';
+import PostHogProvider from './components/PostHogProvider';
 import UtmTracker from './components/UtmTracker';
 import AffiliateTracker from './components/AffiliateTracker';
 import { RootStructuredData } from './components/StructuredData';
@@ -231,6 +232,7 @@ export default function RootLayout({
               <FeedbackProvider>
                 <ExitSurveyProvider>
                   <UmamiVerifier />
+                  <PostHogProvider />
                   <UtmTracker />
                   <AffiliateTracker />
                   <a href="#main-content" className="skip-link">

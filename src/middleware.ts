@@ -107,11 +107,15 @@ export function buildContentSecurityPolicy(
     // yoga-layout WASM (inlined as a data: URL) — without them PDF export dies
     // in-browser with a CSP CompileError (Dec 30 live failure). This is NOT
     // 'unsafe-eval': it permits WebAssembly compilation only, not JS eval.
-    `script-src 'self' 'wasm-unsafe-eval' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com https://cloud.umami.is https://analytics.umami.is`,
+    // PostHog (evidence stack): posthog-js is bundled by npm, but its lazy
+    // chunks/config live on us-assets.i.posthog.com (script-src) and events
+    // are POSTed to us.i.posthog.com (connect-src). Both are inert until
+    // NEXT_PUBLIC_POSTHOG_KEY is set — CSP allowance alone enables nothing.
+    `script-src 'self' 'wasm-unsafe-eval' ${scriptTokenDirective} https://js.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com https://cloud.umami.is https://analytics.umami.is https://us-assets.i.posthog.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://*.supabase.co https://*.stripe.com",
-    "connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is",
+    "connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.is https://us.i.posthog.com https://us-assets.i.posthog.com",
     "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",

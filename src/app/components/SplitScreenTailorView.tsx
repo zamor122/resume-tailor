@@ -77,6 +77,7 @@ import { FREE_RESUME_LIMIT, FREE_AUDIT_LIMIT, TIME_BASED_TIERS } from "@/app/con
 import LaunchOfferBanner from "@/app/components/LaunchOfferBanner";
 import FunnelPricingStrip from "@/app/components/FunnelPricingStrip";
 import { FUNNEL_EVENTS, trackFunnel, scoreBucket } from "@/app/services/funnelAnalytics";
+import { captureEvidence, EVIDENCE_EVENTS } from "@/app/services/posthog";
 import type { DefaultResumePayload } from "@/app/utils/myResumeSanitizer";
 import type { HumanizeResponse } from "@/app/types/humanize";
 
@@ -712,6 +713,7 @@ export default function SplitScreenTailorView() {
 
     const source = prefillResumeId ? "prefill" : (resume.trim().length > 0 ? "return_visit" : "blank");
     trackFunnel(FUNNEL_EVENTS.FREE_RUN_STARTED, { step: "free_run", source, authenticated: Boolean(user), hasActivePass });
+    captureEvidence(EVIDENCE_EVENTS.AUDIT_STARTED, { source });
     analytics.trackEvent(analytics.events.RESUME_TAILOR, {
       ...analytics.getTrackingContext({
         section: "tailorResume",
@@ -755,6 +757,10 @@ export default function SplitScreenTailorView() {
         }
       }
       trackFunnel(FUNNEL_EVENTS.FREE_RUN_COMPLETED, { step: "free_run", source, authenticated: Boolean(user), hasActivePass, scoreBucket: scoreBucket(data?.matchScore) });
+      captureEvidence(EVIDENCE_EVENTS.SCORE_VIEWED, {
+        source,
+        ...(typeof data?.matchScore === "number" && Number.isFinite(data.matchScore) && { score: data.matchScore }),
+      });
     analytics.trackEvent(analytics.events.RESUME_TAILOR_SUCCESS, {
         ...analytics.getTrackingContext({
           section: "tailorResume",

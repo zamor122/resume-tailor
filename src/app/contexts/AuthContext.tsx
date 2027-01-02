@@ -10,6 +10,7 @@ import {
   ReactNode,
 } from "react";
 import { getURL } from "@/app/utils/siteUrl";
+import { captureEvidence, EVIDENCE_EVENTS } from "@/app/services/posthog";
 import { clearAllUserDraftStorage } from "@/app/utils/dataPersistence";
 
 export interface AuthUser {
@@ -195,6 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       purgeLegacyLocalTokens();
       await refreshSession();
+      // Evidence stack: account created. No email/identity props — count only.
+      captureEvidence(EVIDENCE_EVENTS.SIGNUP_COMPLETED, { source: "auth_signup" });
       return {
         error: null,
         message: data?.message,

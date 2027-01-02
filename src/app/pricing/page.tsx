@@ -7,6 +7,7 @@ import AuthModal from "@/app/components/AuthModal";
 import TailorBot from "@/app/components/neo/TailorBot";
 import { useGamification } from "@/app/contexts/GamificationContext";
 import { FUNNEL_EVENTS, trackFunnel } from "@/app/services/funnelAnalytics";
+import { captureEvidence, EVIDENCE_EVENTS } from "@/app/services/posthog";
 import {
   AccessTierCode,
   FREE_RESUME_LIMIT,
@@ -135,6 +136,7 @@ export default function PricingPage() {
       }
 
       trackFunnel(FUNNEL_EVENTS.CHECKOUT_STARTED, { step: "checkout", source: "pricing_page", tier, authenticated: Boolean(user?.id) });
+      captureEvidence(EVIDENCE_EVENTS.CHECKOUT_STARTED, { source: "pricing_page", tier });
       const res = await fetchCheckoutWithRefreshRetry({
           tier,
           resumeId: "",

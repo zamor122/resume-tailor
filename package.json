@@ -48,6 +48,7 @@
     "nodemailer": "^7.0.12",
     "openai": "^6.21.0",
     "pdfjs-dist": "^5.4.624",
+    "posthog-js": "^1.469.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-markdown": "^9.1.0",
