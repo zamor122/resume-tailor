@@ -6,6 +6,8 @@ import { getTierConfig } from "@/app/config/pricing";
 import { getStripePriceIdForTier } from "@/app/config/pricingServer";
 import { stripe } from "@/app/lib/stripe";
 import { affiliatePayoutsActive } from "@/app/config/affiliate";
+import { capturePosthogServerEvent } from "@/app/services/observability/posthogServer";
+import { EVIDENCE_EVENTS } from "@/app/services/posthogEvents";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -214,6 +216,7 @@ async function handleCheckoutCompleted(
   // pass. Legacy sessions created before the old checkout extra was dropped
   // may carry its metadata flag (and a higher amount_total); that
   // is tolerated and simply grants the same now-universal entitlements.
+  let grantWasDuplicate = false;
   try {
     const grantPayload: Record<string, unknown> = {
       user_id: userId,
@@ -233,6 +236,7 @@ async function handleCheckoutCompleted(
     if (grantError) {
       if (grantError.code === "23505") {
         // Idempotency: this session was already fulfilled by an earlier delivery.
+        grantWasDuplicate = true;
         console.warn("[Webhook] Duplicate session, skipping:", session.id);
       } else {
         // Transient infrastructure failure — return 5xx so Stripe retries
@@ -291,6 +295,18 @@ async function handleCheckoutCompleted(
     if (paymentError && paymentError.code !== "23505") {
       console.error("[Webhook] Failed to insert payment record:", paymentError);
       return NextResponse.json({ error: "Failed to record payment" }, { status: 500 });
+    }
+
+    // Evidence stack: record the purchase server-side, where payment is
+    // proven — not on the client success page. Skipped on duplicate webhook
+    // deliveries so one purchase counts once. No-op until a PostHog key is
+    // configured; never fails fulfilment (capture resolves false on error).
+    if (!grantWasDuplicate) {
+      await capturePosthogServerEvent({
+        event: EVIDENCE_EVENTS.PASS_PURCHASED,
+        distinctId: userId,
+        properties: { tier, source: "stripe_webhook" },
+      });
     }
 
     // Record affiliate commission attribution held through 7-day refund window (ART-073)
